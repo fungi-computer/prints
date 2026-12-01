@@ -1,5 +1,11 @@
 # @fungi.computer/prints
 
+## 0.21.42
+
+### Patch Changes
+
+- @fungi.computer/parakeet@0.19.14
+
 ## 0.21.41
 
 ### Patch Changes
