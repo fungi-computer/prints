@@ -83,8 +83,8 @@ importers:
         specifier: 0.12.0-fungi.0
         version: 0.12.0-fungi.0
       '@fungi.computer/oyster':
-        specifier: 0.63.6
-        version: 0.63.6(@aws-sdk/credential-provider-node@3.972.99)(@babel/core@7.29.16(supports-color@10.2.2))(@babel/template@7.29.7)(@cloudflare/workers-types@5.20260828.1)(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@pnpm/logger@1100.0.0)(@smithy/signature-v4@5.7.5)(@tanstack/query-core@5.102.8)(@tanstack/react-form@1.33.2(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(@types/node@24.13.3)(@types/react@18.3.3)(debug@4.4.3(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(typescript@5.9.3)(undici@8.14.0)(web-tree-sitter@0.25.10)(ws@8.23.1)
+        specifier: 0.63.7
+        version: 0.63.7(@aws-sdk/credential-provider-node@3.972.99)(@babel/core@7.29.16(supports-color@10.2.2))(@babel/template@7.29.7)(@cloudflare/workers-types@5.20260828.1)(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@pnpm/logger@1100.0.0)(@smithy/signature-v4@5.7.5)(@tanstack/query-core@5.102.8)(@tanstack/react-form@1.33.2(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(@types/node@24.13.3)(@types/react@18.3.3)(debug@4.4.3(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(typescript@5.9.3)(undici@8.14.0)(web-tree-sitter@0.25.10)(ws@8.23.1)
       '@fungi.computer/puffball':
         specifier: 0.18.3
         version: 0.18.3(supports-color@10.2.2)
@@ -993,8 +993,8 @@ packages:
   '@fungi.computer/nacre@0.10.0':
     resolution: {integrity: sha512-Ae+XPDX0uM6FyIt5G/p6yuLILBDbo0LWIBEFUDoIbKlODIDOp1rDmErA9Dx8gO2mS9ert1D06Wux3LtutHntEg==}
 
-  '@fungi.computer/oyster@0.63.6':
-    resolution: {integrity: sha512-GyFW1ZmyNEnokpOuw8yFI566XsfQFtChs/SzFbRZZ9tQSk7cnMYYswFCcxqP9ylersQtlq/qXZh7dN5O9yKRTQ==}
+  '@fungi.computer/oyster@0.63.7':
+    resolution: {integrity: sha512-X4kCaoAcq5n807qcf9bQ+X391V7RQ2Ypj4uS8viFPR952N23+0bjPLtuHLv8KngzE2/qAOf6jc9oPBeJPg7I/w==}
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
@@ -6751,7 +6751,7 @@ snapshots:
       - web-tree-sitter
       - ws
 
-  '@fungi.computer/oyster@0.63.6(@aws-sdk/credential-provider-node@3.972.99)(@babel/core@7.29.16(supports-color@10.2.2))(@babel/template@7.29.7)(@cloudflare/workers-types@5.20260828.1)(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@pnpm/logger@1100.0.0)(@smithy/signature-v4@5.7.5)(@tanstack/query-core@5.102.8)(@tanstack/react-form@1.33.2(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(@types/node@24.13.3)(@types/react@18.3.3)(debug@4.4.3(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(typescript@5.9.3)(undici@8.14.0)(web-tree-sitter@0.25.10)(ws@8.23.1)':
+  '@fungi.computer/oyster@0.63.7(@aws-sdk/credential-provider-node@3.972.99)(@babel/core@7.29.16(supports-color@10.2.2))(@babel/template@7.29.7)(@cloudflare/workers-types@5.20260828.1)(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@pnpm/logger@1100.0.0)(@smithy/signature-v4@5.7.5)(@tanstack/query-core@5.102.8)(@tanstack/react-form@1.33.2(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(@types/node@24.13.3)(@types/react@18.3.3)(debug@4.4.3(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(typescript@5.9.3)(undici@8.14.0)(web-tree-sitter@0.25.10)(ws@8.23.1)':
     dependencies:
       '@cfworker/json-schema': 4.1.1
       '@earendil-works/pi-ai': 1.5.2(patch_hash=9572506934703f65cb4d8493ce1843ccbeacfe2dfcaf24f159cf4bd3090a2919)(@aws-sdk/credential-provider-node@3.972.99)(@smithy/signature-v4@5.7.5)(supports-color@10.2.2)(undici@8.14.0)(ws@8.23.1)(zod@4.4.3)
