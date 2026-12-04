@@ -1,5 +1,25 @@
 # @fungi.computer/prints
 
+## 0.21.50
+
+### Patch Changes
+
+- Changes since 0.21.49:
+
+  - fix(apps): refresh connector consumers for optional results
+  - fix(apps): give agent connector results schema headroom
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.0.1
+  - @fungi.computer/agar@0.33.0
+  - @fungi.computer/caps@0.15.1
+  - @fungi.computer/darkroom@0.11.40
+  - @fungi.computer/parakeet@0.21.0
+
 ## 0.21.49
 
 ### Patch Changes

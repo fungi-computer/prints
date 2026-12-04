@@ -104,12 +104,13 @@ const id = z.string().min(1).max(256);
 const path = z.string().startsWith("/").min(2).max(4096);
 const catalogModel = mediaCatalogModelSchema.unwrap();
 const catalogSizes = catalogModel.shape.sizes.unwrap().unwrap();
-const model = catalogModel
-  .extend({
-    sizes: z.array(catalogSizes.element.max(32)).max(32).readonly().nullable(),
-  })
-  .readonly();
-const models = z.strictObject({ models: z.array(model).max(128) });
+const model = catalogModel.extend({
+  sizes: z.array(catalogSizes.element.max(32)).max(32).readonly().nullable(),
+  video: catalogModel.shape.video.unwrap().optional(),
+  audio: catalogModel.shape.audio.unwrap().optional(),
+  transform: catalogModel.shape.transform.unwrap().optional(),
+});
+const models = z.strictObject({ models: z.array(model.readonly()).max(128) });
 const byteRead = z.strictObject({
   path,
   byteOffset: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
@@ -383,7 +384,7 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
     ...memberBackendMethods,
     listModels: defineAppMethod({
       description:
-        "List image, video and audio models available through this App's admitted Media access. A model with a non-null transform edits one source image (remove background, upscale) and is not a generator; do not use it with generateImage.",
+        "List image, video and audio models available through this App's admitted Media access. A model with transform metadata edits one source image (remove background, upscale) and is not a generator; do not use it with generateImage.",
       effect: "read",
       requires: ["media.generation"],
       input: empty,
@@ -393,7 +394,19 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
         const refused = methodRefusalSchema.safeParse(reply);
         return refused.success
           ? presentRefusal(refused.data)
-          : models.parse({ models: reply });
+          : models.parse({
+              models: z
+                .array(catalogModel)
+                .max(128)
+                .parse(reply)
+                .map(({ video, audio, transform, ...entry }) => {
+                  const projected: z.input<typeof model> = { ...entry };
+                  if (video !== null) projected.video = video;
+                  if (audio !== null) projected.audio = audio;
+                  if (transform !== null) projected.transform = transform;
+                  return projected;
+                }),
+            });
       },
     }),
     listCharacters: defineAppMethod({

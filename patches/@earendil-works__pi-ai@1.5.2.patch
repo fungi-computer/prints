@@ -1,8 +1,69 @@
-# Upstream gap: pi-ai 1.5.2's static catalog stops at gpt-6.1-sol and gpt-6-astra; OpenAI released
-# GPT-6.2 Sol and GPT-6.2 Astra on 2026-11-17 (ChatGPT/Codex and API). Catalog data only: adds
-# gpt-6.2-sol (gpt-6.1-sol's price, context and compat) and gpt-6.2-astra (gpt-6-astra with every price x0.8)
-# to openai.json (API key) and openai-codex.json (ChatGPT subscription). Runtime JavaScript is unchanged.
-# Remove with the first pi-ai release whose catalog ships both models.
+# Two upstream gaps in pi-ai 1.5.2. Remove each with the first pi-ai release that fixes it.
+#
+# 1. The static catalog stops at gpt-6.1-sol and gpt-6-astra; OpenAI released GPT-6.2 Sol and
+# GPT-6.2 Astra on 2026-11-17 (ChatGPT/Codex and API). Catalog data: adds gpt-6.2-sol (gpt-6.1-sol's
+# price, context and compat) and gpt-6.2-astra (gpt-6-astra with every price x0.8) to openai.json
+# (API key) and openai-codex.json (ChatGPT subscription).
+#
+# 2. The Anthropic and pi-messages SSE readers release their reader without cancelling the body when
+# they stop early: pi-messages returns at its terminal `done` event, Anthropic throws on a bad or
+# error event. Anthropic also returns at message_stop (spore-v1-12). An open transport otherwise
+# holds the socket forever, one per turn
+# (spore-v1-07; runtimes/local/test/model-stream-sockets.bun.test.ts). Each reader now cancels in
+# its `finally`, as pi-ai's own Codex and Mistral readers already do.
+diff --git a/dist/api/anthropic-messages.js b/dist/api/anthropic-messages.js
+index 4f7052d2bb80b14c00ac3a1ef0684bbcac166a5b..d2095cfd8434dc0eac2d0cabc39996580f17d610 100644
+--- a/dist/api/anthropic-messages.js
++++ b/dist/api/anthropic-messages.js
+@@ -515,6 +515,15 @@ async function* iterateSseMessages(body, signal) {
+         }
+     }
+     finally {
++        // Stopping early (a terminal event, an error) must cancel the body, or a
++        // server that keeps the stream open holds the socket forever.
++        // An errored body rejects cancellation with its stored transport error.
++        // Release the lock on that path too, without replacing the error.
++        try {
++            await reader.cancel();
++        }
++        finally {
++            reader.releaseLock();
++        }
+-        reader.releaseLock();
+     }
+ }
+@@ -540,6 +549,10 @@ async function* iterateAnthropicEvents(response, signal) {
+                 sawMessageEnd = true;
+             }
+             yield event;
++            // message_stop ends the reply, even if the gateway keeps HTTP open.
++            if (sawMessageEnd) {
++                return;
++            }
+         }
+         catch (error) {
+             const message = error instanceof Error ? error.message : String(error);
+diff --git a/dist/api/pi-messages.js b/dist/api/pi-messages.js
+index d6638a8d7a79a6f262b6a5da9cd6e15a51077fb6..fa9fb1586775c90fe4decb9c0397bec67dada192 100644
+--- a/dist/api/pi-messages.js
++++ b/dist/api/pi-messages.js
+@@ -218,6 +218,15 @@ async function* readPiMessagesEvents(stream) {
+         }
+     }
+     finally {
++        // Stopping early (a terminal event, an error) must cancel the body, or a
++        // server that keeps the stream open holds the socket forever.
++        // An errored body rejects cancellation with its stored transport error.
++        // Release the lock on that path too, without replacing the error.
++        try {
++            await reader.cancel();
++        }
++        finally {
++            reader.releaseLock();
++        }
+-        reader.releaseLock();
+     }
+ }
 diff --git a/dist/providers/data/openai-codex.json b/dist/providers/data/openai-codex.json
 index d72b353ab8603e730c1279c9a9c10461f58d5670..93365f6571bec38b1253c5d757470eebed4f6064 100644
 --- a/dist/providers/data/openai-codex.json
