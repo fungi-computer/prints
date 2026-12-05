@@ -1,5 +1,14 @@
 # @fungi.computer/prints
 
+## 0.21.54
+
+### Patch Changes
+
+- Changes since 0.21.53:
+
+  - fix(trellis): rebuild incompatible read copies on store open
+  - fix(apps): index gallery reads and split workflow library storage
+
 ## 0.21.53
 
 ### Patch Changes

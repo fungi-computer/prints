@@ -150,6 +150,9 @@ export function ensurePrintsIndexTables(sql: SqlStorage): void {
       PRIMARY KEY(computer_id, path)
     ) STRICT`,
   );
+  sql.exec(
+    "CREATE INDEX IF NOT EXISTS print_files_print ON print_files(computer_id,print_id)",
+  );
 }
 
 type PrintRow = Readonly<{
@@ -401,9 +404,11 @@ export function indexedOutputs(
   recursive: boolean,
 ) {
   const prefix = `${folder}/`;
+  // Walk prints in creation order to avoid a full sort. A sparse folder can
+  // require visiting more prints before its page fills.
   const rows = sql
     .exec<PrintRow & { file_path: string }>(
-      `SELECT p.*, f.path AS file_path FROM prints p JOIN print_files f ON f.print_id=p.print_id AND f.computer_id=p.computer_id WHERE p.computer_id=? AND f.state='present' AND substr(f.path,1,length(?))=? AND (?=1 OR instr(substr(f.path,length(?)+1),'/')=0) AND (? IS NULL OR p.created_at<? OR (p.created_at=? AND p.print_id<?)) ORDER BY p.created_at DESC,p.print_id DESC LIMIT ?`,
+      `SELECT p.*, f.path AS file_path FROM prints p CROSS JOIN print_files f ON f.print_id=p.print_id AND f.computer_id=p.computer_id WHERE p.computer_id=? AND f.state='present' AND substr(f.path,1,length(?))=? AND (?=1 OR instr(substr(f.path,length(?)+1),'/')=0) AND (? IS NULL OR p.created_at<? OR (p.created_at=? AND p.print_id<?)) ORDER BY p.created_at DESC,p.print_id DESC LIMIT ?`,
       computerId,
       prefix,
       prefix,
