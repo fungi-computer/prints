@@ -86,8 +86,8 @@ importers:
         specifier: 0.12.0-fungi.0
         version: 0.12.0-fungi.0
       '@fungi.computer/oyster':
-        specifier: 0.71.1
-        version: 0.71.1(@aws-sdk/credential-provider-node@3.972.100)(@babel/core@7.29.17(supports-color@10.2.2))(@babel/template@7.29.17)(@cloudflare/workers-types@5.20260828.1)(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@pnpm/logger@1100.0.0)(@smithy/signature-v4@5.7.6)(@tanstack/query-core@5.102.8)(@tanstack/react-form@1.33.2(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(@types/node@24.13.3)(@types/react@18.3.3)(debug@4.4.3(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.1)
+        specifier: 0.71.2
+        version: 0.71.2(@aws-sdk/credential-provider-node@3.972.100)(@babel/core@7.29.17(supports-color@10.2.2))(@babel/template@7.29.17)(@cloudflare/workers-types@5.20260828.1)(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@pnpm/logger@1100.0.0)(@smithy/signature-v4@5.7.6)(@tanstack/query-core@5.102.8)(@tanstack/react-form@1.33.2(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(@types/node@24.13.3)(@types/react@18.3.3)(debug@4.4.3(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.1)
       '@fungi.computer/puffball':
         specifier: 0.21.0
         version: 0.21.0(supports-color@10.2.2)
@@ -1009,8 +1009,8 @@ packages:
   '@fungi.computer/nacre@0.13.0':
     resolution: {integrity: sha512-f6XgPOLQ1HwcNeDRpRmfyktqVx9F/LexMwuRMoP5KbGwXSnr5jGg699Rf0bRKsSTK6XcyLYmpXc/NWh/J80Ong==}
 
-  '@fungi.computer/oyster@0.71.1':
-    resolution: {integrity: sha512-/j3ixncciUwa8Nk+Se5N95nnvxowFFaHUYNKJqQQHqLHlubMb9+4TzhicoMsQ4yQ86frAyGpyWdw2HsA+6ZihQ==}
+  '@fungi.computer/oyster@0.71.2':
+    resolution: {integrity: sha512-ux/ooplIeyrQosBYGAbucwpATxRcTBQyEfvOP8pQLt1TRKk4sb0eJ6usy22dtM5OK2G3NrBqIPUMDbMn5q1grA==}
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
@@ -5116,8 +5116,8 @@ packages:
   tailwindcss@4.2.1:
     resolution: {integrity: sha512-/tBrSQ36vCleJkAOsy9kbNTgaxvGbyOamC30PRePTQe/o1MFwEKHQk4Cn7BNGaPtjp+PuUrByJehM1hgxfq4sw==}
 
-  tapable@2.3.4:
-    resolution: {integrity: sha512-NHFiWnAbMJxNNpBwiO7jJVGDuqMxT9/oV8v57RR+fgBQShkJil5inGD8/xWy0hjLyHQyX1tu27QANhlz3KBqCg==}
+  tapable@2.3.5:
+    resolution: {integrity: sha512-d3v8XoKcB6f2Ez2phHYI8ywkzkSoApnmrgnEkd9JWSZAaWpUI9xWYJFpe1Qorw+iUCnPGAXSZzCQXxmsMib8IA==}
     engines: {node: '>=6'}
 
   tar-fs@2.1.6:
@@ -6782,7 +6782,7 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@fungi.computer/oyster@0.71.1(@aws-sdk/credential-provider-node@3.972.100)(@babel/core@7.29.17(supports-color@10.2.2))(@babel/template@7.29.17)(@cloudflare/workers-types@5.20260828.1)(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@pnpm/logger@1100.0.0)(@smithy/signature-v4@5.7.6)(@tanstack/query-core@5.102.8)(@tanstack/react-form@1.33.2(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(@types/node@24.13.3)(@types/react@18.3.3)(debug@4.4.3(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.1)':
+  '@fungi.computer/oyster@0.71.2(@aws-sdk/credential-provider-node@3.972.100)(@babel/core@7.29.17(supports-color@10.2.2))(@babel/template@7.29.17)(@cloudflare/workers-types@5.20260828.1)(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@pnpm/logger@1100.0.0)(@smithy/signature-v4@5.7.6)(@tanstack/query-core@5.102.8)(@tanstack/react-form@1.33.2(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(@types/node@24.13.3)(@types/react@18.3.3)(debug@4.4.3(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.1)':
     dependencies:
       '@cfworker/json-schema': 4.1.1
       '@earendil-works/pi-ai': 1.5.2(patch_hash=6cadc626a233fe0e43056cd2a61112cb5b5347572fbf9a2ec2870d19deb63bc8)(@aws-sdk/credential-provider-node@3.972.100)(@smithy/signature-v4@5.7.6)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.1)(zod@4.4.3)
@@ -9010,7 +9010,7 @@ snapshots:
   enhanced-resolve@5.27.2:
     dependencies:
       graceful-fs: 4.2.12
-      tapable: 2.3.4
+      tapable: 2.3.5
 
   entities@8.0.0: {}
 
@@ -11475,7 +11475,7 @@ snapshots:
 
   tailwindcss@4.2.1: {}
 
-  tapable@2.3.4: {}
+  tapable@2.3.5: {}
 
   tar-fs@2.1.6:
     dependencies:
