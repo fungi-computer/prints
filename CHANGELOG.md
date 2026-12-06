@@ -1,5 +1,17 @@
 # @fungi.computer/prints
 
+## 0.21.61
+
+### Patch Changes
+
+- Changes since 0.21.60:
+
+  - fix(prints): list only favorites in the Favorites view
+
+- Updated dependencies
+  - @fungi.computer/caps@0.17.1
+  - @fungi.computer/parakeet@0.21.10
+
 ## 0.21.60
 
 ### Patch Changes

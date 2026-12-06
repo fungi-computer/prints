@@ -1877,17 +1877,11 @@ export function MediaPane({
             title: "No prints yet",
             description: "Prints in any folder of the library appear here.",
           }
-        : folder.view.kind === "favorites"
-          ? {
-              title: "No favorites yet",
-              description:
-                "Tap the heart on a print to keep it here for your whole Team.",
-            }
-          : {
-              title: `Nothing in ${library.title} yet`,
-              description:
-                "New prints you make here land in it. You can also drop in images or move prints from another folder.",
-            }
+        : {
+            title: `Nothing in ${library.title} yet`,
+            description:
+              "New prints you make here land in it. You can also drop in images or move prints from another folder.",
+          }
       : null;
   const activeRuns = [...activeGenerations].sort().join("|");
   const failedSlots = gallerySlots.filter(
@@ -1932,7 +1926,7 @@ export function MediaPane({
         })),
     [pendingGenerations, folder.computerId, activeRuns, gallerySlots],
   );
-  const wallItems = useMemo(
+  const runAndListedItems = useMemo(
     () => [
       ...interruptedItems,
       ...galleryWithSlots(listedItems, gallerySlots, (slot) => {
@@ -2024,6 +2018,10 @@ export function MediaPane({
       progressNow,
     ],
   );
+  // Favorites lists hearted prints only: no running or failed generation, which
+  // return in All prints and the folders.
+  const favoritesOnly = folder.view.kind === "favorites";
+  const wallItems = favoritesOnly ? listedItems : runAndListedItems;
   const startersEnabled =
     !mediaSetupMissing &&
     mediaCapability &&
@@ -2534,6 +2532,19 @@ export function MediaPane({
                       ) : undefined
                     }
                   />
+                ) : favoritesOnly &&
+                  libraryVisible &&
+                  !(loading || gallery.loading || folder.pending) ? (
+                  <p
+                    aria-live="polite"
+                    data-absence
+                    data-media-empty
+                    data-favorites-empty
+                    role="status"
+                    className="prints-favorites-empty"
+                  >
+                    No favorites yet. Tap the heart on a print to keep it here.
+                  </p>
                 ) : !(loading || gallery.loading || folder.pending) ? (
                   <EmptyState
                     aria-live="polite"

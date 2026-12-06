@@ -821,6 +821,12 @@ span.prints-reference-role {
   width: 100%;
   max-width: 46rem;
 }
+.prints-favorites-empty {
+  margin: 0;
+  color: var(--stipe-fg-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
 .prints-image-setup {
   display: flex;
   flex-wrap: wrap;

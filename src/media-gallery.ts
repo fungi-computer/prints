@@ -130,6 +130,9 @@ export function useGalleryMedia(
           path,
         }))
       : [];
+    // Favorites is the Team's hearted prints and nothing else: a print made or
+    // uploaded this session joins it only once it is favorited.
+    if (folder.view.kind === "favorites") return listed;
     const added = files.filter(
       (source) =>
         source.kind === "local" ||
@@ -154,6 +157,7 @@ export function useGalleryMedia(
     connection,
     computerId,
     mediaDirectory,
+    folder.view.kind,
     gallery.files,
     files,
     canRead,
