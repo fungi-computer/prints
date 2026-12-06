@@ -10,7 +10,14 @@ import {
   useClearPendingOnMount,
   type PendingKey,
 } from "./pending-press.js";
-import { Check, FolderInput, Heart, ImagePlus, Info } from "lucide-react";
+import {
+  Check,
+  FolderInput,
+  Heart,
+  ImagePlus,
+  Info,
+  Trash2,
+} from "lucide-react";
 import { TileMenuButton } from "./tile-menu-button.js";
 import type { MediaMasonryItem } from "./media-masonry.js";
 
@@ -65,6 +72,11 @@ export default function TileMenuContent({
               <ImagePlus aria-hidden size={16} />
             )}{" "}
             {item.referenced ? "Remove reference" : "Add reference"}
+          </DropdownMenuItem>
+        ) : null}
+        {item.onDelete ? (
+          <DropdownMenuItem variant="destructive" onSelect={item.onDelete}>
+            <Trash2 aria-hidden size={16} /> Delete
           </DropdownMenuItem>
         ) : null}
       </DropdownMenuContent>

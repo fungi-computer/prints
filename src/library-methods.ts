@@ -17,6 +17,11 @@ const movedSchema = z.object({
   moved: z.array(z.object({ from: path, to: path })),
   failed: z.array(z.object({ path, error: moveFailure })),
 });
+const removeFailure = z.enum(["not_granted", "invalid", "unavailable"]);
+const deletedSchema = z.object({
+  deleted: z.array(path),
+  failed: z.array(z.object({ path, error: removeFailure })),
+});
 const describedSchema = z.object({
   files: z.array(
     z.object({
@@ -80,6 +85,52 @@ export function moveFiles(
     },
     movedSchema,
   );
+}
+
+/** The most paths one deleteFiles call takes. */
+const DELETE_BATCH = 100;
+
+/** One path the delete did not remove; `detail` is the real cause when a call itself failed. */
+export type DeleteFailure = Readonly<{
+  path: string;
+  error: z.output<typeof removeFailure>;
+  detail?: string;
+}>;
+export type DeleteOutcome = Readonly<{
+  deleted: readonly string[];
+  failed: readonly DeleteFailure[];
+}>;
+
+/**
+ * Delete files from the Computer the person saw, for good. A file that is already gone counts as
+ * deleted; a folder never does. A batch whose call failed reports its paths as
+ * failed with the cause, and the batches before it keep their result.
+ */
+export async function deleteFiles(
+  app: AppRoot,
+  computerId: string,
+  paths: readonly string[],
+): Promise<DeleteOutcome> {
+  const deleted: string[] = [];
+  const failed: DeleteFailure[] = [];
+  for (let at = 0; at < paths.length; at += DELETE_BATCH) {
+    const batch = paths.slice(at, at + DELETE_BATCH);
+    try {
+      const reply = await call(
+        app,
+        "deleteFiles",
+        { computerId, paths: batch },
+        deletedSchema,
+      );
+      deleted.push(...reply.deleted);
+      failed.push(...reply.failed);
+    } catch (cause) {
+      const detail = cause instanceof Error ? cause.message : String(cause);
+      for (const path of batch)
+        failed.push({ path, error: "unavailable", detail });
+    }
+  }
+  return { deleted, failed };
 }
 
 /** Kind, model, duration and favorite for one page of paths. */

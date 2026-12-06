@@ -87,6 +87,20 @@ const samples = [
     height: 900,
   },
 ];
+/**
+ * What a browser proof reads and sets to watch Computer deletes: every
+ * deleteFiles call the fixture saw, and a refusal to answer them with.
+ */
+type DeleteRefusal = "not_granted" | "invalid" | "unavailable";
+class DeleteProbe {
+  calls: string[][] = [];
+  refusal: DeleteRefusal | undefined;
+  /** Moves the window to another Computer, as the host's picker would. */
+  switchComputer: (computerId: string) => void = () => undefined;
+}
+const deleteProbe = new DeleteProbe();
+Object.assign(globalThis, { __printsDeleteProbe: deleteProbe });
+
 export type Scenario =
   | "studio"
   | "empty"
@@ -649,6 +663,21 @@ export function createPrintsFixture(
             : null,
       };
     }
+    if (method === "deleteFiles") {
+      const { paths } = z.object({ paths: z.array(z.string()) }).parse(body);
+      deleteProbe.calls.push(paths);
+      const refusal = deleteProbe.refusal;
+      if (refusal !== undefined)
+        return {
+          deleted: [],
+          failed: paths.map((path) => ({ path, error: refusal })),
+        };
+      for (const path of paths) {
+        files.delete(path);
+        favorites.delete(path);
+      }
+      return { deleted: paths, failed: [] };
+    }
     if (method === "moveFiles") {
       const { paths, folder, name } = z
         .object({
@@ -868,6 +897,7 @@ export function createPrintsFixture(
               "setFavorite",
               "listFavorites",
               "moveFiles",
+              "deleteFiles",
             ].includes(method)
           ? Promise.resolve(libraryMethod(method, input) ?? {})
           : method === "getOutput" &&
@@ -1279,19 +1309,31 @@ export function createPrintsFixture(
           git: "ready",
           terminal: "ready",
         };
-  const context: ReturnType<AppRoot["context"]["get"]> = {
+  let context: ReturnType<AppRoot["context"]["get"]> = {
     setup,
     computerId: opt.computerSelected === false ? null : computerId,
     focus: { editing: false, surface: null },
     openRequest: null,
     visibility: "visible",
   };
+  const contextListeners = new Set<
+    (value: ReturnType<AppRoot["context"]["get"]>) => void
+  >();
+  deleteProbe.switchComputer = (next) => {
+    context = { ...context, computerId: next };
+    for (const listener of contextListeners) listener(context);
+  };
   return {
     capabilities,
     commands: { register: () => Promise.resolve(() => undefined) },
     context: {
       get: () => context,
-      subscribe: () => () => undefined,
+      subscribe: (listener) => {
+        contextListeners.add(listener);
+        return () => {
+          contextListeners.delete(listener);
+        };
+      },
     },
     identity: { appId: "media", releaseId: "workbench", surfaceId: "prints" },
     lifecycle: { get: () => "connected", subscribe: () => () => undefined },

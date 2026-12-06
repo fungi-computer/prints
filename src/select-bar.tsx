@@ -1,6 +1,6 @@
 import { Button } from "@fungi.computer/caps/components/button";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
-import { FolderInput, Heart, X } from "lucide-react";
+import { FolderInput, Heart, Trash2, X } from "lucide-react";
 
 /**
  * The bar that takes the library bar's place while tiles are being chosen, at
@@ -14,6 +14,7 @@ export function SelectBar({
   onToggleAll,
   onMove,
   onFavorite,
+  onDelete,
   onDone,
 }: Readonly<{
   count: number;
@@ -22,6 +23,7 @@ export function SelectBar({
   onToggleAll: () => void;
   onMove: () => void;
   onFavorite: () => void;
+  onDelete: () => void;
   onDone: () => void;
 }>): React.JSX.Element {
   const everything = total > 0 && count === total;
@@ -54,6 +56,16 @@ export function SelectBar({
       >
         <Heart aria-hidden size={16} />
         <span className="prints-select-wide">Favorite</span>
+      </Button>
+      <Button
+        size="sm"
+        variant="ghost"
+        aria-label="Delete"
+        disabled={count === 0 || !canWrite}
+        onClick={onDelete}
+      >
+        <Trash2 aria-hidden size={16} />
+        <span className="prints-select-wide">Delete</span>
       </Button>
       <Button size="sm" disabled={count === 0 || !canWrite} onClick={onMove}>
         <FolderInput aria-hidden size={16} />

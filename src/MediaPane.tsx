@@ -1826,7 +1826,10 @@ export function MediaPane({
     const computerId = folder.computerId;
     if (!computerId) return items;
     const ready = new Map(items.map((item) => [item.key, item]));
-    const listed = gallery.entries;
+    // A deleted print leaves the wall at once, while its undo window is open.
+    const listed = gallery.entries.filter(
+      (entry) => !library.hidden.has(entry.path),
+    );
     const rows = listed.map((entry) => {
       const key = `${computerId}:${entry.path}`;
       const row = ready.get(key) ?? {
@@ -1857,7 +1860,10 @@ export function MediaPane({
     return [
       ...rows,
       ...items.filter(
-        (item) => !keys.has(item.key) && item.key !== selectedImageKey,
+        (item) =>
+          !keys.has(item.key) &&
+          item.key !== selectedImageKey &&
+          !library.hidden.has(item.path),
       ),
     ];
   }, [
@@ -1868,6 +1874,7 @@ export function MediaPane({
     failed,
     folder.computerId,
     selectedImageKey,
+    library.hidden,
   ]);
   // An empty folder, All or Favorites says so, instead of inviting a first print.
   const libraryEmpty =
@@ -2154,14 +2161,20 @@ export function MediaPane({
   // The shell's window status bar draws these beside the window's Computer;
   // the folder item opens where Prints saves new images.
   const printCount = new Set([
-    ...gallery.entries.map(
-      (entry) => `${folder.computerId ?? ""}:${entry.path}`,
-    ),
-    ...images.map((image) =>
-      image.source.kind === "computer"
-        ? `${image.source.computerId}:${image.source.path}`
-        : image.file.name,
-    ),
+    ...gallery.entries
+      .filter((entry) => !library.hidden.has(entry.path))
+      .map((entry) => `${folder.computerId ?? ""}:${entry.path}`),
+    ...images
+      .filter(
+        (image) =>
+          image.source.kind !== "computer" ||
+          !library.hidden.has(image.source.path),
+      )
+      .map((image) =>
+        image.source.kind === "computer"
+          ? `${image.source.computerId}:${image.source.path}`
+          : image.file.name,
+      ),
   ]).size;
   const activityItem = activityStatusItem(
     visibleNotices,
@@ -2451,6 +2464,9 @@ export function MediaPane({
                     }}
                     onFavorite={() => {
                       library.toggleFavorite([...library.selected], true);
+                    }}
+                    onDelete={() => {
+                      library.remove([...library.selected]);
                     }}
                     onDone={() => {
                       library.setSelecting(false);

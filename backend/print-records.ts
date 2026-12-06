@@ -568,3 +568,28 @@ export function rewriteMovedPaths(
     sql.exec(rewritePath("prompt_character_references", ""), ...args);
   }
 }
+
+/**
+ * Forget files the Computer has already deleted: this Computer's indexed file
+ * rows and favorites for each exact path. The print record and its references
+ * stay, so a saved character that points at a deleted image shows a missing
+ * image. Call inside one transaction.
+ */
+export function forgetRemovedPaths(
+  sql: SqlStorage,
+  computerId: string,
+  paths: readonly string[],
+): void {
+  for (const path of paths) {
+    sql.exec(
+      "DELETE FROM print_files WHERE computer_id=? AND path=?",
+      computerId,
+      path,
+    );
+    sql.exec(
+      "DELETE FROM favorites WHERE computer_id=? AND path=?",
+      computerId,
+      path,
+    );
+  }
+}

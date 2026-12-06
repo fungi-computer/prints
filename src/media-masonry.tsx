@@ -74,6 +74,8 @@ export type MediaMasonryItem = {
   favorite?: boolean;
   onToggleFavorite?: () => void;
   onMove?: () => void;
+  /** Deletes the print for good, after an Undo window. */
+  onDelete?: () => void;
   /** In select mode a tile toggles instead of opening. */
   select?: Readonly<{
     active: boolean;

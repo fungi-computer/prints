@@ -1,5 +1,25 @@
 # @fungi.computer/prints
 
+## 0.22.0
+
+### Minor Changes
+
+- Changes since 0.21.63:
+
+  - fix(prints): bind a delete to the Computer the person saw
+  - feat(prints): delete prints from the menu, the selection bar and the
+    keyboard
+  - feat(prints): add deleteFiles to the backend
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.36.0
+  - @fungi.computer/parakeet@0.21.13
+  - @fungi.computer/agar-browser@0.1.1
+  - @fungi.computer/darkroom@0.11.45
+
 ## 0.21.63
 
 ### Patch Changes

@@ -64,6 +64,7 @@ import {
   listFavorites,
   printReferences,
   printTyped,
+  forgetRemovedPaths,
   rewriteMovedPaths,
   setFavorites,
   type MovedPath,
@@ -170,6 +171,7 @@ export type PrintsMethodContext = Readonly<{
         to: string;
         createParents: boolean;
       }): Promise<WhistleJsonValue>;
+      remove(input: { path: string }): Promise<WhistleJsonValue>;
     }>;
   }>;
 }>;
@@ -352,6 +354,8 @@ const moveRefusals = [
   "invalid",
   "unavailable",
 ] as const;
+const removeRefusals = ["not_granted", "invalid", "unavailable"] as const;
+const removedReply = z.strictObject({ path });
 const movedReply = z.strictObject({ from: path, to: path });
 const listingReply = z.object({
   entries: z.array(z.object({ name: z.string().min(1), type: z.string() })),
@@ -375,6 +379,16 @@ function moveFailure(reply: WhistleJsonValue): (typeof moveRefusals)[number] {
   const refused = methodRefusalSchema.safeParse(reply);
   if (!refused.success) return "unavailable";
   const known = moveRefusals.find((error) => error === refused.data.error);
+  return known ?? "unavailable";
+}
+
+/** What one Computer delete said, as the single failure a caller can act on. */
+function removeFailure(
+  reply: WhistleJsonValue,
+): (typeof removeRefusals)[number] {
+  const refused = methodRefusalSchema.safeParse(reply);
+  if (!refused.success) return "unavailable";
+  const known = removeRefusals.find((error) => error === refused.data.error);
   return known ?? "unavailable";
 }
 
@@ -608,6 +622,71 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
             );
           });
         return { moved, failed };
+      },
+    }),
+    deleteFiles: defineAppMethod({
+      description:
+        "Delete files from the selected library on the admitted Computer. This cannot be undone and never deletes a folder. computerId is the Computer the person saw; a different one is refused and nothing is deleted. paths are absolute file paths inside the library (as listOutputs returns them). A file that is already gone counts as deleted. The print's prompt and references stay recorded; its file, favorite and index entry are forgotten. Returns what was deleted and, per path, why anything was not.",
+      effect: "write",
+      label: "Delete files from your library",
+      requires: ["computer.writeFile"],
+      input: z.strictObject({
+        computerId: z
+          .string()
+          .min(1)
+          .describe("The Computer the person saw when they chose to delete."),
+        paths: z.array(pathArgument).min(1).max(100),
+      }),
+      output: z.union([
+        z.strictObject({
+          deleted: z.array(path).max(100),
+          failed: z
+            .array(z.strictObject({ path, error: z.enum(removeRefusals) }))
+            .max(100),
+        }),
+        methodRefusalSchema,
+      ]),
+      handler: async (input, context, caller) => {
+        const library = libraryOf(context, caller);
+        if ("error" in library) return library;
+        // A delete is for the Computer the person saw; a switch means nothing is removed.
+        if (input.computerId !== library.computerId) return refusal("conflict");
+        const targets = [...new Set(input.paths)];
+        if (!targets.every((target) => isInside(library.selected, target)))
+          return notInLibrary();
+        const deleted: string[] = [];
+        const failed: {
+          path: string;
+          error: (typeof removeRefusals)[number];
+        }[] = [];
+        for (const target of targets) {
+          const reply = await bindingCall(() =>
+            context.env.COMPUTER.remove({ path: target }),
+          );
+          const done = removedReply.safeParse(reply);
+          const refused = methodRefusalSchema.safeParse(reply);
+          // A file already gone is the outcome the caller asked for.
+          if (
+            (done.success && done.data.path === target) ||
+            (refused.success && refused.data.error === "not_found")
+          )
+            deleted.push(target);
+          else failed.push({ path: target, error: removeFailure(reply) });
+        }
+        // The Computer deletes run first, one by one; the index then forgets what
+        // they removed in one commit. If this call dies between the two, a deleted
+        // file keeps a stale index row, which is harmless because listings come
+        // from the Computer.
+        // The index forgets only what the Computer actually deleted.
+        if (deleted.length > 0)
+          context.ctx.storage.transactionSync(() => {
+            forgetRemovedPaths(
+              context.ctx.storage.sql,
+              library.computerId,
+              deleted,
+            );
+          });
+        return { deleted, failed };
       },
     }),
     describeFiles: defineAppMethod({

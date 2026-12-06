@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import type { AppRoot } from "@fungi.computer/agar";
 import { appMethods } from "@fungi.computer/agar/backend";
@@ -9,9 +9,11 @@ import type { MediaMasonryItem } from "./media-masonry.js";
 import type { LibraryView } from "./media-folder.js";
 import { galleryKeys, type GalleryEntry } from "./media-gallery-query.js";
 import {
+  deleteFiles,
   describeFiles,
   moveFiles,
   setFavorite,
+  type DeleteFailure,
   type FileDescription,
 } from "./library-methods.js";
 import { reportMove } from "./library-select.js";
@@ -26,6 +28,31 @@ import { reportCatchFailure } from "./log-event.js";
 
 const DESCRIBE_PAGE = 24;
 const TOASTER = "prints-generation-notices";
+/** How long a deleted print stays recoverable before the Computer file goes. */
+const DELETE_UNDO_MS = 5_000;
+
+const deleteRefusalText = {
+  not_granted: "Prints isn't allowed to delete files on this Computer",
+  invalid: "only files can be deleted, not folders",
+  unavailable: "the Computer didn't answer",
+} satisfies Record<DeleteFailure["error"], string>;
+
+/** One sentence naming why the first failed delete failed, once for the whole batch. */
+function deleteFailureMessage(failed: readonly DeleteFailure[]): string {
+  const first = failed[0];
+  const cause = first.detail ?? deleteRefusalText[first.error];
+  return `Couldn't delete ${String(failed.length)} ${failed.length === 1 ? "print" : "prints"}: ${cause}.`;
+}
+
+/** Whether a key press belongs to a text field or an open dialog, not the wall. */
+function typingOrDialog(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return (
+    target.closest(
+      "input, textarea, select, [contenteditable=''], [contenteditable='true'], [role='dialog'], [role='menu'], [role='textbox']",
+    ) !== null
+  );
+}
 
 /** Back and forward through the folders and views a person has opened. */
 function useViewHistory(
@@ -99,6 +126,15 @@ export function useLibrary({
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [moving, setMoving] = useState<readonly string[] | null>(null);
+  // Prints a person deleted that stay on the Computer until the undo window ends.
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const pendingDeletes = useRef(
+    new Map<
+      number,
+      { paths: readonly string[]; timer: number; computerId: string }
+    >(),
+  );
+  const nextDelete = useRef(0);
   const [newFolder, setNewFolder] = useState<{
     parent: RelativeFolder | undefined;
   } | null>(null);
@@ -169,6 +205,150 @@ export function useLibrary({
     },
     [app, destination, refresh],
   );
+  const unhide = useCallback((paths: readonly string[]) => {
+    setHidden((current) => {
+      const next = new Set(current);
+      for (const path of paths) next.delete(path);
+      return next;
+    });
+  }, []);
+  /** Send one batch's delete to the Computer; whatever it did not remove comes back. */
+  const commitDelete = useCallback(
+    async (computerId: string, paths: readonly string[]) => {
+      if (!app) return;
+      let failed: readonly DeleteFailure[];
+      try {
+        failed = (await deleteFiles(app, computerId, paths)).failed;
+      } catch (cause) {
+        reportCatchFailure("prints-delete-files", cause);
+        failed = paths.map((path) => ({
+          path,
+          error: "unavailable" as const,
+          detail: cause instanceof Error ? cause.message : String(cause),
+        }));
+      }
+      if (failed.length > 0) {
+        toast.error(deleteFailureMessage(failed), {
+          toasterId: TOASTER,
+          id: "prints-delete-error",
+        });
+        unhide(failed.map((failure) => failure.path));
+      }
+      // The listing no longer holds what the Computer removed.
+      void client.invalidateQueries({ queryKey: galleryKeys.listings(app) });
+      void client.invalidateQueries({
+        queryKey: galleryKeys.describedAll(app),
+      });
+    },
+    [app, client, unhide],
+  );
+  /**
+   * A pending delete belongs to the Computer it was made on. Once the selection
+   * moves, it is cancelled and its prints come back, never sent to the new one.
+   */
+  const cancelDeletesOutside = useCallback(
+    (computerId: string | null) => {
+      let cancelled = 0;
+      for (const [id, batch] of pendingDeletes.current) {
+        if (batch.computerId === computerId) continue;
+        window.clearTimeout(batch.timer);
+        pendingDeletes.current.delete(id);
+        unhide(batch.paths);
+        toast.dismiss(`prints-delete-${String(id)}`);
+        cancelled += batch.paths.length;
+      }
+      if (cancelled > 0)
+        toast.error("Nothing was deleted: you switched Computer.", {
+          toasterId: TOASTER,
+          id: "prints-delete-switched",
+        });
+    },
+    [unhide],
+  );
+  const settleDeletes = useCallback(() => {
+    cancelDeletesOutside(app?.context.get().computerId ?? null);
+    for (const [id, batch] of pendingDeletes.current) {
+      window.clearTimeout(batch.timer);
+      pendingDeletes.current.delete(id);
+      void commitDelete(batch.computerId, batch.paths);
+    }
+  }, [app, cancelDeletesOutside, commitDelete]);
+  useEffect(() => {
+    if (!app) return;
+    return app.context.subscribe((context) => {
+      cancelDeletesOutside(context.computerId);
+    });
+  }, [app, cancelDeletesOutside]);
+  /**
+   * Delete prints for good. They leave the wall at once and the Computer's
+   * files go when the Undo window ends, or sooner if the page is leaving.
+   */
+  const remove = useCallback(
+    (paths: readonly string[]) => {
+      const computerId = app?.context.get().computerId;
+      if (!app || !computerId || paths.length === 0) return;
+      const id = nextDelete.current++;
+      const batch = [...paths];
+      setHidden((current) => new Set([...current, ...batch]));
+      setSelected(new Set());
+      const timer = window.setTimeout(() => {
+        pendingDeletes.current.delete(id);
+        void commitDelete(computerId, batch);
+      }, DELETE_UNDO_MS);
+      pendingDeletes.current.set(id, { paths: batch, timer, computerId });
+      toast(
+        `Deleted ${String(batch.length)} ${batch.length === 1 ? "print" : "prints"}`,
+        {
+          toasterId: TOASTER,
+          id: `prints-delete-${String(id)}`,
+          duration: DELETE_UNDO_MS,
+          action: {
+            label: "Undo",
+            onClick: () => {
+              const pending = pendingDeletes.current.get(id);
+              if (pending === undefined) return;
+              window.clearTimeout(pending.timer);
+              pendingDeletes.current.delete(id);
+              unhide(pending.paths);
+            },
+          },
+        },
+      );
+    },
+    [app, commitDelete, unhide],
+  );
+  useEffect(() => {
+    const leaving = () => {
+      settleDeletes();
+    };
+    window.addEventListener("pagehide", leaving);
+    return () => {
+      window.removeEventListener("pagehide", leaving);
+      settleDeletes();
+    };
+  }, [settleDeletes]);
+  const canDelete = app?.capabilities.has(appMethods) === true && canWrite;
+  useEffect(() => {
+    if (!canDelete || !selecting || selected.size === 0 || moving !== null)
+      return;
+    const onKey = (event: KeyboardEvent) => {
+      if (
+        (event.key !== "Delete" && event.key !== "Backspace") ||
+        event.defaultPrevented ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        typingOrDialog(event.target)
+      )
+        return;
+      event.preventDefault();
+      remove([...selected]);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [canDelete, selecting, selected, moving, remove]);
   const toggleFavorite = useCallback(
     (paths: readonly string[], favorite: boolean) => {
       if (!app) return;
@@ -282,10 +462,14 @@ export function useLibrary({
       marked.onToggleFavorite = () => {
         toggleFavorite([item.path], !favorite);
       };
-    if (canMethods && canWrite)
+    if (canMethods && canWrite) {
       marked.onMove = () => {
         setMoving([item.path]);
       };
+      marked.onDelete = () => {
+        remove([item.path]);
+      };
+    }
     return marked;
   };
   const title =
@@ -329,6 +513,8 @@ export function useLibrary({
     newFolder,
     setNewFolder,
     move,
+    remove,
+    hidden,
     toggleFavorite,
     createFolder,
     enrich,
