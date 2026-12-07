@@ -130,7 +130,8 @@ import {
   type SizeChoice,
   sizeForModel,
   SIZE_PRESETS,
-  GENERATION_FAILED_TILE,
+  storedFailureRetryable,
+  storedFailureTile,
 } from "./generation-model.js";
 import { registerGenerationCommands } from "./generation-commands.js";
 import { usePromptCommands } from "./prompt-commands.js";
@@ -1941,12 +1942,16 @@ export function MediaPane({
           error:
             record.failure === undefined
               ? "Stopped when Prints closed. Retry to run it again."
-              : GENERATION_FAILED_TILE,
+              : storedFailureTile(record.failure),
           prompt: record.typed.prompt,
           onOpen: () => undefined,
-          onRetry: () => {
-            generationRef.current.resume(record);
-          },
+          onRetry:
+            record.failure === undefined ||
+            storedFailureRetryable(record.failure)
+              ? () => {
+                  generationRef.current.resume(record);
+                }
+              : undefined,
           onDismiss: () => {
             generationRef.current.discard(record);
           },
@@ -2000,7 +2005,9 @@ export function MediaPane({
                 }
               : undefined,
           onRetry:
-            error && (canRead || (upload && upload.status !== "complete"))
+            error &&
+            generation.canRetryPath(slot.path) &&
+            (canRead || (upload && upload.status !== "complete"))
               ? () => {
                   clearSlotError(slot.key);
                   if (upload && upload.status !== "complete") {

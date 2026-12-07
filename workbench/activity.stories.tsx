@@ -98,6 +98,12 @@ export const GenerateProviderTimeout = () => (
 export const GenerateUnreported = () => (
   <ActivityWorkbench opt={{ fail: "provider-unreported" }} />
 );
+export const GenerateRefused = () => (
+  <ActivityWorkbench opt={{ fail: "refused" }} />
+);
+export const GenerateVideoInterrupted = () => (
+  <ActivityWorkbench opt={{ fail: "video-interrupted" }} />
+);
 export const GenerateTimeout = () => (
   <ActivityWorkbench opt={{ fail: "timeout" }} />
 );

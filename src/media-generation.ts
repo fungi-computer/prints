@@ -27,6 +27,8 @@ import {
   draftFromInput,
   wallSizeFor,
   generationFailureOf,
+  storedFailureRetryable,
+  storedFailureTile,
   generationDestinationFor,
   generationInputFor,
   generationPendingLabel,
@@ -34,7 +36,6 @@ import {
   modelName,
   resolveReferenceRoles,
   validationMessage,
-  GENERATION_FAILED_TILE,
   GENERATION_UNAVAILABLE_REASON,
   type GenerationDraft,
   type GenerationRecord,
@@ -126,6 +127,8 @@ type RunFailure = Readonly<{
   mediaKind: Extract<GenerationState, { kind: "error" }>["mediaKind"];
   message: string;
   action: ErrorDescription["action"] | undefined;
+  /** False when running the same request again would fail the same way. */
+  retryable: boolean;
   /** What the run was asked for, so the failure says which print. */
   prompt: string;
 }>;
@@ -421,6 +424,7 @@ export function useMediaGeneration({
         mediaKind: model?.kind ?? null,
         message: described.message,
         action: described.action,
+        retryable: storedFailureRetryable(failure),
         prompt: run.typed.prompt,
       };
       setFailures((previous) => [
@@ -428,12 +432,11 @@ export function useMediaGeneration({
         runFailure,
       ]);
       folder.recheck();
-      // The toast says why, once; the tile keeps a quiet failed state with
-      // Retry and Dismiss, and Activity keeps the reason after the toast goes.
-      callbacks.current.notifyFailure(described.message);
+      // The tile names the cause with Retry and Dismiss, and Activity holds
+      // the sentence: both stay, so no toast repeats it.
       callbacks.current.failed(
         `${run.reference.computerId}:${run.input.destination.path}`,
-        GENERATION_FAILED_TILE,
+        storedFailureTile(failure),
       );
     },
     onSettled: (_result, _cause, run) => {
@@ -922,16 +925,20 @@ export function useMediaGeneration({
     failures: failures.map((failure) => ({
       ...failure,
       key: `generation:${failure.requestId}`,
-      retry: commands.current.has(failure.requestId)
-        ? () => {
-            const command = commands.current.get(failure.requestId);
-            if (command && selected(command)) run(command);
-          }
-        : undefined,
+      retry:
+        failure.retryable && commands.current.has(failure.requestId)
+          ? () => {
+              const command = commands.current.get(failure.requestId);
+              if (command && selected(command)) run(command);
+            }
+          : undefined,
       dismiss: () => {
         dismissRun(failure.requestId);
       },
     })),
+    /** Whether the failed run at `path` can be run again to any good. */
+    canRetryPath: (path: string) =>
+      failures.find((failure) => failure.path === path)?.retryable !== false,
     /** Retry the failed run whose tile sits at `path`. */
     retryPath: (path: string) => {
       for (const command of commands.current.values()) {

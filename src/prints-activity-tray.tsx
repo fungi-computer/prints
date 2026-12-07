@@ -34,6 +34,13 @@ const noticeIcons = {
   ),
 } satisfies Record<PrintsNotice["group"], ReactNode>;
 
+/** What each group is called: its notices cover images, videos and music. */
+const groupHeadings = {
+  Setup: "Setup",
+  Images: "Prints",
+  Uploads: "Uploads",
+} as const satisfies Record<PrintsNotice["group"], string>;
+
 /**
  * The Activity panel. The window's status bar draws the Activity key; this
  * answers its click with the tray that opens above it.
@@ -110,8 +117,12 @@ function ActivityContent({
   return (
     <div className="prints-instrument">
       {groups.map(({ group, items }) => (
-        <section key={group} aria-label={group} className="prints-notice-group">
-          <DataListHeading level={3}>{group}</DataListHeading>
+        <section
+          key={group}
+          aria-label={groupHeadings[group]}
+          className="prints-notice-group"
+        >
+          <DataListHeading level={3}>{groupHeadings[group]}</DataListHeading>
           <StatusTrayList>
             {items.map((notice) => (
               <StatusTrayRow

@@ -1,5 +1,30 @@
 # @fungi.computer/prints
 
+## 0.23.4
+
+### Patch Changes
+
+- Changes since 0.23.3:
+
+  - fix(prints): tile a gateway-credits failure and test the output cleanup
+  - fix(prints): offer Retry only where it can help and word an interruption
+    neutrally
+  - fix(prints): derive the failed tile from the stored reason and show a
+    failure once
+  - fix(prints): show the real cause on a failed tile and group videos under
+    Prints
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.2.0
+  - @fungi.computer/agar@0.38.0
+  - @fungi.computer/caps@0.18.0
+  - @fungi.computer/darkroom@0.11.48
+  - @fungi.computer/parakeet@0.21.19
+  - @fungi.computer/computer-contract@0.6.28
+
 ## 0.23.3
 
 ### Patch Changes

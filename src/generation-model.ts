@@ -32,8 +32,6 @@ export function isReferenceOnComputer(
 export const DEFAULT_MODEL_ID = "@cf/black-forest-labs/flux-2-klein-4b";
 export const GENERATION_UNAVAILABLE_REASON =
   "Image creation is unavailable for this Computer right now.";
-/** A failed run's tile line; the reason itself is said once, in the toast. */
-export const GENERATION_FAILED_TILE = "Didn’t finish";
 
 export const SIZE_PRESETS = {
   landscape: { height: 768, width: 1024 },
@@ -116,6 +114,9 @@ function refOf(context: GenerationFailureContext): string {
 type ProviderCause = Readonly<{
   /** Plain words after "<model> stopped: ". */
   cause: string;
+  /** The failed tile's own line: the cause in a few words. */
+  tile: string;
+  /** What to do about it; empty when the Retry button says it all. */
   next: string;
   title?: string;
   retryable: boolean;
@@ -123,17 +124,78 @@ type ProviderCause = Readonly<{
   unexplained?: boolean;
 }>;
 
-/** Fungi's own media service failing, in plain words with its closed code. */
+/** Fungi's own media service failing, in plain words, with what a retry can change. */
 const mediaServiceCause = {
-  invalid_request: "the media service rejected the request (invalid_request)",
-  unauthorized: "the media service refused Fungi’s credentials (unauthorized)",
-  unavailable: "the media service is unavailable (unavailable)",
-  rate_limited: "the media service is busy (rate_limited)",
-  too_large: "the request was too large for the media service (too_large)",
-  unreachable: "Fungi couldn’t reach the media service (unreachable)",
-  invalid_response:
-    "the media service sent an answer Fungi couldn’t read (invalid_response)",
-} as const satisfies Record<MediaServiceFailure, string>;
+  invalid_request: {
+    cause: "the media service rejected the request",
+    tile: "Request rejected",
+    next: "Change the settings, then retry.",
+    retryable: false,
+  },
+  unauthorized: {
+    cause: "the media service refused Fungi’s credentials",
+    tile: "Service refused it",
+    next: "Tell support.",
+    retryable: false,
+  },
+  unavailable: {
+    cause: "the media service is unavailable",
+    tile: "Service unavailable",
+    next: "Give it a minute first.",
+    retryable: true,
+  },
+  rate_limited: {
+    cause: "the media service is busy",
+    tile: "Service busy",
+    next: "Give it a minute first.",
+    retryable: true,
+  },
+  too_large: {
+    cause: "the request was too large for the media service",
+    tile: "Request too large",
+    next: "Use a smaller reference image, then retry.",
+    retryable: false,
+  },
+  unreachable: {
+    cause: "Fungi couldn’t reach the media service",
+    tile: "Service unreachable",
+    next: "Give it a minute first.",
+    retryable: true,
+  },
+  invalid_response: {
+    cause: "the media service sent an answer Fungi couldn’t read",
+    tile: "Unreadable answer",
+    next: "",
+    retryable: true,
+  },
+  interrupted: {
+    cause: "the media service was interrupted partway",
+    tile: "Interrupted",
+    next: "",
+    retryable: true,
+  },
+  not_saved: {
+    cause: "the video was made but the media service couldn’t store it",
+    tile: "Couldn’t store it",
+    next: "",
+    // Another run is another paid generation, so the button is not offered.
+    retryable: false,
+  },
+} as const satisfies Record<
+  MediaServiceFailure,
+  Readonly<{
+    cause: string;
+    tile: string;
+    next: string;
+    retryable: boolean;
+  }>
+>;
+
+/** Failures that carry no reason of their own, so support needs the ref. */
+const unexplainedMediaService: ReadonlySet<MediaServiceFailure> = new Set([
+  "unauthorized",
+  "invalid_response",
+]);
 
 /** The provider's own failure, named in plain words; never a bare "it failed". */
 function providerCause(
@@ -141,31 +203,29 @@ function providerCause(
 ): ProviderCause {
   if (provider === undefined)
     return {
-      cause: "the media service didn’t report why (internal error)",
-      next: "Retry, or pick another model.",
-      retryable: false,
+      cause: "the media service didn’t say why",
+      tile: "Stopped, no reason given",
+      next: "",
+      retryable: true,
       unexplained: true,
     };
   if (provider.category === "media_service")
     return {
-      cause: mediaServiceCause[provider.failure],
-      next:
-        provider.failure === "rate_limited"
-          ? "Retry in a minute."
-          : "Retry, or pick another model.",
-      retryable: provider.failure === "rate_limited",
-      unexplained: true,
+      ...mediaServiceCause[provider.failure],
+      unexplained: unexplainedMediaService.has(provider.failure),
     };
   if (provider.category === "result_download")
     return {
       cause: `the finished file couldn’t be downloaded (HTTP ${String(provider.status)})`,
-      next: "Retry, or pick another model.",
-      retryable: false,
+      tile: "Download failed",
+      next: "",
+      retryable: true,
     };
   switch (provider.reason) {
     case "content_refused":
       return {
         title: "Generation refused",
+        tile: "Prompt refused",
         cause: "the provider refused the prompt (content policy)",
         next: "Reword the prompt, then retry.",
         retryable: false,
@@ -176,42 +236,49 @@ function providerCause(
           provider.detail === undefined
             ? "the provider rejected the input"
             : `the provider rejected the input (${provider.detail})`,
-        next: "Check the prompt and the reference image’s size and format.",
+        tile: "Setting not accepted",
+        next: "Change the prompt, length, size or reference image, then retry.",
         retryable: false,
       };
     case "rate_limited":
       return {
+        tile: "Provider overloaded",
         cause: "the provider is overloaded",
-        next: "Retry in a minute.",
+        next: "Give it a minute first.",
         retryable: true,
       };
     case "remote_binding_disabled":
       return {
+        tile: "AI disabled here",
         cause: "Workers AI is disabled in this local runtime",
         next: "Ask the operator to enable the remote AI binding, then retry.",
         retryable: false,
       };
     case "provider_unavailable":
       return {
+        tile: "Provider down",
         cause: "the provider is down right now",
-        next: "Retry in a minute.",
+        next: "Give it a minute first.",
         retryable: true,
       };
     case "timeout":
       return {
         title: "Still waiting",
+        tile: "Timed out",
         cause: "the provider timed out",
-        next: "Retry to ask again.",
+        next: "",
         retryable: true,
       };
     case "spending_limit":
       return {
+        tile: "Daily allowance used",
         cause: "the provider’s daily allowance is used up",
         next: "Try another model, or retry tomorrow.",
         retryable: false,
       };
     case "credits_exhausted":
       return {
+        tile: "Gateway out of credits",
         cause: "Cloudflare AI Gateway credits are used up",
         next: "Choose a Workers AI model such as Flux.",
         retryable: false,
@@ -221,8 +288,9 @@ function providerCause(
   }
   if (provider.detail !== undefined)
     return {
+      tile: "Provider error",
       cause: `the provider said “${provider.detail}”`,
-      next: "Retry, or pick another model.",
+      next: "Pick another model.",
       retryable: false,
     };
   if (
@@ -231,16 +299,21 @@ function providerCause(
   )
     return {
       title: "Still waiting",
+      tile: "Timed out",
       cause: "the provider timed out",
-      next: "Retry to ask again.",
+      next: "",
       retryable: true,
     };
   return {
+    tile:
+      provider.code === null
+        ? "Stopped, no reason given"
+        : `Provider error ${String(provider.code)}`,
     cause:
       provider.code === null
         ? `the provider failed without a reason (${provider.category})`
         : `the provider failed with error ${String(provider.code)} and gave no reason`,
-    next: "Retry, or pick another model.",
+    next: "Pick another model.",
     retryable: false,
     unexplained: true,
   };
@@ -272,26 +345,30 @@ function explainsProviderFailure(
   );
 }
 
+/** The closed cause behind a provider-stage failure; a safety refusal is the refusal whatever facts came with it. */
+function namedProviderCause(cause: MediaGenerationError): ProviderCause {
+  return providerCause(
+    cause.code === "SAFETY_FILTER_REFUSED"
+      ? { category: "Error", code: null, reason: "content_refused" }
+      : cause.provider,
+  );
+}
+
 /** "<model> stopped: <cause>." then whether it was charged, what to do, and a ref when unexplained. */
 function providerFailureCopy(
   cause: MediaGenerationError,
   context: GenerationFailureContext,
 ): ErrorDescription {
-  // A safety refusal is the refusal whatever facts the provider attached.
-  const named = providerCause(
-    cause.code === "SAFETY_FILTER_REFUSED"
-      ? { category: "Error", code: null, reason: "content_refused" }
-      : cause.provider,
-  );
+  const named = namedProviderCause(cause);
   const uncharged =
     cause.code === "MEDIA_PROVIDER_FAILURE_UNCHARGED"
       ? " You weren’t charged."
       : "";
   return {
     title: named.title ?? "Generation failed",
-    message: `${context.model ?? "The model"} stopped: ${named.cause}.${uncharged} ${named.next}${
-      named.unexplained === true ? refOf(context) : ""
-    }`,
+    message: `${context.model ?? "The model"} stopped: ${named.cause}.${uncharged}${
+      named.next === "" ? "" : ` ${named.next}`
+    }${named.unexplained === true ? refOf(context) : ""}`,
     retryable: named.retryable,
   };
 }
@@ -299,6 +376,98 @@ function providerFailureCopy(
 const decodeAppErrorCode = Schema.decodeUnknownOption(
   Schema.Struct({ code: Schema.Literals(appErrorCodes) }),
 );
+
+/** Every closed provider fact, so a stored sentence can be matched back to its cause. */
+const closedProviderFacts: readonly MediaGenerationError["provider"][] = [
+  undefined,
+  { category: "result_download", status: 0 },
+  ...(
+    [
+      "invalid_request",
+      "unauthorized",
+      "unavailable",
+      "rate_limited",
+      "too_large",
+      "unreachable",
+      "invalid_response",
+      "interrupted",
+      "not_saved",
+    ] as const satisfies readonly MediaServiceFailure[]
+  ).map((failure) => ({ category: "media_service" as const, failure })),
+  ...(
+    [
+      "credits_exhausted",
+      "content_refused",
+      "invalid_input",
+      "rate_limited",
+      "provider_unavailable",
+      "remote_binding_disabled",
+      "timeout",
+      "spending_limit",
+    ] as const
+  ).map((reason) => ({ category: "Error" as const, code: null, reason })),
+];
+
+/** The gateway-credits sentence both copy and stored-failure reading name. */
+const GATEWAY_CREDITS_SENTENCE =
+  "Cloudflare AI Gateway couldn't fund this request.";
+
+/** What a failed tile shows and whether Retry can help, read from the failure itself. */
+type StoredFailureReading = Readonly<{ tile: string; retryable: boolean }>;
+
+/**
+ * Read a failure's tile and Retry from its stored sentence and closed reason.
+ * Nothing extra is stored, so a failure just run and one reloaded later read
+ * the same, and every record already saved reads too.
+ */
+function readStoredFailure(failure: GenerationFailure): StoredFailureReading {
+  // The provider's own words can mention any other cause, so they go first.
+  if (failure.message.includes("the provider said “"))
+    return { tile: "Provider error", retryable: false };
+  const unnamed =
+    /the provider failed with error (\d+) and gave no reason/u.exec(
+      failure.message,
+    );
+  if (unnamed !== null)
+    return { tile: `Provider error ${unnamed[1]}`, retryable: false };
+  if (failure.message.includes(GATEWAY_CREDITS_SENTENCE))
+    return { tile: "Gateway out of credits", retryable: false };
+  if (failure.message.includes("couldn’t be downloaded"))
+    return { tile: "Download failed", retryable: true };
+  for (const facts of closedProviderFacts) {
+    const named = providerCause(facts);
+    if (failure.message.includes(named.cause))
+      return { tile: named.tile, retryable: named.retryable };
+  }
+  switch (failure.reason) {
+    case "INSUFFICIENT_CREDIT":
+      return { tile: "Out of credits", retryable: false };
+    case "DAILY_LIMIT_REACHED":
+      return { tile: "Daily limit reached", retryable: false };
+    case "SAFETY_FILTER_REFUSED":
+      return { tile: "Prompt refused", retryable: false };
+    case "TIMEOUT":
+      return { tile: "Timed out", retryable: true };
+    case "SETUP_REQUIRED":
+      return { tile: "Model not connected", retryable: false };
+    case "DISCONNECTED":
+      return { tile: "Connection lost", retryable: true };
+    case "CANCELLED":
+      return { tile: "Stopped", retryable: true };
+    default:
+      return { tile: "Stopped, see Activity", retryable: true };
+  }
+}
+
+/** The few words a failed tile shows: the cause, never a bare "Didn’t finish". */
+export function storedFailureTile(failure: GenerationFailure): string {
+  return readStoredFailure(failure).tile;
+}
+
+/** Whether Retry can help: false when the same request would fail the same way. */
+export function storedFailureRetryable(failure: GenerationFailure): boolean {
+  return readStoredFailure(failure).retryable;
+}
 
 /** Prints owns recovery copy; the provider owns classification and F5 the typed action. */
 export function describeGenerationError(
@@ -314,7 +483,7 @@ export function describeGenerationError(
   if (needsGatewayCredits(cause))
     return {
       title: "AI Gateway credits unavailable",
-      message: `Cloudflare AI Gateway couldn't fund this request. Check the account's credits and billing in the Cloudflare dashboard under AI Gateway, or choose a Workers AI model such as Flux.${
+      message: `${GATEWAY_CREDITS_SENTENCE} Check the account's credits and billing in the Cloudflare dashboard under AI Gateway, or choose a Workers AI model such as Flux.${
         cause.code === "MEDIA_PROVIDER_FAILURE_UNCHARGED"
           ? " You weren't charged."
           : ""
@@ -337,10 +506,10 @@ export function describeGenerationError(
       title: "Generation failed",
       message: `${model} stopped: Prints hit an unexpected error (${
         cause instanceof Error ? cause.name : "no error details"
-      }). Retry, or pick another model.${refOf(context)}`,
+      }).${refOf(context)}`,
       retryable: true,
     };
-  const unexplained = `${model} stopped: the cause wasn’t reported (internal error).`;
+  const unexplained = `${model} stopped: the media service didn’t say why.`;
   return describeAppError(cause, {
     INSUFFICIENT_CREDIT: {
       title: "Couldn’t create image",
@@ -355,11 +524,11 @@ export function describeGenerationError(
     // Each cause says what happened and what Retry changes, never a bare "failed".
     MEDIA_PROVIDER_FAILURE: {
       title: "Generation failed",
-      message: `${unexplained} Retry, or pick another model.${refOf(context)}`,
+      message: `${unexplained}${refOf(context)}`,
     },
     MEDIA_PROVIDER_FAILURE_UNCHARGED: {
       title: "Generation failed",
-      message: `${unexplained} You weren’t charged. Retry, or pick another model.${refOf(context)}`,
+      message: `${unexplained} You weren’t charged.${refOf(context)}`,
     },
     SAFETY_FILTER_REFUSED: {
       title: "Generation refused",
@@ -381,7 +550,7 @@ export function describeGenerationError(
     },
     HOST_FAILURE: {
       title: "Couldn’t create image",
-      message: `Prints couldn’t reach the media service, and it didn’t say why. Try again.${refOf(context)}`,
+      message: `Prints couldn’t reach the media service, and it didn’t say why.${refOf(context)}`,
     },
   });
 }

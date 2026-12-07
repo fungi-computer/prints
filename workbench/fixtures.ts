@@ -147,6 +147,7 @@ export type CaptureOptions = {
     | "error"
     | "provider-timeout"
     | "provider-unreported"
+    | "video-interrupted"
     | "timeout"
     | "refused"
     | "daily-limit"
@@ -1119,6 +1120,22 @@ export function createPrintsFixture(
                   reason: "timeout" as const,
                 },
               }),
+              retryable: false,
+            },
+          };
+        if (opt.fail === "video-interrupted")
+          // A background video whose alarm died after dispatch: the Hub names
+          // the interruption and confirmed it released the hold at zero units.
+          return {
+            kind: "failed" as const,
+            failure: {
+              code: "MEDIA_PROVIDER_FAILURE_UNCHARGED" as const,
+              message: "The model couldn't complete this generation.",
+              stage: "provider" as const,
+              provider: {
+                category: "media_service" as const,
+                failure: "interrupted" as const,
+              },
               retryable: false,
             },
           };
