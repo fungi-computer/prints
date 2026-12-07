@@ -1,6 +1,6 @@
 {
   "name": "@fungi.computer/prints",
-  "version": "0.23.5",
+  "version": "0.23.6",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p backend/tsconfig.json --noEmit",
     "lint": "eslint src backend test workbench .ladle --max-warnings=0",
@@ -24,7 +24,7 @@
     "react-dom": "18.3.1",
     "zod": "4.4.3",
     "@tanstack/react-query": "5.102.8",
-    "@fungi.computer/darkroom": "0.11.48",
+    "@fungi.computer/darkroom": "0.11.49",
     "@fungi.computer/gills": "0.4.0",
     "@pierre/trees": "1.0.0-beta.6",
     "@fungi.computer/agar-browser": "0.2.0"
@@ -45,7 +45,7 @@
     "vite": "8.2.2",
     "vite-plugin-singlefile": "2.3.3",
     "@cloudflare/workers-types": "5.20260828.1",
-    "@fungi.computer/oyster": "0.75.1",
+    "@fungi.computer/oyster": "0.75.2",
     "eslint": "10.9.1",
     "jsdom": "29.0.1",
     "@types/node": "24.13.3"

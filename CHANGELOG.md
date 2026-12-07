@@ -1,5 +1,12 @@
 # @fungi.computer/prints
 
+## 0.23.6
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/darkroom@0.11.49
+
 ## 0.23.5
 
 ### Patch Changes
