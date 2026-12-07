@@ -1,5 +1,13 @@
 # @fungi.computer/prints
 
+## 0.23.8
+
+### Patch Changes
+
+- Changes since 0.23.7:
+
+  - fix(prints): name the media service and say whether retry helps
+
 ## 0.23.7
 
 ### Patch Changes

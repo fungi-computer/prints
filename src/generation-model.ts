@@ -124,59 +124,63 @@ type ProviderCause = Readonly<{
   unexplained?: boolean;
 }>;
 
-/** Fungi's own media service failing, in plain words, with what a retry can change. */
+/**
+ * Fungi's own media service failing, in plain words, with what a retry can
+ * change. The tile names the service and says whether retrying helps (32
+ * characters at most), so a person never has to open Activity to know.
+ */
 const mediaServiceCause = {
   invalid_request: {
     cause: "the media service rejected the request",
-    tile: "Request rejected",
+    tile: "Media service rejected it",
     next: "Change the settings, then retry.",
     retryable: false,
   },
   unauthorized: {
     cause: "the media service refused Fungi’s credentials",
-    tile: "Service refused it",
+    tile: "Media service refused Fungi",
     next: "Tell support.",
     retryable: false,
   },
   unavailable: {
     cause: "the media service is unavailable",
-    tile: "Service unavailable",
+    tile: "Media service down, retry soon",
     next: "Give it a minute first.",
     retryable: true,
   },
   rate_limited: {
     cause: "the media service is busy",
-    tile: "Service busy",
+    tile: "Media service busy, retry soon",
     next: "Give it a minute first.",
     retryable: true,
   },
   too_large: {
     cause: "the request was too large for the media service",
-    tile: "Request too large",
+    tile: "Too large for media service",
     next: "Use a smaller reference image, then retry.",
     retryable: false,
   },
   unreachable: {
     cause: "Fungi couldn’t reach the media service",
-    tile: "Service unreachable",
+    tile: "Media service unreachable, retry",
     next: "Give it a minute first.",
     retryable: true,
   },
   invalid_response: {
     cause: "the media service sent an answer Fungi couldn’t read",
-    tile: "Unreadable answer",
+    tile: "Media service gave a bad reply",
     next: "",
     retryable: true,
   },
   interrupted: {
     cause: "the media service was interrupted partway",
-    tile: "Interrupted",
+    tile: "Media service interrupted",
     next: "",
     retryable: true,
   },
   not_saved: {
     cause: "the video was made but the media service couldn’t store it",
-    tile: "Couldn’t store it",
+    tile: "Media service couldn’t store it",
     next: "",
     // Another run is another paid generation, so the button is not offered.
     retryable: false,
