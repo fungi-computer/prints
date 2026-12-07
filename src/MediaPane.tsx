@@ -36,13 +36,14 @@ import {
   useHostNavigation,
   useWindowStatus,
 } from "@fungi.computer/agar/react";
-import { describeAppError } from "@fungi.computer/agar/errors";
+import { describeAppError, failureCause } from "@fungi.computer/agar/errors";
 import {
   ComposerResizeHandle,
   useComposerLayout,
 } from "./media-composer-size.js";
 import { LibraryBar } from "./library-select.js";
-import { isBareLibrary } from "./library-view.js";
+import { barHiddenFrom, isBareLibrary } from "./library-view.js";
+import { usePaneWidth } from "./use-pane-width.js";
 import { useLibrary } from "./use-library.js";
 import { folderStatusItem } from "./folder-status.js";
 import { ComposerShell } from "@fungi.computer/parakeet";
@@ -1463,6 +1464,7 @@ export function MediaPane({
     canWrite,
   });
   const [foldersOpen, setFoldersOpen] = useState(false);
+  const paneWidth = usePaneWidth(pane);
   // Nothing to select in an empty library; Select lives in the window header.
   const selectable =
     library.selecting ||
@@ -1476,10 +1478,17 @@ export function MediaPane({
     loading: loading || gallery.loading || folder.pending,
     failed: Boolean(gallery.error),
   });
+  // The library bar shows the path in a narrow pane, so the header need not.
+  const barShowsPath =
+    folder.view.kind === "folder" &&
+    !bareLibrary &&
+    !library.selecting &&
+    paneWidth > 0 &&
+    paneWidth < barHiddenFrom;
   useHostNavigation(libraryVisible ? connection.app.window.navigation : null, {
     canGoBack: library.history.canGoBack,
     canGoForward: library.history.canGoForward,
-    crumbs: library.crumbs,
+    crumbs: barShowsPath ? [] : library.crumbs,
     primary: selectable
       ? [{ id: "select", label: "Select", variant: "outline" }]
       : [],
@@ -1531,6 +1540,8 @@ export function MediaPane({
         "prints-navigation-error",
       );
   }, [printNavigation.error]);
+  // A failed read of the folder or of the open view says why, once, in the wall.
+  const wallFailure = folder.failure ?? gallery.error;
   const navigationListed = gallery.entries.some(
     (entry) => entry.path === printNavigation.target?.path,
   );
@@ -1883,12 +1894,21 @@ export function MediaPane({
         ? {
             title: "No prints yet",
             description: "Prints in any folder of the library appear here.",
+            openFolders: false,
           }
-        : {
-            title: `Nothing in ${library.title} yet`,
-            description:
-              "New prints you make here land in it. You can also drop in images or move prints from another folder.",
-          }
+        : folder.view.kind === "folder" && gallery.folders.length > 0
+          ? {
+              title: `${library.title} holds ${String(gallery.folders.length)} ${gallery.folders.length === 1 ? "folder" : "folders"}`,
+              description:
+                "No prints are directly in it. Open a folder to go inside, or drop in images to add prints here.",
+              openFolders: true,
+            }
+          : {
+              title: `Nothing in ${library.title} yet`,
+              description:
+                "New prints you make here land in it. You can also drop in images or move prints from another folder.",
+              openFolders: false,
+            }
       : null;
   const activeRuns = [...activeGenerations].sort().join("|");
   const failedSlots = gallerySlots.filter(
@@ -2420,20 +2440,7 @@ export function MediaPane({
                   onFolders={() => {
                     setFoldersOpen(true);
                   }}
-                  subfolders={
-                    folder.view.kind === "folder"
-                      ? galleryMedia.gallery.folders
-                      : []
-                  }
-                  onOpenSubfolder={(name) => {
-                    library.history.open({
-                      kind: "folder",
-                      folder:
-                        folder.view.kind === "folder" && folder.view.folder
-                          ? `${folder.view.folder}/${name}`
-                          : name,
-                    });
-                  }}
+                  crumbs={library.crumbs}
                 />
               )}
               {library.selecting ? (
@@ -2518,9 +2525,9 @@ export function MediaPane({
                     }
                   />
                 ) : !(loading || gallery.loading || folder.pending) &&
-                  folder.failure !== null ? (
-                  // A failed folder read is not an empty library: say why and
-                  // offer the retry in place, never the first-print invitation.
+                  wallFailure !== null ? (
+                  // A failed folder or view read is not an empty library: say why
+                  // and offer the retry in place, never the first-print invitation.
                   <EmptyState
                     aria-live="polite"
                     data-media-failure
@@ -2528,14 +2535,25 @@ export function MediaPane({
                     variant="speech"
                     className="prints-invitation"
                     visual="blobs"
-                    title={describeAppError(folder.failure).title}
-                    description={describeAppError(folder.failure).message}
+                    title={
+                      folder.failure !== null
+                        ? describeAppError(folder.failure).title
+                        : `Couldn't load ${library.title}`
+                    }
+                    description={
+                      folder.failure !== null
+                        ? describeAppError(folder.failure).message
+                        : failureCause(wallFailure)
+                    }
                     primaryAction={{
                       label: "Retry",
-                      onSelect: folder.recheck,
+                      onSelect:
+                        folder.failure !== null
+                          ? folder.recheck
+                          : gallery.refresh,
                     }}
                     actions={
-                      folder.available ? (
+                      folder.failure !== null && folder.available ? (
                         <Button
                           variant="ghost"
                           size="sm"
@@ -2584,7 +2602,18 @@ export function MediaPane({
                             ? "Your images will appear here."
                             : "Describe something and it lands here, or drop in images from your Computer."
                     }
-                    primaryAction={mediaSetupMissing ? uploadAction : undefined}
+                    primaryAction={
+                      mediaSetupMissing
+                        ? uploadAction
+                        : libraryEmpty?.openFolders
+                          ? {
+                              label: "Open folders",
+                              onSelect: () => {
+                                setFoldersOpen(true);
+                              },
+                            }
+                          : undefined
+                    }
                     actions={
                       mediaSetupMissing ? (
                         <div className="prints-image-setup">

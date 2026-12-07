@@ -15,7 +15,13 @@ import {
   mediaVideoBindingInputSchema,
 } from "@fungi.computer/darkroom/media-binding";
 import { defaultMediaLibraryPath } from "../library-folder.js";
-import { isInside, isRelativeFolder, joinFolder } from "../src/library-view.js";
+import {
+  favoritesPageSize,
+  isInside,
+  pathsPerCall,
+  isRelativeFolder,
+  joinFolder,
+} from "../src/library-view.js";
 import {
   pending,
   pendingSchema,
@@ -565,7 +571,7 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
       label: "Move files in your library",
       requires: ["computer.writeFile"],
       input: z.strictObject({
-        paths: z.array(pathArgument).min(1).max(100),
+        paths: z.array(pathArgument).min(1).max(pathsPerCall),
         folder: folderArgumentSchema.optional(),
         createFolder: z.boolean().default(false),
         name: z
@@ -579,10 +585,12 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
       }),
       output: z.union([
         z.strictObject({
-          moved: z.array(z.strictObject({ from: path, to: path })).max(100),
+          moved: z
+            .array(z.strictObject({ from: path, to: path }))
+            .max(pathsPerCall),
           failed: z
             .array(z.strictObject({ path, error: z.enum(moveRefusals) }))
-            .max(100),
+            .max(pathsPerCall),
         }),
         methodRefusalSchema,
       ]),
@@ -635,14 +643,14 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
           .string()
           .min(1)
           .describe("The Computer the person saw when they chose to delete."),
-        paths: z.array(pathArgument).min(1).max(100),
+        paths: z.array(pathArgument).min(1).max(pathsPerCall),
       }),
       output: z.union([
         z.strictObject({
-          deleted: z.array(path).max(100),
+          deleted: z.array(path).max(pathsPerCall),
           failed: z
             .array(z.strictObject({ path, error: z.enum(removeRefusals) }))
-            .max(100),
+            .max(pathsPerCall),
         }),
         methodRefusalSchema,
       ]),
@@ -754,13 +762,13 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
       label: "Favorite files in your library",
       requires: [],
       input: z.strictObject({
-        paths: z.array(pathArgument).min(1).max(100),
+        paths: z.array(pathArgument).min(1).max(pathsPerCall),
         favorite: z.boolean(),
       }),
       output: z.union([
         z.strictObject({
           favorite: z.boolean(),
-          count: z.number().int().positive().max(100),
+          count: z.number().int().positive().max(pathsPerCall),
         }),
         methodRefusalSchema,
       ]),
@@ -789,11 +797,16 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
       input: z.strictObject({
         folder: folderArgumentSchema.optional(),
         after: path.nullable().optional(),
-        limit: z.number().int().min(1).max(100).default(100),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(favoritesPageSize)
+          .default(favoritesPageSize),
       }),
       output: z.union([
         z.strictObject({
-          paths: z.array(path).max(100),
+          paths: z.array(path).max(favoritesPageSize),
           next: path.nullable(),
         }),
         methodRefusalSchema,

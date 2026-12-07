@@ -1,5 +1,24 @@
 # @fungi.computer/prints
 
+## 0.23.0
+
+### Minor Changes
+
+- Changes since 0.22.1:
+
+  - fix(prints): name the real cause of a failed view, undo and bulk favorite
+  - fix(prints): show a failed view in the wall and keep every call within its
+    cap
+  - feat(prints): show the library path as breadcrumbs in a smaller row
+  - fix(prints): list favorites in pages the backend accepts
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/computer-contract@0.6.26
+  - @fungi.computer/parakeet@0.21.15
+
 ## 0.22.1
 
 ### Patch Changes

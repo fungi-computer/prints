@@ -919,8 +919,7 @@ span.prints-reference-role {
   font-weight: 600;
 }
 .prints-rail-view:focus-visible,
-.prints-view-option:focus-visible,
-.prints-folder-chip:focus-visible {
+.prints-view-option:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: -2px;
 }
@@ -947,7 +946,7 @@ span.prints-reference-role {
 .prints-library-bar {
   display: flex;
   align-items: center;
-  gap: var(--spacing-sm);
+  gap: var(--spacing-xs);
   padding-inline: var(--spacing-xs);
 }
 /* Rows stay at 32px: the library bar and the selection bar that replaces it. */
@@ -956,6 +955,9 @@ span.prints-reference-role {
   min-height: 2rem;
   flex-wrap: nowrap;
 }
+.prints-library-bar {
+  max-height: 2rem;
+}
 /* The views sit flat in the row: no well, the selected one shows by its fill. */
 .prints-library-bar .prints-view-switch [role="tablist"] {
   padding: 0;
@@ -963,13 +965,14 @@ span.prints-reference-role {
   box-shadow: none;
 }
 .prints-library-bar .prints-view-switch [role="tab"] {
-  min-height: 2rem;
+  min-height: 1.75rem;
+  padding-inline: var(--spacing-sm);
+  font-size: 0.8125rem;
   box-shadow: none;
 }
-.prints-library-bar .prints-folders-button,
-.prints-library-bar .prints-folder-chip {
-  --caps-keycap-height: 2rem;
-  min-height: 2rem;
+.prints-library-bar .prints-folders-button {
+  --caps-keycap-height: 1.75rem;
+  min-height: 1.75rem;
   padding-block: 0;
 }
 .prints-view-switch.prints-view-switch,
@@ -1025,53 +1028,74 @@ span.prints-reference-role {
 .prints-select-spacer {
   flex: 1;
 }
-/* Hidden folders fade at whichever edge overflows; the scroll position drives it. */
-@property --prints-chips-fade-start {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-@property --prints-chips-fade-end {
-  syntax: "<length>";
-  inherits: false;
-  /* Fades from the start, even where scroll-driven animation is unsupported. */
-  initial-value: 40px;
-}
-@keyframes prints-chips-fade {
-  0% {
-    --prints-chips-fade-start: 0px;
-    --prints-chips-fade-end: var(--spacing-xl);
-  }
-  8%,
-  92% {
-    --prints-chips-fade-start: var(--spacing-xl);
-    --prints-chips-fade-end: var(--spacing-xl);
-  }
-  100% {
-    --prints-chips-fade-start: var(--spacing-xl);
-    --prints-chips-fade-end: 0px;
-  }
-}
-.prints-folder-chips {
-  display: flex;
+/* Breadcrumbs: the root and the open folder always show; a deep path puts the
+   middle behind the ellipsis menu, and the parent shows when the row has room. */
+.prints-crumbs {
   flex: 1 1 0;
   min-width: 0;
-  margin-inline-start: var(--spacing-md);
-  gap: var(--spacing-xs);
-  overflow-x: auto;
-  scrollbar-width: none;
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    #000 var(--prints-chips-fade-start),
-    #000 calc(100% - var(--prints-chips-fade-end)),
-    transparent
-  );
-  animation: prints-chips-fade linear both;
-  animation-timeline: scroll(self inline);
+  margin-inline-start: var(--spacing-xs);
+  font-size: 0.8125rem;
 }
-.prints-folder-chip {
+.prints-crumbs ol {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.prints-crumbs li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--stipe-fg-muted);
+}
+.prints-crumb-root,
+.prints-crumb-more,
+.prints-crumbs li > svg {
   flex: none;
+}
+.prints-crumb-parent,
+.prints-crumb-middle {
+  flex: 0 1 auto;
+  min-width: 3rem;
+}
+.prints-crumb-current {
+  flex: 0 1 auto;
+  min-width: 2.5rem;
+}
+.prints-crumbs button,
+.prints-crumbs li > span {
+  min-width: 0;
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prints-crumbs button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.75rem;
+  padding: 0 var(--spacing-xs);
+  border: 0;
+  border-radius: var(--radius-field);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.prints-crumbs button:hover {
+  background: var(--color-base-200);
+  color: var(--color-base-content);
+}
+.prints-crumbs button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+.prints-crumbs [aria-current="page"] {
+  padding: 0 var(--spacing-xs);
+  color: var(--color-base-content);
+  font-weight: 600;
 }
 .prints-tile-mark {
   position: absolute;
@@ -1272,13 +1296,13 @@ span.prints-reference-role {
   }
 }
 
-/* Narrow: one 32px row holds Folders, the views and the folders in view. */
+/* Narrow: one 32px row holds Folders, the views and the path to the open folder. */
 @container (max-width: 640px) {
   .prints-library-bar {
     gap: var(--spacing-xs);
     padding-inline: var(--spacing-xs);
   }
-  /* Tabs size to their words, so the folder chips keep the rest of the row. */
+  /* Tabs size to their words, so the breadcrumbs keep the rest of the row. */
   .prints-library-bar .prints-view-switch [role="tablist"] {
     display: flex;
   }
@@ -1294,7 +1318,7 @@ span.prints-reference-role {
     flex: none;
     min-width: 2rem;
   }
-  .prints-library-bar .prints-folder-chips {
+  .prints-library-bar .prints-crumbs {
     min-width: 6rem;
     margin-inline-start: 0;
   }
@@ -1363,9 +1387,14 @@ span.prints-reference-role {
   .prints-library-bar,
   .prints-select-bar {
     min-height: var(--caps-touch-target, 2.75rem);
+    max-height: none;
   }
-  .prints-library-bar .prints-folders-button,
-  .prints-library-bar .prints-folder-chip {
+  .prints-crumbs button {
+    min-width: var(--caps-touch-target, 2.75rem);
+    min-height: var(--caps-touch-target, 2.75rem);
+    justify-content: center;
+  }
+  .prints-library-bar .prints-folders-button {
     --caps-keycap-height: var(--caps-touch-target, 2.75rem);
     min-width: var(--caps-touch-target, 2.75rem);
     min-height: var(--caps-touch-target, 2.75rem);

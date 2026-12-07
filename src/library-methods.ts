@@ -1,10 +1,18 @@
 import * as z from "zod";
 import type { AppRoot } from "@fungi.computer/agar";
 import { appMethods } from "@fungi.computer/agar/backend";
-import { AppError } from "@fungi.computer/agar/errors";
+import {
+  appComputerRefusalCodeSchema,
+  computerRefusalMessage,
+} from "@fungi.computer/agar/computer-contracts";
+import { AppError, failureCause } from "@fungi.computer/agar/errors";
 import type { WhistleJsonValue } from "@fungi.computer/whistle";
+import { pathsPerCall } from "./library-view.js";
 
-const refusal = z.object({ error: z.string() });
+const refusal = z.object({
+  error: z.string(),
+  message: z.string().optional(),
+});
 const path = z.string().min(1).max(4096);
 const moveFailure = z.enum([
   "not_granted",
@@ -15,7 +23,14 @@ const moveFailure = z.enum([
 ]);
 const movedSchema = z.object({
   moved: z.array(z.object({ from: path, to: path })),
-  failed: z.array(z.object({ path, error: moveFailure })),
+  failed: z.array(
+    z.object({
+      path,
+      error: moveFailure,
+      /** The real cause when a call itself failed. */
+      detail: z.string().optional(),
+    }),
+  ),
 });
 const removeFailure = z.enum(["not_granted", "invalid", "unavailable"]);
 const deletedSchema = z.object({
@@ -40,31 +55,58 @@ const favoritesSchema = z.object({
 });
 export type MoveOutcome = z.output<typeof movedSchema>;
 export type FileDescription = z.output<typeof describedSchema>["files"][number];
-export type FavoritesPage = z.output<typeof favoritesSchema>;
 
-/** Prints' own backend answers a refusal as `{error}`; the UI says it as a thrown failure. */
+/** The plain words for a refused call: the backend's own message, or the Computer refusal's copy. */
+function refusalCause(refused: z.output<typeof refusal>): string {
+  if (refused.message !== undefined) return refused.message;
+  if (refused.error === "unavailable") return "The Computer didn't answer";
+  const code = appComputerRefusalCodeSchema.safeParse(refused.error);
+  return code.success
+    ? computerRefusalMessage(code.data)
+    : `Prints refused the request (${refused.error})`;
+}
+
+/**
+ * Prints' own backend answers a refusal as `{error}`; the UI says it as a
+ * thrown failure that names the cause. Only a reply in the wrong shape is a
+ * protocol error.
+ */
 async function call<T>(
   app: AppRoot,
   method: string,
   input: Record<string, WhistleJsonValue | undefined>,
   schema: z.ZodType<T>,
 ): Promise<T> {
-  const reply = await app.capabilities
-    .require(appMethods)
-    .call(method, JSON.stringify(input));
+  let reply: WhistleJsonValue;
+  try {
+    reply = await app.capabilities
+      .require(appMethods)
+      .call(method, JSON.stringify(input));
+  } catch (cause) {
+    // A request the backend rejected is not a reply in the wrong shape.
+    if (cause instanceof z.ZodError)
+      throw new Error(
+        `Prints did not accept the ${method} request: ${cause.issues[0]?.message ?? "invalid input"}`,
+        { cause },
+      );
+    throw cause;
+  }
   const parsed = schema.safeParse(reply);
   if (parsed.success) return parsed.data;
   const refused = refusal.safeParse(reply);
-  throw new AppError(
-    refused.success
-      ? `Prints refused ${method}: ${refused.data.error}`
-      : `Prints answered ${method} in an unexpected shape`,
-    { code: "PROTOCOL", retryable: false },
-  );
+  if (refused.success) throw new Error(refusalCause(refused.data));
+  throw new AppError(`Prints answered ${method} in an unexpected shape`, {
+    code: "PROTOCOL",
+    retryable: false,
+  });
 }
 
-/** Move files or folders into a library folder, keeping their names. */
-export function moveFiles(
+/**
+ * Move files or folders into a library folder, keeping their names, in batches
+ * the backend accepts. A batch whose call failed reports its paths as failed
+ * with the cause, and the batches before it keep their result.
+ */
+export async function moveFiles(
   app: AppRoot,
   input: Readonly<{
     paths: readonly string[];
@@ -74,21 +116,32 @@ export function moveFiles(
     name?: string | undefined;
   }>,
 ): Promise<MoveOutcome> {
-  return call(
-    app,
-    "moveFiles",
-    {
-      paths: [...input.paths],
-      folder: input.folder,
-      createFolder: input.createFolder ?? false,
-      name: input.name,
-    },
-    movedSchema,
-  );
+  const moved: MoveOutcome["moved"] = [];
+  const failed: MoveOutcome["failed"] = [];
+  for (let at = 0; at < input.paths.length; at += pathsPerCall) {
+    const batch = input.paths.slice(at, at + pathsPerCall);
+    try {
+      const reply = await call(
+        app,
+        "moveFiles",
+        {
+          paths: batch,
+          folder: input.folder,
+          createFolder: input.createFolder ?? false,
+          name: input.name,
+        },
+        movedSchema,
+      );
+      moved.push(...reply.moved);
+      failed.push(...reply.failed);
+    } catch (cause) {
+      const detail = failureCause(cause);
+      for (const path of batch)
+        failed.push({ path, error: "unavailable", detail });
+    }
+  }
+  return { moved, failed };
 }
-
-/** The most paths one deleteFiles call takes. */
-const DELETE_BATCH = 100;
 
 /** One path the delete did not remove; `detail` is the real cause when a call itself failed. */
 export type DeleteFailure = Readonly<{
@@ -113,8 +166,8 @@ export async function deleteFiles(
 ): Promise<DeleteOutcome> {
   const deleted: string[] = [];
   const failed: DeleteFailure[] = [];
-  for (let at = 0; at < paths.length; at += DELETE_BATCH) {
-    const batch = paths.slice(at, at + DELETE_BATCH);
+  for (let at = 0; at < paths.length; at += pathsPerCall) {
+    const batch = paths.slice(at, at + pathsPerCall);
     try {
       const reply = await call(
         app,
@@ -125,7 +178,7 @@ export async function deleteFiles(
       deleted.push(...reply.deleted);
       failed.push(...reply.failed);
     } catch (cause) {
-      const detail = cause instanceof Error ? cause.message : String(cause);
+      const detail = failureCause(cause);
       for (const path of batch)
         failed.push({ path, error: "unavailable", detail });
     }
@@ -143,23 +196,48 @@ export async function describeFiles(
   ).files;
 }
 
+export type FavoriteOutcome = Readonly<{
+  /** Paths whose favorite now matches the request. */
+  done: readonly string[];
+  /** Paths that did not change, and why the first batch to fail did not. */
+  failed: readonly string[];
+  cause: string | null;
+}>;
+
+/** Favorite or unfavorite files in batches; a batch that fails keeps the ones before it. */
 export async function setFavorite(
   app: AppRoot,
   paths: readonly string[],
   favorite: boolean,
-): Promise<void> {
-  await call(
-    app,
-    "setFavorite",
-    { paths: [...paths], favorite },
-    z.object({ favorite: z.boolean(), count: z.number() }),
-  );
+): Promise<FavoriteOutcome> {
+  const done: string[] = [];
+  const failures: { path: string; cause: string }[] = [];
+  for (let at = 0; at < paths.length; at += pathsPerCall) {
+    const batch = paths.slice(at, at + pathsPerCall);
+    try {
+      await call(
+        app,
+        "setFavorite",
+        { paths: batch, favorite },
+        z.object({ favorite: z.boolean(), count: z.number() }),
+      );
+      done.push(...batch);
+    } catch (reason) {
+      const detail = failureCause(reason);
+      for (const path of batch) failures.push({ path, cause: detail });
+    }
+  }
+  return {
+    done,
+    failed: failures.map((failure) => failure.path),
+    cause: failures[0]?.cause ?? null,
+  };
 }
 
-export function listFavorites(
+export function fetchFavorites(
   app: AppRoot,
   after: string | null,
   limit: number,
-): Promise<FavoritesPage> {
+): Promise<z.output<typeof favoritesSchema>> {
   return call(app, "listFavorites", { after, limit }, favoritesSchema);
 }

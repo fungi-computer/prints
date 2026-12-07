@@ -15,6 +15,7 @@ import type { GallerySlot } from "./gallery-slots.js";
 import type { useMediaFolder } from "./media-folder.js";
 import {
   compareLibraryEntries,
+  uploadListingRequest,
   useMediaGallery,
 } from "./media-gallery-query.js";
 import { useComputerUploads } from "./use-computer-uploads.js";
@@ -481,11 +482,10 @@ export function useGalleryMedia(
     let taken: ReadonlySet<string>;
     try {
       taken = await listTakenPaths(mediaDirectory, (offset) =>
-        listComputerFiles(captured.app.capabilities, {
-          path: mediaDirectory,
-          limit: 500,
-          offset,
-        }),
+        listComputerFiles(
+          captured.app.capabilities,
+          uploadListingRequest(mediaDirectory, offset),
+        ),
       );
     } catch (cause) {
       reportCatchFailure("list-upload-destination", cause);

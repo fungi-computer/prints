@@ -22,8 +22,10 @@ function Workbench({
   imageCopies,
   fail,
   quoteUrl,
+  favoritesFail,
 }: {
   fail?: CaptureOptions["fail"];
+  favoritesFail?: boolean;
   imageCount?: number;
   imageCopies?: number;
   quoteUrl?: string;
@@ -72,6 +74,7 @@ function Workbench({
     if (imageCount !== undefined) options.imageCount = imageCount;
     if (imageCopies !== undefined) options.imageCopies = imageCopies;
     if (quoteUrl !== undefined) options.quoteUrl = quoteUrl;
+    if (favoritesFail !== undefined) options.favoritesFail = favoritesFail;
     if (beforeRead !== undefined) options.beforeRead = beforeRead;
     if (finishGeneration !== undefined)
       options.finishGeneration = finishGeneration;
@@ -181,6 +184,9 @@ export const OysterQuote = () => (
 );
 /** One picture: a deliberate showcase, never a window-high crop. */
 export const Library = () => <Workbench scenario="library" />;
+export const LibraryFavoritesFailed = () => (
+  <Workbench scenario="library" favoritesFail />
+);
 
 export const SingleImage = () => <Workbench scenario="studio" imageCount={1} />;
 /** Two pictures stay side by side inside the window. */

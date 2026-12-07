@@ -186,21 +186,14 @@ export function useLibrary({
       options: Readonly<{ create?: boolean; name?: string }> = {},
     ) => {
       if (!app || destination === null) return;
-      try {
-        const outcome = await moveFiles(app, {
-          paths,
-          folder,
-          createFolder: options.create ?? false,
-          name: options.name,
-        });
-        reportMove(app, destination, outcome, refresh);
-      } catch (cause) {
-        reportCatchFailure("prints-move-files", cause);
-        toast.error("Couldn't move those. Check the Computer and try again.", {
-          toasterId: TOASTER,
-          id: "prints-move-error",
-        });
-      }
+      // moveFiles reports each failed batch in the outcome; it does not reject.
+      const outcome = await moveFiles(app, {
+        paths,
+        folder,
+        createFolder: options.create ?? false,
+        name: options.name,
+      });
+      reportMove(app, destination, outcome, refresh);
       refresh();
     },
     [app, destination, refresh],
@@ -357,29 +350,26 @@ export function useLibrary({
         for (const path of paths) next.set(path, favorite);
         return next;
       });
-      setFavorite(app, paths, favorite).then(
-        () => {
+      // The batches that failed keep their old heart; the rest keep the new one.
+      void setFavorite(app, paths, favorite).then((outcome) => {
+        void client.invalidateQueries({
+          queryKey: galleryKeys.describedAll(app),
+        });
+        if (view.kind === "favorites" || outcome.failed.length > 0)
           void client.invalidateQueries({
-            queryKey: galleryKeys.describedAll(app),
+            queryKey: galleryKeys.listings(app),
           });
-          if (view.kind === "favorites")
-            void client.invalidateQueries({
-              queryKey: galleryKeys.listings(app),
-            });
-        },
-        (cause: unknown) => {
-          reportCatchFailure("prints-set-favorite", cause);
-          toast.error("Couldn't change that favorite.", {
-            toasterId: TOASTER,
-            id: "prints-favorite-error",
-          });
-          setFavorites((current) => {
-            const next = new Map(current);
-            for (const path of paths) next.delete(path);
-            return next;
-          });
-        },
-      );
+        if (outcome.failed.length === 0) return;
+        toast.error(
+          `Couldn't ${favorite ? "favorite" : "unfavorite"} ${String(outcome.failed.length)} of ${String(paths.length)} prints: ${outcome.cause ?? "No reason was given"}.`,
+          { toasterId: TOASTER, id: "prints-favorite-error" },
+        );
+        setFavorites((current) => {
+          const next = new Map(current);
+          for (const path of outcome.failed) next.delete(path);
+          return next;
+        });
+      });
     },
     [app, client, view.kind],
   );
@@ -409,19 +399,19 @@ export function useLibrary({
     () =>
       view.kind === "folder"
         ? [
-            { id: "", label: destination?.split("/").at(-1) ?? "Library" },
+            { id: "", label: "Library" },
             ...folderCrumbs(view.folder).map(({ name, folder }) => ({
               id: folder,
               label: name,
             })),
-          ].slice(-8)
+          ]
         : [
             {
               id: view.kind,
               label: view.kind === "all" ? "All prints" : "Favorites",
             },
           ],
-    [destination, view],
+    [view],
   );
   const isFavorite = (path: string): boolean =>
     favorites.get(path) ?? described.get(path)?.favorite ?? false;

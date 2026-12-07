@@ -16,13 +16,20 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { folderOf } from "./library-view.js";
-import { listFavorites } from "./library-methods.js";
+import { maximumListEntries } from "@fungi.computer/computer-contract/limits";
+import { favoritesPageSize, folderOf } from "./library-view.js";
+import { fetchFavorites } from "./library-methods.js";
 
 /** Files shown per reveal. */
 const pageSize = 24;
 /** Directory entries read per request; names and times only. */
-const listingPageSize = 256;
+const listingPageSize = maximumListEntries;
+/** One page of the Computer folder uploads land in, as the Computer's list method accepts it. */
+export const uploadListingRequest = (directory: string, offset: number) => ({
+  path: directory,
+  limit: listingPageSize,
+  offset,
+});
 /** What a gallery lists: one folder, every folder beneath the library, or the Team's favorites. */
 export type ListingSource =
   | Readonly<{ kind: "folder"; path: string }>
@@ -133,7 +140,11 @@ export function galleryListingQuery(
       if (source.kind === "favorites") {
         const noFolders: string[] = [];
         stillSelected();
-        const page = await listFavorites(app, pageParam.after, listingPageSize);
+        const page = await fetchFavorites(
+          app,
+          pageParam.after,
+          favoritesPageSize,
+        );
         stillSelected();
         const entries: GalleryEntry[] = page.paths
           .filter((path) => mediaName.test(path))

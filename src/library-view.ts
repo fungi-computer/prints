@@ -5,6 +5,12 @@ const maximumPathCharacters = 4096;
 /** Most bytes one folder or file name may hold. */
 const maximumSegmentBytes = 255;
 const utf8 = new TextEncoder();
+/** The pane width, in px, from which the rail replaces the library bar (see media-pane.css). */
+export const barHiddenFrom = 900;
+/** Most paths one Prints method call takes; the backend bound and every client batch. */
+export const pathsPerCall = 100;
+/** Most favorites one listFavorites page holds. */
+export const favoritesPageSize = pathsPerCall;
 
 /**
  * A folder inside the chosen destination, written relative to it:

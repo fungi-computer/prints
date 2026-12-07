@@ -166,6 +166,8 @@ export type CaptureOptions = {
   /** The window header's navigation; a story without a shell drops it. */
   navigation?: AppRoot["window"]["navigation"];
   writeFails?: boolean;
+  /** Make the Favorites listing fail the way the backend does: it refuses with `{error}`. */
+  favoritesFail?: boolean;
   finishUpload?: () => Promise<void>;
   /** Keep the real pending UI visible without an unfinishable fake job. */
   generationDelayMs?: number;
@@ -536,6 +538,8 @@ export function createPrintsFixture(
             "/media",
             "/media/Characters",
             "/media/Characters/Mira",
+            "/media/Characters/Mira/Winter",
+            "/media/Characters/Mira/Winter/Night",
             "/media/Characters/Kenji",
             "/media/Locations",
             "/media/Locations/Forest",
@@ -648,6 +652,7 @@ export function createPrintsFixture(
       return { favorite, count: paths.length };
     }
     if (method === "listFavorites") {
+      if (opt.favoritesFail) return { error: "not_granted" };
       const { after, limit } = z
         .object({ after: z.string().nullable().optional(), limit: z.number() })
         .parse(body);
