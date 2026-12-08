@@ -89,8 +89,8 @@ importers:
         specifier: 0.12.0-fungi.0
         version: 0.12.0-fungi.0
       '@fungi.computer/oyster':
-        specifier: 0.75.4
-        version: 0.75.4(@aws-sdk/credential-provider-node@3.972.101)(@babel/core@7.29.17(supports-color@10.2.2))(@babel/template@7.29.17)(@cloudflare/workers-types@5.20260828.1)(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@pnpm/logger@1100.0.0)(@smithy/signature-v4@5.7.6)(@tanstack/query-core@5.102.8)(@tanstack/react-form@1.33.2(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(@types/node@24.13.3)(@types/react@18.3.3)(debug@4.4.3(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.1)
+        specifier: 0.75.5
+        version: 0.75.5(@aws-sdk/credential-provider-node@3.972.101)(@babel/core@7.29.17(supports-color@10.2.2))(@babel/template@7.29.17)(@cloudflare/workers-types@5.20260828.1)(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@pnpm/logger@1100.0.0)(@smithy/signature-v4@5.7.6)(@tanstack/query-core@5.102.8)(@tanstack/react-form@1.33.2(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(@types/node@24.13.3)(@types/react@18.3.3)(debug@4.4.3(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.1)
       '@fungi.computer/puffball':
         specifier: 0.22.2
         version: 0.22.2(supports-color@10.2.2)
@@ -1012,8 +1012,8 @@ packages:
   '@fungi.computer/nacre@0.15.6':
     resolution: {integrity: sha512-f4Em8PHQwoLNvQxTEW63OW4qlCgRK9ItQbD6xzDZ/o2Ow5ShPvKaOSjU7h2qlstuiyr//7w4WViqlSHXwodvKA==}
 
-  '@fungi.computer/oyster@0.75.4':
-    resolution: {integrity: sha512-tSDLM+W1owxYbTbHJFr1GY3bjrvhbUDz2wKo8hxVc8EspjLIy3NHvpKjJVawqiFd7fjPgY/7K+VonWyJA5GIaQ==}
+  '@fungi.computer/oyster@0.75.5':
+    resolution: {integrity: sha512-5DP7nS09Ivg+f7wqylefjKqabWhoEoFlrnb0V1tQyetlQ/hSO6jWRsFrqLLrd1h6PcKT4fyFlJJgllCximyUwg==}
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
@@ -5138,8 +5138,8 @@ packages:
   tinybench@2.9.0:
     resolution: {integrity: sha512-0+DUvqWMValLmha6lr4kD8iAMK1HzV0/aKnCtWb9v9641TnP/MFb7Pc2bxoxQjTXAErryXVgUOfv2YqNllqGeg==}
 
-  tinyexec@1.5.0:
-    resolution: {integrity: sha512-3ceVRkbEofk74zXCqiwhSlbxt62E8qveDnmC7Fn1d9FZ1cIgk1/fcZWzq+vBpWg+GRpQ8jbzDCFS/ZasEbkp6w==}
+  tinyexec@1.5.1:
+    resolution: {integrity: sha512-ncVVchJeBcLMSNzA59tp8kx2Z6KYoQxMexzwWxBAA5NctPBN2iJxAlfRAgIGAnnTCevY3MPO0MA2aPE070LYfw==}
     engines: {node: '>=18'}
 
   tinyglobby@0.2.17:
@@ -6783,7 +6783,7 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@fungi.computer/oyster@0.75.4(@aws-sdk/credential-provider-node@3.972.101)(@babel/core@7.29.17(supports-color@10.2.2))(@babel/template@7.29.17)(@cloudflare/workers-types@5.20260828.1)(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@pnpm/logger@1100.0.0)(@smithy/signature-v4@5.7.6)(@tanstack/query-core@5.102.8)(@tanstack/react-form@1.33.2(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(@types/node@24.13.3)(@types/react@18.3.3)(debug@4.4.3(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.1)':
+  '@fungi.computer/oyster@0.75.5(@aws-sdk/credential-provider-node@3.972.101)(@babel/core@7.29.17(supports-color@10.2.2))(@babel/template@7.29.17)(@cloudflare/workers-types@5.20260828.1)(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@pnpm/logger@1100.0.0)(@smithy/signature-v4@5.7.6)(@tanstack/query-core@5.102.8)(@tanstack/react-form@1.33.2(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(@types/node@24.13.3)(@types/react@18.3.3)(debug@4.4.3(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.1)':
     dependencies:
       '@cfworker/json-schema': 4.1.1
       '@earendil-works/pi-ai': 1.5.2(patch_hash=6cadc626a233fe0e43056cd2a61112cb5b5347572fbf9a2ec2870d19deb63bc8)(@aws-sdk/credential-provider-node@3.972.101)(@smithy/signature-v4@5.7.6)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.1)(zod@4.4.3)
@@ -11499,7 +11499,7 @@ snapshots:
 
   tinybench@2.9.0: {}
 
-  tinyexec@1.5.0: {}
+  tinyexec@1.5.1: {}
 
   tinyglobby@0.2.17:
     dependencies:
@@ -11765,7 +11765,7 @@ snapshots:
       picomatch: 4.0.7
       std-env: 4.3.0
       tinybench: 2.9.0
-      tinyexec: 1.5.0
+      tinyexec: 1.5.1
       tinyglobby: 0.2.17
       tinyrainbow: 3.2.1
       vite: 8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.12)(yaml@2.9.1)
