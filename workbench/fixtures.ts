@@ -53,6 +53,7 @@ import { synthClipBlob } from "./audio-fixtures.js";
 import { mediaShare, type MediaShareStatus } from "@fungi.computer/agar/media";
 import { RpcStub, RpcTarget } from "@fungi.computer/capnweb";
 import type { WhistleJsonValue } from "@fungi.computer/whistle";
+import { createNoticeCenter } from "@fungi.computer/agar/notices";
 
 // Workbench-only sample pictures: Unsplash photographs checked in beside the
 // fixtures (credits in docs/media/CREDITS.md). Never a product gallery or a
@@ -1363,6 +1364,7 @@ export function createPrintsFixture(
     for (const listener of contextListeners) listener(context);
   };
   return {
+    notices: createNoticeCenter(),
     capabilities,
     commands: { register: () => Promise.resolve(() => undefined) },
     context: {
@@ -1399,7 +1401,9 @@ export function createPrintsFixture(
       openSetup: opt.openSetup ?? (() => Promise.resolve("unavailable")),
       openDesktopSettings: () => Promise.resolve(),
       reportAgentSessionSelection: () => Promise.resolve(),
-      showToast: () => Promise.resolve(),
+      notify: () => Promise.resolve(),
+      clearNotice: () => Promise.resolve(),
+      onNoticeAction: () => () => undefined,
     },
     dispose() {
       /* Story-local data is released with this fixture. */
