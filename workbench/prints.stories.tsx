@@ -23,11 +23,13 @@ function Workbench({
   fail,
   quoteUrl,
   favoritesFail,
+  wall,
 }: {
   fail?: CaptureOptions["fail"];
   favoritesFail?: boolean;
   imageCount?: number;
   imageCopies?: number;
+  wall?: boolean;
   quoteUrl?: string;
   scenario: Parameters<typeof createPrintsFixture>[0] | "disconnected";
   generationDelayMs?: number;
@@ -73,6 +75,7 @@ function Workbench({
     if (fail !== undefined) options.fail = fail;
     if (imageCount !== undefined) options.imageCount = imageCount;
     if (imageCopies !== undefined) options.imageCopies = imageCopies;
+    if (wall) options.wall = true;
     if (quoteUrl !== undefined) options.quoteUrl = quoteUrl;
     if (favoritesFail !== undefined) options.favoritesFail = favoritesFail;
     if (beforeRead !== undefined) options.beforeRead = beforeRead;
@@ -184,6 +187,11 @@ export const OysterQuote = () => (
 );
 /** One picture: a deliberate showcase, never a window-high crop. */
 export const Library = () => <Workbench scenario="library" />;
+/** Every sample photograph, for the README screenshots. */
+export const PhotoWall = () => (
+  <Workbench scenario="studio" imageCount={16} wall />
+);
+export const PhotoLibrary = () => <Workbench scenario="library" wall />;
 export const LibraryFavoritesFailed = () => (
   <Workbench scenario="library" favoritesFail />
 );

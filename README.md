@@ -1,30 +1,55 @@
-# Prints (`@fungi.computer/prints`)
+# Prints
 
-Prints generates images and video from a prompt and keeps them in a gallery on
-your Computer.
+**Make images and video from a prompt, and keep every one.** Prints is a gallery
+on your Computer that fills as you generate, and your agents can generate into
+it too.
 
-![Prints: the Library rail with All prints, Favorites and the folder tree on the left; on the right the open folder's folder tiles above a wall of prints, each with its model badge, above the prompt bar](docs/media/gallery.png)
+![Prints with a wall of sixteen photographs, a folder tree on the left and the prompt bar below](docs/media/gallery.png)
+
+<sub>Photographs from Unsplash stand in for generated pictures in this local
+workbench; see [photo credits](docs/media/CREDITS.md).</sub>
+
+## Why you'd want it
+
+- **Prompt in, picture out.** Pick a model and a size, then make an image or a
+  video. Files keep their model's native format: PNG where supported, JPEG
+  otherwise, MP4 for video.
+- **Your files, not ours.** Every print is a real file in a folder on your
+  Computer, so Inkcap and your agents see it too. Make folders, drag prints into
+  them and favorite the ones you love.
+- **Keep a style.** Add your own images as references on models that accept
+  them, and keep saved characters consistent from one print to the next.
+- **Agents can make prints.** Through Oyster's agent tools, an agent can
+  generate, list and organise prints in the same gallery.
+- **Retries that don't double-charge.** A retry resumes the same attempt instead
+  of generating again.
+
+## Quick start
 
 Prints is one of the starter Apps of
 [Oyster](https://github.com/fungi-computer/oyster), the open App host that runs
 on your own Cloudflare account. On Oyster, Prints generates with Workers AI and
-saves every file to a folder on the Computer, a Linux workspace in a Cloudflare
-Container.
+saves every file to a folder on the Computer. On a deployed Oyster (see the
+[Oyster quick start](https://github.com/fungi-computer/oyster#deploy-to-cloudflare)):
 
-## Quick start
+```sh
+export OYSTER_URL=https://oyster.<your-subdomain>.workers.dev
+export OYSTER_OWNER_KEY=<your owner key>
+npx oyster install-apps
+```
 
-In a Fungi monorepo checkout with dependencies installed, run the component
-workbench from the root:
+Sign in at `$OYSTER_URL/login` with the owner key and open Prints from the
+Tourtois desktop. To look around first, run the real UI with sample data from a
+Fungi monorepo checkout with dependencies installed:
 
 ```sh
 pnpm workbench:prepare
 pnpm exec ladle serve --port 61983
 ```
 
-Open <http://localhost:61983/?story=prints--studio&mode=preview&theme=light>.
-This is Prints's real UI with local fixture data (a sample gallery; nothing is
-generated), not a live Oyster. To run Prints on a real Oyster, see
-[Get it](#get-it).
+Then open
+<http://localhost:61983/?story=prints--photo-wall&mode=preview&theme=light>.
+This is sample data (nothing is generated), not a live Oyster.
 
 ## Common tasks
 
@@ -74,7 +99,12 @@ generated), not a live Oyster. To run Prints on a real Oyster, see
   window's status bar. A retry resumes the same attempt instead of generating
   again, and **Resume** picks up an unfinished image after a reload.
 
-<img alt="Prints on a phone in the light theme: the Folders button, the Folder, All and Favorites switch, folder tiles and a two-column wall above the prompt bar" src="docs/media/gallery-phone.png" width="300">
+<img alt="Prints on a phone in the light theme: a two-column wall of photographs above the prompt bar" src="docs/media/gallery-phone.png" width="300">
+
+## Where next
+
+Open it from the Tourtois launcher next to your other Apps. The reference below
+has the details.
 
 ## Reference
 

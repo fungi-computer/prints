@@ -54,39 +54,44 @@ import { mediaShare, type MediaShareStatus } from "@fungi.computer/agar/media";
 import { RpcStub, RpcTarget } from "@fungi.computer/capnweb";
 import type { WhistleJsonValue } from "@fungi.computer/whistle";
 
-// Locally painted samples. Workbench-only; never a product gallery or generated output claim.
+// Workbench-only sample pictures: Unsplash photographs checked in beside the
+// fixtures (credits in docs/media/CREDITS.md). Never a product gallery or a
+// generated-output claim. The first six keep the names the proofs refer to.
 const samples = [
+  { name: "alpine-lake", photo: "alpine-ridge", width: 960, height: 640 },
+  { name: "forest-light", photo: "waterfall", width: 640, height: 900 },
+  { name: "coast", photo: "coast-lookout", width: 960, height: 640 },
+  { name: "desert", photo: "desert-dunes", width: 960, height: 640 },
+  { name: "night-sky", photo: "island-peak", width: 960, height: 640 },
+  { name: "mountain-air", photo: "golden-valley", width: 960, height: 640 },
+  { name: "aegean-village", photo: "aegean-village", width: 960, height: 640 },
+  { name: "grapes", photo: "grapes", width: 640, height: 900 },
+  { name: "green-bicycle", photo: "green-bicycle", width: 640, height: 900 },
+  { name: "jetty", photo: "jetty", width: 960, height: 640 },
   {
-    name: "alpine-lake",
-    width: 960,
-    height: 640,
-  },
-  {
-    name: "forest-light",
+    name: "afternoon-blossom",
+    photo: "cherry-blossom",
     width: 640,
     height: 900,
   },
   {
-    name: "coast",
+    name: "agricultural-field",
+    photo: "harvest-field",
     width: 960,
     height: 640,
   },
-  {
-    name: "desert",
-    width: 720,
-    height: 900,
-  },
-  {
-    name: "night-sky",
-    width: 960,
-    height: 640,
-  },
-  {
-    name: "mountain-air",
-    width: 720,
-    height: 900,
-  },
+  { name: "forest-stream", photo: "forest-stream", width: 960, height: 640 },
+  { name: "old-door", photo: "old-door", width: 640, height: 900 },
+  { name: "bay-boat", photo: "bay-boat", width: 960, height: 640 },
+  { name: "morning-coffee", photo: "morning-coffee", width: 960, height: 640 },
 ];
+/** The proofs' original six; a gallery shows these unless it asks for a wall. */
+const baseSampleCount = 6;
+const photoUrls = import.meta.glob<string>("./fixtures/photos/*.jpg", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
 /**
  * What a browser proof reads and sets to watch Computer deletes: every
  * deleteFiles call the fixture saw, and a refusal to answer them with.
@@ -122,10 +127,12 @@ export type Scenario =
   | "viewer-video"
   | "viewer-resumed";
 export type CaptureOptions = {
-  /** Studio shows this many painted samples (default: all of them). */
+  /** Studio shows this many sample pictures (default: the first six). */
   imageCount?: number;
   onRead?: (path: string) => void;
   imageCopies?: number;
+  /** Show every sample picture instead of the proofs' first six. */
+  wall?: boolean;
   noticeStore?: (
     computerId: string,
     keys?: readonly string[],
@@ -321,6 +328,12 @@ async function photograph(
   const painted = paintedSample(name, width, height);
   if (!("document" in globalThis) || navigator.userAgent.includes("jsdom"))
     return painted;
+  const photo = samples.find((sample) => sample.name === name)?.photo;
+  const source = photo && photoUrls[`./fixtures/photos/${photo}.jpg`];
+  if (source) {
+    const response = await fetch(source);
+    if (response.ok) return response.blob();
+  }
   const url = URL.createObjectURL(painted);
   try {
     const image = new Image();
@@ -385,7 +398,9 @@ export function createPrintsFixture(
     scenario === "retry" ||
     scenario === "unavailable"
   )
-    for (const [index, sample] of samples.slice(0, opt.imageCount).entries()) {
+    for (const [index, sample] of samples
+      .slice(0, opt.imageCount ?? baseSampleCount)
+      .entries()) {
       for (let copy = 0; copy < (opt.imageCopies ?? 1); copy += 1) {
         const name =
           copy === 0 ? sample.name : `${sample.name}-${String(copy)}`;
@@ -399,12 +414,14 @@ export function createPrintsFixture(
   const favorites = new Set<string>();
   const videos = new Map<string, number>();
   if (scenario === "library") {
+    let placed = 0;
     const place = (path: string, index: number) => {
-      files.set(
-        path,
-        async () => (await readPhotographs())[index % samples.length],
-      );
+      const pick = opt.wall
+        ? placed++ % samples.length
+        : index % baseSampleCount;
+      files.set(path, async () => (await readPhotographs())[pick]);
     };
+
     ["alpine-lake", "forest-light", "coast"].forEach((name, index) => {
       place(`/media/${name}.jpg`, index);
     });
