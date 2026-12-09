@@ -1,5 +1,13 @@
 # @fungi.computer/prints
 
+## 0.23.15
+
+### Patch Changes
+
+- Changes since 0.23.14:
+
+  - fix(prints): paint the first frame in the visitor's colour scheme
+
 ## 0.23.14
 
 ### Patch Changes
