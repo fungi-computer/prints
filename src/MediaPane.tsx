@@ -140,6 +140,7 @@ import { animateModelFor, iterationDraft } from "./print-iteration.js";
 import { PromptStyleSelect } from "./prompt-style-controls.js";
 
 import { DeferredPanel } from "./deferred-panel.js";
+import { messageNotice } from "@fungi.computer/agar/notices";
 
 const AudioModeControl = lazy(async () => {
   const module = await import("./audio-composer-controls.js");
@@ -2245,10 +2246,11 @@ export function MediaPane({
       // Say so in the window instead of leaving a stale bar silently.
       reportCatchFailure("prints.status.report", cause);
       void connection?.app.ui
-        .showToast({
-          message: "Prints couldn't update its status bar.",
-          tone: "error",
-        })
+        .notify(
+          messageNotice("Prints couldn't update its status bar.", "error", {
+            reach: "desktop",
+          }),
+        )
         .catch((toastCause: unknown) => {
           reportCatchFailure("prints.status.toast", toastCause);
         });
