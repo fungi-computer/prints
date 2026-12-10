@@ -1,4 +1,5 @@
 import { AppError, mediaGeneration } from "@fungi.computer/agar";
+import { readFailureMessage } from "./read-deadline.js";
 import {
   describeAppError,
   type ErrorDescription,
@@ -165,7 +166,7 @@ export function useMediaGeneration({
   const mediaCapability = app?.capabilities.has(mediaGeneration) === true;
   const canGenerate = session?.canGenerate ?? false;
   const modelsError = modelQuery.error
-    ? describeAppError(modelQuery.error).message
+    ? readFailureMessage(modelQuery.error)
     : session?.models.length === 0
       ? "The granted Media model registry is empty."
       : null;

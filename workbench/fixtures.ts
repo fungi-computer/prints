@@ -113,6 +113,8 @@ export type Scenario =
   | "retry"
   | "unavailable"
   | "folder-loading"
+  /** A host that accepts every read and never answers one. */
+  | "host-stalled"
   | "folder-missing"
   | "folder-restoring"
   | "folder-failed"
@@ -877,7 +879,7 @@ export function createPrintsFixture(
         break;
       case memberMethods.readFolder:
         input(computerInputSchema);
-        if (scenario === "folder-loading")
+        if (scenario === "folder-loading" || scenario === "host-stalled")
           return new Promise<{ path: string; configured: boolean }>(
             () => undefined,
           );
@@ -1279,17 +1281,19 @@ export function createPrintsFixture(
   )
     register(mediaGeneration, {
       describe: () =>
-        opt.modelsError
-          ? Promise.reject(
-              new Error(
-                "Fixture: the Media model registry could not be reached.",
-              ),
-            )
-          : Promise.resolve({
-              computerId,
-              canGenerate: opt.canGenerate ?? true,
-              models: listMediaModels(),
-            }),
+        scenario === "host-stalled"
+          ? new Promise<never>(() => undefined)
+          : opt.modelsError
+            ? Promise.reject(
+                new Error(
+                  "Fixture: the Media model registry could not be reached.",
+                ),
+              )
+            : Promise.resolve({
+                computerId,
+                canGenerate: opt.canGenerate ?? true,
+                models: listMediaModels(),
+              }),
       // A fixture host's own price list (the real Hub meters Darkroom's
       // estimate): video by the second, images flat; the UI only displays it.
       quote:

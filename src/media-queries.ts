@@ -5,6 +5,7 @@ import { appMethods } from "@fungi.computer/agar/backend";
 import { openMediaGeneration } from "@fungi.computer/agar/media";
 import { capabilityQuery, queryKeys } from "@fungi.computer/agar/query";
 import { readFolder, readNotices } from "./media-settings.js";
+import { withReadDeadline } from "./read-deadline.js";
 import { listStyles, readPrintStyle } from "./prompt-styles.js";
 import { listCharacters } from "./prompt-characters.js";
 
@@ -28,7 +29,9 @@ export function mediaModelsQuery(app: AppRoot | null) {
       printsKeys.models(app),
       async (_handle, signal) => {
         if (!app) throw new Error("Prints is disconnected");
-        const session = await openMediaGeneration(app.capabilities);
+        const session = await withReadDeadline("The media service", () =>
+          openMediaGeneration(app.capabilities),
+        );
         signal.throwIfAborted();
         return session;
       },
@@ -50,7 +53,9 @@ export function mediaFolderQuery(app: AppRoot | null) {
       printsKeys.folder(app),
       async (_handle, signal) => {
         if (!app || !computerId) throw new Error("No Computer selected");
-        const folder = await readFolder(app.capabilities, computerId);
+        const folder = await withReadDeadline("The Computer", () =>
+          readFolder(app.capabilities, computerId),
+        );
         signal.throwIfAborted();
         if (app.context.get().computerId !== computerId)
           throw new AppError("Computer selection changed", {

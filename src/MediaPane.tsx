@@ -25,6 +25,7 @@ import { KeycapButton } from "@fungi.computer/caps/components/keycap";
 import { ScrollArea } from "@fungi.computer/caps/components/scroll-area";
 import { Input } from "@fungi.computer/caps/components/input";
 import { Toaster, toast } from "@fungi.computer/caps/components/toaster";
+import { readFailureMessage, readFailureTitle } from "./read-deadline.js";
 import { notifyPrintsError } from "./prints-error-toast.js";
 import { Field } from "@fungi.computer/caps/components/field";
 import { Select } from "@fungi.computer/caps/components/select";
@@ -36,7 +37,7 @@ import {
   useHostNavigation,
   useWindowStatus,
 } from "@fungi.computer/agar/react";
-import { describeAppError, failureCause } from "@fungi.computer/agar/errors";
+import { failureCause } from "@fungi.computer/agar/errors";
 import {
   ComposerResizeHandle,
   useComposerLayout,
@@ -620,7 +621,9 @@ function GenerationComposer({
   const placeholderGuidance =
     composerDisabled &&
     guidance?.group === "Setup" &&
-    guidance.blocking === true
+    guidance.blocking === true &&
+    // A notice with an action needs its row, where the text wraps beside Retry.
+    guidance.actions === undefined
       ? guidance
       : undefined;
   const typedLength = values.prompt.trim().length;
@@ -2546,12 +2549,12 @@ export function MediaPane({
                     visual="blobs"
                     title={
                       folder.failure !== null
-                        ? describeAppError(folder.failure).title
+                        ? readFailureTitle(folder.failure)
                         : `Couldn't load ${library.title}`
                     }
                     description={
                       folder.failure !== null
-                        ? describeAppError(folder.failure).message
+                        ? readFailureMessage(folder.failure)
                         : failureCause(wallFailure)
                     }
                     primaryAction={{

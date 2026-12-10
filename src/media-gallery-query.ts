@@ -1,4 +1,5 @@
 import type { AppRoot } from "@fungi.computer/agar";
+import { withReadDeadline } from "./read-deadline.js";
 import { AppError } from "@fungi.computer/agar/errors";
 import { useComputerId } from "@fungi.computer/agar/react";
 import { capabilityQuery, queryKeys } from "@fungi.computer/agar/query";
@@ -171,11 +172,13 @@ export function galleryListingQuery(
       while (entries.length < listingPageSize && queue.length > 0) {
         stillSelected();
         const directory = queue[0];
-        const page = await listComputerFiles(app.capabilities, {
-          path: directory,
-          limit: listingPageSize - entries.length,
-          offset,
-        });
+        const page = await withReadDeadline("The Computer", () =>
+          listComputerFiles(app.capabilities, {
+            path: directory,
+            limit: listingPageSize - entries.length,
+            offset,
+          }),
+        );
         stillSelected();
         if (page.nextOffset !== null && page.nextOffset <= offset)
           throw new AppError("Directory pagination did not advance", {

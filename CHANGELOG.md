@@ -1,5 +1,14 @@
 # @fungi.computer/prints
 
+## 0.24.7
+
+### Patch Changes
+
+- Changes since 0.24.6:
+
+  - fix(prints): name a stalled read as a failure and wrap its notice
+  - fix(prints): stop waiting on a host that never answers
+
 ## 0.24.6
 
 ### Patch Changes

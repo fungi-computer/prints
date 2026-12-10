@@ -304,6 +304,7 @@ export const Unavailable = () => <Workbench scenario="unavailable" />;
 export const Disconnected = () => <Workbench scenario="disconnected" />;
 
 export const CheckingFolder = () => <Workbench scenario="folder-loading" />;
+export const StalledHost = () => <Workbench scenario="host-stalled" />;
 export const RestoringFolder = () => <Workbench scenario="folder-restoring" />;
 export const FailedFolder = () => <Workbench scenario="folder-failed" />;
 export const MissingFolder = () => <Workbench scenario="folder-missing" />;
