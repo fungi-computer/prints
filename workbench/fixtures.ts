@@ -355,6 +355,51 @@ async function photograph(
     URL.revokeObjectURL(url);
   }
 }
+/**
+ * A generated picture has the size the run asked for, as a real model's does:
+ * the sample's photo is cropped to fill that frame, so the wall tile the run
+ * reserved is the tile its result settles into.
+ */
+async function photographAt(
+  name: string,
+  width: number,
+  height: number,
+): Promise<Blob> {
+  const photo = samples.find((sample) => sample.name === name)?.photo;
+  const source = photo && photoUrls[`./fixtures/photos/${photo}.jpg`];
+  if (
+    !source ||
+    !("document" in globalThis) ||
+    navigator.userAgent.includes("jsdom")
+  )
+    return photograph(name, width, height);
+  const response = await fetch(source);
+  if (!response.ok) return photograph(name, width, height);
+  const image = await createImageBitmap(await response.blob());
+  try {
+    const scale = Math.max(width / image.width, height / image.height);
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    canvas
+      .getContext("2d")
+      ?.drawImage(
+        image,
+        (width - image.width * scale) / 2,
+        (height - image.height * scale) / 2,
+        image.width * scale,
+        image.height * scale,
+      );
+    return await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error("The fixture could not encode its picture"));
+      }, "image/png");
+    });
+  } finally {
+    image.close();
+  }
+}
 function paintedSample(name: string, width: number, height: number): Blob {
   let hue = 0;
   for (const character of name)
@@ -1250,7 +1295,7 @@ export function createPrintsFixture(
           ? await videoFixture(
               new URL("./fixtures/viewer-generation.mp4", import.meta.url),
             )
-          : await photograph(
+          : await photographAt(
               samples[0].name,
               input.settings.width ?? 1,
               input.settings.height ?? 1,
