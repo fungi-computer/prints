@@ -1,5 +1,16 @@
 # @fungi.computer/prints
 
+## 0.24.8
+
+### Patch Changes
+
+- Changes since 0.24.7:
+
+  - fix(parakeet): one-line empty composer in every App
+
+- Updated dependencies
+  - @fungi.computer/parakeet@0.21.36
+
 ## 0.24.7
 
 ### Patch Changes

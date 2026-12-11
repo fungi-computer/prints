@@ -35,9 +35,8 @@ body,
 .prints-composer-dock {
   flex: none;
 }
-/* An empty prompt is one line; the text grows it up to the cap set inline. */
+/* The inline cap replaces the shell's default height limit. */
 .prints-composer-dock .parakeet-composer-shell .caps-composer-input textarea {
-  min-height: 0;
   max-height: none;
 }
 .prints-composer-dock .parakeet-composer-shell {
