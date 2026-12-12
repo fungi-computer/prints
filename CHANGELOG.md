@@ -1,5 +1,18 @@
 # @fungi.computer/prints
 
+## 0.24.13
+
+### Patch Changes
+
+- Changes since 0.24.12:
+
+  - fix(caps): make the compact keycap 32px tall
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/caps@0.20.5
+  - @fungi.computer/parakeet@0.21.41
+
 ## 0.24.12
 
 ### Patch Changes
