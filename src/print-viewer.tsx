@@ -1,3 +1,5 @@
+import { readComputerFile } from "@fungi.computer/agar/computer";
+import { describeAppError } from "@fungi.computer/agar/errors";
 import {
   lazy,
   Suspense,
@@ -15,7 +17,7 @@ import {
   DialogPortal,
   DialogTitle,
 } from "@fungi.computer/caps/components/dialog";
-import { Screen } from "@fungi.computer/caps/components/surface";
+import { Screen, Surface } from "@fungi.computer/caps/components/surface";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
 import { KeycapButton } from "@fungi.computer/caps/components/keycap";
 import { DropdownMenuItem } from "@fungi.computer/caps/components/dropdown-menu";
@@ -46,7 +48,7 @@ import {
 } from "./print-viewer-model.js";
 import { AudioViewerStage } from "./audio-viewer-stage.js";
 import { isAudioPath } from "./audio-media.js";
-import { isVideoPath } from "./local-images.js";
+import { decodeLocalMedia, isVideoPath } from "./local-images.js";
 import { notifyPrintsError } from "./prints-error-toast.js";
 import { reportCatchFailure } from "./log-event.js";
 
@@ -298,6 +300,95 @@ function ImageActions({
   );
 }
 
+/** Read original pixels before a full view or an image operation consumes them. */
+export function OriginalPrint({
+  image,
+  children,
+  onClose,
+}: {
+  image: GalleryImage;
+  children: (image: GalleryImage) => ReactNode;
+  onClose?: () => void;
+}) {
+  const source = image.source;
+  const [original, setOriginal] = useState<GalleryImage>();
+  const [error, setError] = useState<string>();
+  const needsOriginal =
+    source.kind === "computer" &&
+    !isVideoPath(source.path) &&
+    !isAudioPath(source.path);
+  useEffect(() => {
+    if (!needsOriginal) return;
+    if (source.connection.app.context.get().computerId !== source.computerId)
+      return;
+    const controller = new AbortController();
+    let url: string | undefined;
+    setOriginal(undefined);
+    setError(undefined);
+    const context = source.connection.app.context.subscribe((next) => {
+      if (next.computerId !== source.computerId) controller.abort();
+    });
+    const lifecycle = source.connection.app.lifecycle.subscribe((state) => {
+      if (
+        state === "disconnected" ||
+        state === "disposing" ||
+        state === "disposed"
+      )
+        controller.abort();
+    });
+    void (async () => {
+      const file = await readComputerFile(
+        source.connection.app.capabilities,
+        { path: source.path },
+        { signal: controller.signal },
+      );
+      controller.signal.throwIfAborted();
+      url = URL.createObjectURL(file);
+      const media = await decodeLocalMedia(file, url);
+      if (!controller.signal.aborted)
+        setOriginal({ ...media, source: { ...source, file: media.file } });
+    })().catch((cause: unknown) => {
+      if (controller.signal.aborted) return;
+      const message = describeAppError(cause).message;
+      setError(message);
+      notifyPrintsError(
+        message,
+        `viewer-read:${source.computerId}:${source.path}`,
+      );
+    });
+    return () => {
+      controller.abort();
+      context();
+      lifecycle();
+      if (url !== undefined) URL.revokeObjectURL(url);
+    };
+  }, [needsOriginal, source]);
+  if (!needsOriginal) return children(image);
+  if (!original) {
+    const loading = error ? null : (
+      <Loader label="Loading original image" variant="bloom" />
+    );
+    return onClose ? (
+      <Surface
+        className="prints-info-drawer"
+        role="region"
+        aria-label="Image information"
+      >
+        <IconButton
+          aria-label="Close image information"
+          title="Close image information"
+          icon={<X />}
+          onClick={onClose}
+        />
+        {loading}
+      </Surface>
+    ) : (
+      loading
+    );
+  }
+  return children(original);
+}
+
 /** One full-window dialog over the current wall, never a snapshot of its URLs. */
 export function PrintViewer({
   items,
@@ -408,11 +499,27 @@ export function PrintViewer({
                 </span>
               </div>
               <div className="@container relative flex min-h-0 min-w-0 flex-1">
-                <PrintStage
-                  key={key}
-                  item={item}
-                  actualSize={actualSizeKey === key}
-                />
+                {image ? (
+                  <OriginalPrint key={key} image={image}>
+                    {(original) => (
+                      <PrintStage
+                        item={{
+                          ...item,
+                          url: original.url,
+                          width: original.width,
+                          height: original.height,
+                        }}
+                        actualSize={actualSizeKey === key}
+                      />
+                    )}
+                  </OriginalPrint>
+                ) : (
+                  <PrintStage
+                    key={key}
+                    item={item}
+                    actualSize={actualSizeKey === key}
+                  />
+                )}
                 {infoKey === key && image
                   ? renderInfo(image, () => {
                       setInfoKey(null);

@@ -224,6 +224,11 @@ const PrintViewer = lazy(async () => {
   return { default: module.PrintViewer };
 });
 
+const OriginalPrint = lazy(async () => {
+  const module = await import("./print-viewer.js");
+  return { default: module.OriginalPrint };
+});
+
 const PrintsFolderDialog = lazy(async () => {
   const module = await import("./prints-folder-dialog.js");
   return { default: module.PrintsFolderDialog };
@@ -2281,11 +2286,11 @@ export function MediaPane({
     });
   };
   const renderPrintInfo = (
-    image: GalleryImage,
+    preview: GalleryImage,
     onClose: () => void,
     download?: ReactNode,
-  ) => (
-    <Suspense fallback={null}>
+  ) => {
+    const renderOriginal = (image: GalleryImage) => (
       <PrintInfoDrawer
         key={image.url}
         image={image}
@@ -2362,8 +2367,15 @@ export function MediaPane({
         }}
         onClose={onClose}
       />
-    </Suspense>
-  );
+    );
+    return (
+      <Suspense fallback={null}>
+        <OriginalPrint key={preview.url} image={preview} onClose={onClose}>
+          {renderOriginal}
+        </OriginalPrint>
+      </Suspense>
+    );
+  };
   const uploadAction = {
     label: "Upload images",
     onSelect: () => uploadInput.current?.click(),

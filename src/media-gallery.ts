@@ -1,3 +1,5 @@
+import { isAudioPath } from "./audio-media.js";
+import { isVideoPath } from "./local-images.js";
 import type { AppRoot } from "@fungi.computer/agar";
 import { appsOpen } from "@fungi.computer/agar/apps";
 import { filesRole } from "@fungi.computer/agar/roles/files";
@@ -228,7 +230,13 @@ export function useGalleryMedia(
         const file = await readComputerFile(
           selectedConnection.app.capabilities,
           { path },
-          { signal: controller.signal },
+          {
+            signal: controller.signal,
+            resize:
+              isVideoPath(path) || isAudioPath(path) || /\.svg$/i.test(path)
+                ? undefined
+                : { width: 512, format: "webp" },
+          },
         );
         if (controller.signal.aborted || captured !== readGeneration.current)
           return;

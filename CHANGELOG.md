@@ -1,5 +1,25 @@
 # @fungi.computer/prints
 
+## 0.25.0
+
+### Minor Changes
+
+- Changes since 0.24.13:
+
+  - fix(media): bound computer image preview resources
+  - fix(prints): keep image actions on original dimensions
+  - fix(media): return previews through a native response buffer
+  - feat(media): resize private computer image previews
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.41.0
+  - @fungi.computer/darkroom@0.12.0
+  - @fungi.computer/agar-browser@0.3.7
+  - @fungi.computer/parakeet@0.21.42
+
 ## 0.24.13
 
 ### Patch Changes

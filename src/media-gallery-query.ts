@@ -1,3 +1,5 @@
+import { isAudioPath } from "./audio-media.js";
+import { isVideoPath } from "./local-images.js";
 import type { AppRoot } from "@fungi.computer/agar";
 import { withReadDeadline } from "./read-deadline.js";
 import { AppError } from "@fungi.computer/agar/errors";
@@ -238,7 +240,15 @@ function galleryFileQuery(
         const file = await readComputerFile(
           app.capabilities,
           { path: entry.path },
-          { signal },
+          {
+            signal,
+            resize:
+              isVideoPath(entry.path) ||
+              isAudioPath(entry.path) ||
+              /\.svg$/i.test(entry.path)
+                ? undefined
+                : { width: 512, format: "webp" },
+          },
         );
         return new File([file], file.name, {
           type: file.type,
