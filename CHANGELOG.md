@@ -1,5 +1,19 @@
 # @fungi.computer/prints
 
+## 0.25.4
+
+### Patch Changes
+
+- Changes since 0.25.3:
+
+  - fix(agar): fall back when image previews are busy or time out
+
+- Updated dependencies
+  - @fungi.computer/agar@0.41.2
+  - @fungi.computer/agar-browser@0.3.9
+  - @fungi.computer/darkroom@0.12.2
+  - @fungi.computer/parakeet@0.21.46
+
 ## 0.25.3
 
 ### Patch Changes
