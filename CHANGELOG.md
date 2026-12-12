@@ -1,5 +1,12 @@
 # @fungi.computer/prints
 
+## 0.25.3
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/parakeet@0.21.45
+
 ## 0.25.2
 
 ### Patch Changes
