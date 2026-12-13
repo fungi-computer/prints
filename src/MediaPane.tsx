@@ -37,7 +37,7 @@ import {
   useHostNavigation,
   useWindowStatus,
 } from "@fungi.computer/agar/react";
-import { failureCause } from "@fungi.computer/agar/errors";
+import { failureCause, failureMessage } from "@fungi.computer/agar/errors";
 import {
   ComposerResizeHandle,
   useComposerLayout,
@@ -398,8 +398,9 @@ function GenerationSettings({
         <div className="prints-custom-size">
           <form.Field name="width">
             {(field) => (
-              <Field label="Width">
+              <Field label="Width" orientation="horizontal">
                 <Input
+                  className="input-sm"
                   aria-label="Generation width"
                   data-generation-width
                   max={4096}
@@ -415,8 +416,9 @@ function GenerationSettings({
           </form.Field>
           <form.Field name="height">
             {(field) => (
-              <Field label="Height">
+              <Field label="Height" orientation="horizontal">
                 <Input
+                  className="input-sm"
                   aria-label="Generation height"
                   data-generation-height
                   max={4096}
@@ -1404,18 +1406,27 @@ export function MediaPane({
     app.ui.openSetup("media").then(
       (outcome) => {
         setSetupWaiting(false);
-        setSetupUnavailable(outcome === "unavailable");
+        if (outcome === "unavailable") {
+          setSetupUnavailable(true);
+          notifyPrintsError(
+            "Image setup is unavailable on this host.",
+            "prints-image-setup",
+          );
+        }
       },
       (cause: unknown) => {
         setSetupWaiting(false);
         setSetupUnavailable(true);
         reportCatchFailure("open-media-setup", cause);
+        notifyPrintsError(
+          failureMessage("Image setup could not open", cause),
+          "prints-image-setup",
+        );
       },
     );
   };
-  const setupCause = setupUnavailable ? (
+  const setupHint = setupUnavailable ? (
     <>
-      Image setup couldn’t open.{" "}
       <a
         href="https://github.com/fungi-computer/oyster#deploy-to-cloudflare"
         target="_blank"
@@ -2641,7 +2652,7 @@ export function MediaPane({
                     actions={
                       mediaSetupMissing ? (
                         <div className="prints-image-setup">
-                          <span>{setupCause}</span>
+                          <span>{setupHint}</span>
                           {imageSetupAction}
                         </div>
                       ) : (
@@ -2789,7 +2800,7 @@ export function MediaPane({
           </Button>
           {imageSetupAction}
           {setupUnavailable ? (
-            <div className="prints-image-setup">{setupCause}</div>
+            <div className="prints-image-setup">{setupHint}</div>
           ) : null}
         </div>
       ) : null}

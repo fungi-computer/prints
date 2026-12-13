@@ -167,6 +167,7 @@ export type CaptureOptions = {
   modelsError?: boolean;
   computerSelected?: boolean;
   insufficientCredits?: boolean;
+  libraryFailure?: "styles-read" | "style-save" | "characters-read";
   openTeamBilling?: AppRoot["ui"]["openTeamBilling"];
   openSetup?: AppRoot["ui"]["openSetup"];
   /** What the host says about an image provider; omitted means it does not say. */
@@ -806,9 +807,23 @@ export function createPrintsFixture(
       }
       case memberMethods.listStyles:
         input(computerInputSchema);
+        if (opt.libraryFailure === "styles-read")
+          return Promise.reject(
+            new AppError("Reading styles timed out", {
+              code: "TIMEOUT",
+              retryable: true,
+            }),
+          );
         return Promise.resolve(styleList());
       case memberMethods.saveStyle: {
         const command = input(saveStyleInputSchema);
+        if (opt.libraryFailure === "style-save")
+          return Promise.reject(
+            new AppError("Style write denied", {
+              code: "CAPABILITY_DENIED",
+              retryable: false,
+            }),
+          );
         const index = savedStyles.findIndex((style) => style.id === command.id);
         const style = {
           id:
@@ -839,6 +854,13 @@ export function createPrintsFixture(
         });
       case memberMethods.listCharacters:
         input(computerInputSchema);
+        if (opt.libraryFailure === "characters-read")
+          return Promise.reject(
+            new AppError("Reading characters timed out", {
+              code: "TIMEOUT",
+              retryable: true,
+            }),
+          );
         return Promise.resolve(characterList());
       case memberMethods.saveCharacter: {
         const command = input(saveCharacterInputSchema);

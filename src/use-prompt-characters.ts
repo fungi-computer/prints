@@ -1,5 +1,5 @@
 import type { AppRoot } from "@fungi.computer/agar";
-import { describeAppError, failureMessage } from "@fungi.computer/agar/errors";
+import { failureMessage } from "@fungi.computer/agar/errors";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { notifyPrintsError } from "./prints-error-toast.js";
 import { printsKeys, promptCharactersQuery } from "./media-queries.js";
@@ -48,7 +48,9 @@ export function usePromptCharacters(app: AppRoot | null) {
   );
   return {
     characters: query.data?.characters ?? [],
-    error: query.error ? describeAppError(query.error).message : null,
+    error: query.error
+      ? failureMessage("Could not load characters", query.error)
+      : null,
     busy: save.isPending || remove.isPending,
     save: (character: Edited, done: () => void) => {
       save.mutate(character, {

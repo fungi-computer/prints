@@ -433,8 +433,9 @@ export function useMediaGeneration({
         runFailure,
       ]);
       folder.recheck();
-      // The tile names the cause with Retry and Dismiss, and Activity holds
-      // the sentence: both stay, so no toast repeats it.
+      // Say why once when the run fails; the tile and Activity keep the cause
+      // available after the toast disappears.
+      callbacks.current.notifyFailure(described.message);
       callbacks.current.failed(
         `${run.reference.computerId}:${run.input.destination.path}`,
         storedFailureTile(failure),

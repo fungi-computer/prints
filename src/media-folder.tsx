@@ -2,7 +2,7 @@ import * as Schema from "effect/Schema";
 import { mediaLibraryPathSchema } from "@fungi.computer/agar/media";
 import { useComputerId } from "@fungi.computer/agar/react";
 import { appMethods } from "@fungi.computer/agar/backend";
-import { AppError } from "@fungi.computer/agar/errors";
+import { AppError, failureMessage } from "@fungi.computer/agar/errors";
 import { selectFolder } from "./media-settings.js";
 import type { AppRoot } from "@fungi.computer/agar";
 import {
@@ -135,8 +135,8 @@ export function useMediaFolder(app: AppRoot | null) {
         queryKey: printsKeys.folder(app),
       });
       return null;
-    } catch {
-      return "Could not use this folder. Check its location and your Computer permissions.";
+    } catch (cause) {
+      return failureMessage("Could not use this folder", cause);
     }
   };
   const unavailable = query.isError || listing.isError;
@@ -172,9 +172,6 @@ export function useMediaFolder(app: AppRoot | null) {
     pending: query.isLoading,
     /** What the failed folder read said, for the gallery to name; never shown as an empty library. */
     failure: unavailable ? (query.error ?? listing.error) : null,
-    error: unavailable
-      ? "Your media folder is unavailable. Choose or create a folder."
-      : null,
     editing: selected(editor),
     setEditing: (editing: boolean) => {
       setEditor(editing ? { app, computerId } : null);

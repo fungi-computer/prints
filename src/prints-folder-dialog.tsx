@@ -1,5 +1,4 @@
 import { useRef } from "react";
-import { Folder } from "lucide-react";
 import * as Schema from "effect/Schema";
 import { mediaLibraryPathSchema } from "@fungi.computer/agar/media";
 import { SchemaForm, field, useSchemaForm } from "@fungi.computer/caps/form";
@@ -14,10 +13,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@fungi.computer/caps/components/dialog";
-import {
-  StatusTrayNote,
-  StatusTrayRow,
-} from "@fungi.computer/caps/blocks/status-tray";
+import { notifyPrintsError } from "./prints-error-toast.js";
+import { StatusTrayNote } from "@fungi.computer/caps/blocks/status-tray";
 import type { useMediaFolder } from "./media-folder.js";
 
 /**
@@ -61,19 +58,13 @@ function FolderForm({ folder }: { folder: ReturnType<typeof useMediaFolder> }) {
     defaultValues: { path: folder.path ?? "/media" },
     onSubmit: async ({ path }) => {
       const error = await folder.choose(path, create.current);
-      return error
-        ? { kind: "refused", fields: { path: error } }
-        : { kind: "saved" };
+      if (error) {
+        notifyPrintsError(error, "prints-folder");
+        return { kind: "refused" };
+      }
+      return { kind: "saved" };
     },
   });
-  const selectAction = (createFolder: boolean) => {
-    create.current = createFolder;
-    // A refused Use does not prevent Create or retrying the same folder.
-    model.form.setFieldMeta("path", (meta) => ({
-      ...meta,
-      errorMap: { ...meta.errorMap, onServer: undefined },
-    }));
-  };
   const disabled = folder.busy || !folder.writable;
   return (
     <>
@@ -88,7 +79,7 @@ function FolderForm({ folder }: { folder: ReturnType<typeof useMediaFolder> }) {
               type="submit"
               disabled={disabled}
               onClick={() => {
-                selectAction(false);
+                create.current = false;
               }}
             />
             <KeycapButton
@@ -97,30 +88,19 @@ function FolderForm({ folder }: { folder: ReturnType<typeof useMediaFolder> }) {
               type="submit"
               disabled={disabled}
               onClick={() => {
-                selectAction(true);
+                create.current = true;
               }}
             />
           </FormFooter>
         }
       />
-      {folder.error ? (
-        <StatusTrayRow
-          role="alert"
-          icon={
-            <Folder
-              aria-hidden="true"
-              className="size-[var(--stipe-icon-size-sm)]"
-            />
-          }
-          primary={folder.error}
-        />
-      ) : (
-        <StatusTrayNote>
-          {folder.writable
-            ? "Prints saves new images and uploads here and shows this folder as your gallery."
-            : "This Computer is read-only for Prints, so the folder can’t change."}
-        </StatusTrayNote>
-      )}
+      <StatusTrayNote>
+        {!folder.writable
+          ? "This Computer is read-only for Prints, so the folder can’t change."
+          : folder.failure !== null
+            ? "Choose an existing folder or create a new one."
+            : "Prints saves new images and uploads here and shows this folder as your gallery."}
+      </StatusTrayNote>
     </>
   );
 }

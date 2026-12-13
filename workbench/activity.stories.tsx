@@ -151,3 +151,13 @@ export const Mixed = () => (
 export const LongLabel = () => (
   <ActivityWorkbench opt={{ pending: true, canGenerate: false }} />
 );
+
+export const StyleReadFailed = () => (
+  <ActivityWorkbench opt={{ libraryFailure: "styles-read" }} />
+);
+export const StyleSaveDenied = () => (
+  <ActivityWorkbench opt={{ libraryFailure: "style-save" }} />
+);
+export const CharactersReadFailed = () => (
+  <ActivityWorkbench opt={{ libraryFailure: "characters-read" }} />
+);

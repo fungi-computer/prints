@@ -346,11 +346,26 @@ textarea[data-counting] {
 }
 .prints-custom-size {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--spacing-sm);
 }
-.prints-custom-size .caps-input {
-  width: 100%;
+/* These short labels fit beside their controls even in a phone tray. */
+.prints-settings .caps-field[data-orientation="horizontal"] > .caps-field-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--spacing-sm);
+  align-items: center;
+  --caps-field-control-width: 100%;
+}
+.prints-settings
+  .caps-field[data-orientation="horizontal"]
+  > .caps-field-row
+  > .caps-field-copy {
+  min-width: 0;
+}
+.prints-settings .caps-field-row > :last-child {
+  justify-self: end;
+  min-width: 0;
 }
 .prints-settings-library {
   display: flex;

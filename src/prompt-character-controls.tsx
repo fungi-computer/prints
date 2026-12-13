@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Upload } from "lucide-react";
 import * as Schema from "effect/Schema";
 import { Button } from "@fungi.computer/caps/components/button";
@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@fungi.computer/caps/components/dialog";
+import { notifyPrintsError } from "./prints-error-toast.js";
 import {
   CHARACTER_DESCRIPTION_LIMIT,
   CHARACTER_NAME_LIMIT,
@@ -82,6 +83,9 @@ export function PromptCharactersDialog({
   onSave: (character: EditingCharacter, done: () => void) => void;
   onDelete: (character: PromptCharacter, done: () => void) => void;
 }): React.JSX.Element {
+  useEffect(() => {
+    if (open && error) notifyPrintsError(error, "prints-characters-read");
+  }, [open, error]);
   const [editing, setEditing] = useState<EditingCharacter | null>(null);
   const saveHintId = useId();
   const trimmed = editing?.name.trim() ?? "";
@@ -125,7 +129,7 @@ export function PromptCharactersDialog({
           <DialogTitle>Characters</DialogTitle>
         </DialogHeader>
         <div className="flex flex-col gap-sm">
-          {characters.length === 0 && editing === null ? (
+          {!error && characters.length === 0 && editing === null ? (
             <p className="text-sm">
               No characters yet. Save one, then type @name in a prompt to keep
               it the same in every image.
@@ -314,11 +318,6 @@ export function PromptCharactersDialog({
               </div>
             </div>
           )}
-          {error ? (
-            <p role="alert" className="text-xs">
-              {error}
-            </p>
-          ) : null}
         </div>
         <DialogFooter>
           <DialogClose render={<Button variant="outline" size="sm" />}>

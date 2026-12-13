@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { Copy, Pencil, Trash2 } from "lucide-react";
+import { IconButton } from "@fungi.computer/caps/components/icon-button";
+import { useEffect, useState } from "react";
 import { Button } from "@fungi.computer/caps/components/button";
 import { Input } from "@fungi.computer/caps/components/input";
 import { Textarea } from "@fungi.computer/caps/components/textarea";
@@ -10,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@fungi.computer/caps/components/dialog";
+import { notifyPrintsError } from "./prints-error-toast.js";
 import type { PromptStyle } from "./prompt-styles.js";
 
 export type Editing = Readonly<{
@@ -43,6 +46,9 @@ export function PromptStylesDialog({
   ) => void;
   onDelete: (style: PromptStyle, done: () => void) => void;
 }): React.JSX.Element {
+  useEffect(() => {
+    if (open && error) notifyPrintsError(error, "prints-styles-read");
+  }, [open, error]);
   const [editing, setEditing] = useState<Editing | null>(null);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -50,13 +56,15 @@ export function PromptStylesDialog({
         <DialogHeader>
           <DialogTitle>Styles</DialogTitle>
         </DialogHeader>
-        <ul className="space-y-1" aria-label="Saved styles">
+        <ul className="flex flex-col gap-xs" aria-label="Saved styles">
           {styles.map((style) => (
             <li
               key={style.id}
               className="flex items-center justify-between gap-sm"
             >
-              <span className="min-w-0 truncate">{style.name}</span>
+              <span className="min-w-0 truncate text-sm" title={style.name}>
+                {style.name}
+              </span>
               <span className="flex gap-xs">
                 <Button
                   size="xs"
@@ -71,20 +79,20 @@ export function PromptStylesDialog({
                   Use
                 </Button>
                 {style.builtIn ? null : (
-                  <Button
-                    size="xs"
-                    variant="ghost"
+                  <IconButton
+                    aria-label={`Edit ${style.name}`}
+                    title="Edit"
+                    icon={<Pencil aria-hidden="true" />}
                     type="button"
                     onClick={() => {
                       setEditing(style);
                     }}
-                  >
-                    Edit
-                  </Button>
+                  />
                 )}
-                <Button
-                  size="xs"
-                  variant="ghost"
+                <IconButton
+                  aria-label={`Duplicate ${style.name}`}
+                  title="Duplicate"
+                  icon={<Copy aria-hidden="true" />}
                   type="button"
                   onClick={() => {
                     setEditing({
@@ -92,13 +100,12 @@ export function PromptStylesDialog({
                       text: style.text,
                     });
                   }}
-                >
-                  Duplicate
-                </Button>
+                />
                 {style.builtIn ? null : (
-                  <Button
-                    size="xs"
-                    variant="ghost"
+                  <IconButton
+                    aria-label={`Delete ${style.name}`}
+                    title="Delete"
+                    icon={<Trash2 aria-hidden="true" />}
                     type="button"
                     disabled={busy}
                     onClick={() => {
@@ -107,9 +114,7 @@ export function PromptStylesDialog({
                         if (editing?.id === style.id) setEditing(null);
                       });
                     }}
-                  >
-                    Delete
-                  </Button>
+                  />
                 )}
               </span>
             </li>
@@ -126,8 +131,9 @@ export function PromptStylesDialog({
             New style
           </Button>
         ) : (
-          <div className="space-y-1">
+          <div className="flex flex-col gap-xs">
             <Input
+              placeholder="Style name"
               aria-label="Style name"
               maxLength={64}
               value={editing.name}
@@ -136,6 +142,7 @@ export function PromptStylesDialog({
               }}
             />
             <Textarea
+              placeholder="Describe the style to add to your prompt"
               aria-label="Style text"
               maxLength={8000}
               rows={6}
@@ -185,11 +192,7 @@ export function PromptStylesDialog({
             </div>
           </div>
         )}
-        {error ? (
-          <p role="alert" className="text-xs">
-            {error}
-          </p>
-        ) : null}
+
         <DialogFooter>
           <DialogClose render={<Button variant="outline" size="sm" />}>
             Close

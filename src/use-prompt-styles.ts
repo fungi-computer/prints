@@ -1,6 +1,5 @@
 import { failureMessage } from "@fungi.computer/agar/errors";
 import type { AppRoot } from "@fungi.computer/agar";
-import { describeAppError } from "@fungi.computer/agar/errors";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { notifyPrintsError } from "./prints-error-toast.js";
 import { printsKeys, promptStylesQuery } from "./media-queries.js";
@@ -46,7 +45,9 @@ export function usePromptStyles(app: AppRoot | null) {
   );
   return {
     styles: query.data?.styles ?? [],
-    error: query.error ? describeAppError(query.error).message : null,
+    error: query.error
+      ? failureMessage("Could not load styles", query.error)
+      : null,
     busy: save.isPending || remove.isPending,
     save: (
       style: Readonly<{ id?: number | undefined; name: string; text: string }>,
