@@ -22,7 +22,7 @@ import { IconButton } from "@fungi.computer/caps/components/icon-button";
 import { Loader } from "@fungi.computer/caps/components/loader";
 import { isAudioPath } from "./audio-media.js";
 import { AudioTileFace, AudioTilePlay, AudioTileScope } from "./audio-tile.js";
-import { isVideoPath } from "./local-images.js";
+import { isVideoPath, mediaKindLabel } from "./local-images.js";
 import { Checkbox } from "@fungi.computer/caps/components/checkbox";
 import {
   Check,
@@ -283,6 +283,15 @@ const TileBody = memo(function TileBody({
                       tone="accent"
                       variant="bloom"
                     />
+                    {item.pending ? (
+                      <p
+                        data-generation-progress
+                        className="prints-generation-progress"
+                        aria-hidden="true"
+                      >
+                        {item.pendingLabel ?? "Preparing media…"}
+                      </p>
+                    ) : null}
                   </div>
                 }
                 label={item.pendingLabel ?? "Preparing image…"}
@@ -325,8 +334,8 @@ const TileBody = memo(function TileBody({
         {!item.pending && item.onInfo ? (
           <IconButton
             className="prints-gallery-secondary"
-            aria-label={`Image info: ${item.path}`}
-            title="Image info (I)"
+            aria-label={`${mediaKindLabel(item.path)} info: ${item.path}`}
+            title={`${mediaKindLabel(item.path)} info (I)`}
             aria-keyshortcuts="I"
             onClick={item.onInfo}
             icon={<Info />}

@@ -19,6 +19,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { TileMenuButton } from "./tile-menu-button.js";
+import { mediaKindLabel } from "./local-images.js";
 import type { MediaMasonryItem } from "./media-masonry.js";
 
 /** The tile's folder actions menu; loaded after first paint. */
@@ -58,7 +59,7 @@ export default function TileMenuContent({
         ) : null}
         {item.onInfo ? (
           <DropdownMenuItem onSelect={item.onInfo}>
-            <Info aria-hidden size={16} /> Image info
+            <Info aria-hidden size={16} /> {mediaKindLabel(item.path)} info
           </DropdownMenuItem>
         ) : null}
         {item.onToggleReference ? (

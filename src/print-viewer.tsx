@@ -48,7 +48,11 @@ import {
 } from "./print-viewer-model.js";
 import { AudioViewerStage } from "./audio-viewer-stage.js";
 import { isAudioPath } from "./audio-media.js";
-import { decodeLocalMedia, isVideoPath } from "./local-images.js";
+import {
+  decodeLocalMedia,
+  isVideoPath,
+  mediaKindLabel,
+} from "./local-images.js";
 import { notifyPrintsError } from "./prints-error-toast.js";
 import { reportCatchFailure } from "./log-event.js";
 
@@ -556,8 +560,8 @@ export function PrintViewer({
             <IconButton
               size="default"
               iconSize="md"
-              aria-label="Image info"
-              title="Image info (I)"
+              aria-label={`${mediaKindLabel(item.path)} info`}
+              title={`${mediaKindLabel(item.path)} info (I)`}
               aria-keyshortcuts="i"
               aria-expanded={infoKey === key}
               icon={<Info />}

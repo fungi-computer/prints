@@ -6,7 +6,11 @@ import {
   type MediaConnection,
 } from "./media-gallery.js";
 import { useMediaGeneration } from "./media-generation.js";
-import type { AppRoot } from "@fungi.computer/agar";
+import {
+  APP_NAVIGATION_CRUMBS_MAX,
+  APP_NAVIGATION_LABEL_MAX,
+  type AppRoot,
+} from "@fungi.computer/agar";
 import { useForm, useSelector } from "@tanstack/react-form";
 import {
   AudioLines,
@@ -1506,10 +1510,24 @@ export function MediaPane({
     !library.selecting &&
     paneWidth > 0 &&
     paneWidth < barHiddenFrom;
+  // Host crumb IDs are bounded presentation identities, not Computer paths.
+  const shownCrumbs =
+    library.crumbs.length > APP_NAVIGATION_CRUMBS_MAX
+      ? [
+          library.crumbs[0],
+          ...library.crumbs.slice(1 - APP_NAVIGATION_CRUMBS_MAX),
+        ]
+      : library.crumbs;
+  const hostCrumbPaths = new Map<string, string>();
+  const hostCrumbs = shownCrumbs.map((crumb, index) => {
+    const id = `folder-${String(index)}`;
+    hostCrumbPaths.set(id, crumb.id);
+    return { id, label: crumb.label.slice(0, APP_NAVIGATION_LABEL_MAX) };
+  });
   useHostNavigation(libraryVisible ? connection.app.window.navigation : null, {
     canGoBack: library.history.canGoBack,
     canGoForward: library.history.canGoForward,
-    crumbs: barShowsPath ? [] : library.crumbs,
+    crumbs: barShowsPath ? [] : hostCrumbs,
     primary: selectable
       ? [{ id: "select", label: "Select", variant: "outline" }]
       : [],
@@ -1519,10 +1537,12 @@ export function MediaPane({
     onBack: library.history.back,
     onForward: library.history.forward,
     onCrumb: (id) => {
+      const path = hostCrumbPaths.get(id);
+      if (path === undefined) return;
       library.history.open(
-        id === "all" || id === "favorites"
-          ? { kind: id }
-          : { kind: "folder", folder: id === "" ? undefined : id },
+        path === "all" || path === "favorites"
+          ? { kind: path }
+          : { kind: "folder", folder: path === "" ? undefined : path },
       );
     },
   });

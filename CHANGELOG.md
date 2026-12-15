@@ -1,5 +1,13 @@
 # @fungi.computer/prints
 
+## 0.25.18
+
+### Patch Changes
+
+- Changes since 0.25.17:
+
+  - fix(apps): polish core apps and keep stopped computers stopped
+
 ## 0.25.17
 
 ### Patch Changes

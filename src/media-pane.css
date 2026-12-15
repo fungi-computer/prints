@@ -71,9 +71,20 @@ body,
 /* A generating tile: when it carries a run's caption and Stop, the loader
    keeps clear of that bottom row; otherwise it fills the whole tile. */
 .prints-pending-loader {
+  position: relative;
   box-sizing: border-box;
   width: 100%;
   height: 100%;
+}
+.prints-generation-progress {
+  position: absolute;
+  inset-inline: var(--spacing-sm);
+  top: var(--spacing-sm);
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--color-base-content);
+  text-align: center;
+  text-wrap: balance;
 }
 .prints-pending-loader[data-run] {
   padding-bottom: 3rem;

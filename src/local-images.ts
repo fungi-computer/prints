@@ -13,6 +13,11 @@ export function isVideoPath(path: string): boolean {
   return /\.mp4$/iu.test(path);
 }
 
+/** The media name used by gallery and viewer information controls. */
+export function mediaKindLabel(path: string): "Video" | "Audio" | "Image" {
+  return isVideoPath(path) ? "Video" : isAudioPath(path) ? "Audio" : "Image";
+}
+
 /** Intrinsic size of a print: images decode, MP4s report their metadata, and
  * an MP3 takes the wall's audio tile shape once its length is readable. */
 export async function decodeLocalMedia(

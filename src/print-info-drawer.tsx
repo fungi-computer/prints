@@ -49,6 +49,7 @@ import {
   type MediaModel,
 } from "./generation-model.js";
 import type { GalleryImage } from "./media-gallery.js";
+import { mediaKindLabel } from "./local-images.js";
 import { isAudioPath } from "./audio-media.js";
 import { formatDuration } from "./audio-waveform.js";
 import { formatPrintCost } from "./print-cost.js";
@@ -335,7 +336,7 @@ export function PrintInfoDrawer({
       ref={panel}
       className="prints-info-drawer"
       role="region"
-      aria-label="Image information"
+      aria-label={`${mediaKindLabel(image.file.name)} information`}
       tabIndex={-1}
       onKeyDown={(event) => {
         if (event.key === "Escape") {
@@ -352,7 +353,7 @@ export function PrintInfoDrawer({
           <span className="prints-info-subtitle">
             {details
               ? `${kindNames[details.print.kind]} · ${madeAt.format(details.print.createdAt)}`
-              : "Image info"}
+              : `${mediaKindLabel(image.file.name)} info`}
           </span>
         </div>
         <IconButton
