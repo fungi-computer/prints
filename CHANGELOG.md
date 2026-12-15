@@ -1,5 +1,13 @@
 # @fungi.computer/prints
 
+## 0.25.23
+
+### Patch Changes
+
+- Changes since 0.25.22:
+
+  - fix(oyster): stream original file downloads with byte ranges
+
 ## 0.25.22
 
 ### Patch Changes
