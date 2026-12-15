@@ -1,5 +1,16 @@
 # @fungi.computer/prints
 
+## 0.25.22
+
+### Patch Changes
+
+- Changes since 0.25.21:
+
+  - fix(prints): preserve the viewer visit through generation completion
+
+- Updated dependencies
+  - @fungi.computer/parakeet@0.22.11
+
 ## 0.25.21
 
 ### Patch Changes

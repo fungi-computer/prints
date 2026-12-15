@@ -18,6 +18,13 @@ export type GallerySlot = {
   error?: string;
 };
 
+/** Reservations await admitted work; listed files have a read-admission callback. */
+export function isGalleryReservation(
+  item: Pick<MediaMasonryItem, "pending" | "onVisible">,
+): boolean {
+  return item.pending === true && !item.onVisible;
+}
+
 /** Newest admission first, then the listed files (already newest first);
  *  a reservation is replaced by its decoded file in place. */
 export function galleryWithSlots(

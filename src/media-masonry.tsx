@@ -20,6 +20,7 @@ import { FailureLine } from "@fungi.computer/caps/components/failure-line";
 import { GenerationFrame } from "@fungi.computer/caps/components/generation-frame";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
 import { Loader } from "@fungi.computer/caps/components/loader";
+import { isGalleryReservation } from "./gallery-slots.js";
 import { isAudioPath } from "./audio-media.js";
 import { AudioTileFace, AudioTilePlay, AudioTileScope } from "./audio-tile.js";
 import { isVideoPath, mediaKindLabel } from "./local-images.js";
@@ -162,10 +163,9 @@ const TileBody = memo(function TileBody({
   }, [item.onVisible]);
   // Once a tile reserves space for an upload or generation, including an
   // overwrite, its result develops inside the same GenerationFrame.
-  const [reserved, setReserved] = useState(
-    item.pending === true && !item.onVisible,
-  );
-  if (item.pending && !item.onVisible && !reserved) setReserved(true);
+  const reservation = isGalleryReservation(item);
+  const [reserved, setReserved] = useState(reservation);
+  if (reservation && !reserved) setReserved(true);
   useLayoutEffect(() => {
     const element = surface.current;
     if (!element || item.pending || reserved) return;
@@ -748,8 +748,7 @@ const MediaMasonryWall = memo(function MediaMasonryWall({
     // do; progress, completion, retries and resize keep the user's position.
     // The wall is newest first, so the first new reservation is the newest.
     const index = items.findIndex(
-      (item) =>
-        item.pending && !item.onVisible && !knownTiles.current.has(item.key),
+      (item) => isGalleryReservation(item) && !knownTiles.current.has(item.key),
     );
     knownTiles.current = new Set(items.map((item) => item.key));
     if (index < 0) return;

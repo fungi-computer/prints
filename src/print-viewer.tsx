@@ -33,6 +33,7 @@ import {
   Maximize,
   X,
 } from "lucide-react";
+import { isGalleryReservation } from "./gallery-slots.js";
 import type { MediaMasonryItem } from "./media-masonry.js";
 import {
   galleryImageKey,
@@ -113,17 +114,16 @@ function ViewerVideo({
 function PrintStage({
   item,
   actualSize,
+  autoPlay,
+  generating,
 }: {
   item: MediaMasonryItem;
   actualSize: boolean;
+  autoPlay: boolean;
+  generating: boolean;
 }) {
   const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  // Like the wall, a reservation has no read-admission callback. Waiting for
-  // its result is not a new gesture, even when the shared key receives a URL.
-  const generating = item.pending === true && !item.onVisible;
-  const [awaitedGeneration, setAwaitedGeneration] = useState(generating);
-  if (generating && !awaitedGeneration) setAwaitedGeneration(true);
   const pendingLabel = item.pendingLabel ?? "Loading print…";
   const label = generating ? "Not saved" : "Prints can’t show this file";
   const picture = (
@@ -175,7 +175,7 @@ function PrintStage({
           url={item.url}
           path={item.path}
           onError={setFailedUrl}
-          autoPlay={!awaitedGeneration}
+          autoPlay={autoPlay}
         />
       ) : item.url ? (
         <>
@@ -216,6 +216,40 @@ function PrintStage({
       )}
     </div>
   );
+}
+
+/** Completion can add an original-image wrapper without starting a new visit. */
+function PrintVisit({
+  item,
+  image,
+  actualSize,
+}: {
+  item: MediaMasonryItem;
+  image: GalleryImage | undefined;
+  actualSize: boolean;
+}) {
+  // Waiting for a reservation is not a new gesture when its result arrives.
+  const generating = isGalleryReservation(item);
+  const [awaitedGeneration, setAwaitedGeneration] = useState(generating);
+  if (generating && !awaitedGeneration) setAwaitedGeneration(true);
+  const stage = (original?: GalleryImage) => (
+    <PrintStage
+      item={
+        original
+          ? {
+              ...item,
+              url: original.url,
+              width: original.width,
+              height: original.height,
+            }
+          : item
+      }
+      actualSize={actualSize}
+      autoPlay={!awaitedGeneration}
+      generating={generating}
+    />
+  );
+  return image ? <OriginalPrint image={image}>{stage}</OriginalPrint> : stage();
 }
 
 /** Caps' phone breakpoint: the toolbar keeps one row by folding actions into More. */
@@ -503,27 +537,12 @@ export function PrintViewer({
                 </span>
               </div>
               <div className="@container relative flex min-h-0 min-w-0 flex-1">
-                {image ? (
-                  <OriginalPrint key={key} image={image}>
-                    {(original) => (
-                      <PrintStage
-                        item={{
-                          ...item,
-                          url: original.url,
-                          width: original.width,
-                          height: original.height,
-                        }}
-                        actualSize={actualSizeKey === key}
-                      />
-                    )}
-                  </OriginalPrint>
-                ) : (
-                  <PrintStage
-                    key={key}
-                    item={item}
-                    actualSize={actualSizeKey === key}
-                  />
-                )}
+                <PrintVisit
+                  key={key}
+                  item={item}
+                  image={image}
+                  actualSize={actualSizeKey === key}
+                />
                 {infoKey === key && image
                   ? renderInfo(image, () => {
                       setInfoKey(null);
