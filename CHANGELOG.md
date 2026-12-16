@@ -1,5 +1,14 @@
 # @fungi.computer/prints
 
+## 0.26.6
+
+### Patch Changes
+
+- Changes since 0.26.5:
+
+  - fix(deployment): qualify journey failure and cache ownership
+  - fix(deployment): qualify app-owned journey surfaces
+
 ## 0.26.5
 
 ### Patch Changes
