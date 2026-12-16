@@ -56,7 +56,7 @@ export function printTyped(sql: SqlStorage, printId: string): TypedInput {
   return { prompt: decoded.prompt, references: decoded.own_references };
 }
 
-/** The `prints` columns, shared by creation and the rebuild that admits `audio`. */
+/** The current index columns, including measured audio durations. */
 const PRINTS_COLUMNS = `
       print_id TEXT PRIMARY KEY,
       computer_id TEXT NOT NULL,
@@ -66,7 +66,7 @@ const PRINTS_COLUMNS = `
       width INTEGER,
       height INTEGER,
       steps INTEGER,
-      duration_seconds INTEGER,
+      duration_seconds REAL,
       format TEXT NOT NULL,
       bytes INTEGER NOT NULL,
       cost_milliunits INTEGER NOT NULL,
@@ -82,16 +82,26 @@ const PRINT_COLUMN_NAMES =
   "print_id,computer_id,kind,prompt,model,width,height,steps,duration_seconds,format,bytes,cost_milliunits,actor_kind,actor_id,derived_from,created_at,source,schema_version";
 
 /**
- * A `prints` table made before audio only admits image and video kinds, and
- * SQLite cannot widen a CHECK in place, so its rows move to a table that does.
+ * Move existing rows to the current audio-capable shape with fractional measured
+ * durations. SQLite cannot widen a CHECK or change a column's type in place.
  */
-function admitAudioKind(sql: SqlStorage): void {
+function migratePrintsIndex(sql: SqlStorage): void {
   const existing = sql
     .exec<{ sql: string }>(
       "SELECT sql FROM sqlite_master WHERE type='table' AND name='prints'",
     )
     .toArray()[0];
-  if (existing === undefined || existing.sql.includes("'audio'")) return;
+  if (existing === undefined) return;
+  const columns = z
+    .array(z.object({ name: z.string(), type: z.string() }))
+    .parse(sql.exec("PRAGMA table_info(prints)").toArray());
+  if (
+    existing.sql.includes("'audio'") &&
+    columns.some(
+      (column) => column.name === "duration_seconds" && column.type === "REAL",
+    )
+  )
+    return;
   sql.exec(`CREATE TABLE prints_audio (${PRINTS_COLUMNS}) STRICT`);
   sql.exec(
     `INSERT INTO prints_audio (${PRINT_COLUMN_NAMES}) SELECT ${PRINT_COLUMN_NAMES} FROM prints`,
@@ -103,7 +113,7 @@ function admitAudioKind(sql: SqlStorage): void {
 export function ensurePrintsIndexTables(sql: SqlStorage): void {
   ensurePromptCharacterTables(sql);
   sql.exec(`CREATE TABLE IF NOT EXISTS prints (${PRINTS_COLUMNS}) STRICT`);
-  admitAudioKind(sql);
+  migratePrintsIndex(sql);
   sql.exec(
     "CREATE INDEX IF NOT EXISTS prints_computer_created ON prints(computer_id,created_at DESC,print_id DESC)",
   );

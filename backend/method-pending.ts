@@ -1,11 +1,13 @@
+import {
+  methodCommandSchema,
+  type MethodCommand,
+} from "./composition-contracts.js";
 import type { WhistleJsonValue } from "@fungi.computer/whistle";
 import * as z from "zod";
 import { validateMediaVideoSelection } from "@fungi.computer/darkroom";
 import {
-  generationCommandSchema,
   generatedMediaSchema,
   methodActorSchema,
-  type GenerationCommand,
   type GeneratedMedia,
   type MethodActor,
 } from "./method-contracts.js";
@@ -16,6 +18,13 @@ export function ensureMethodGenerationTables(sql: SqlStorage): void {
     request_id TEXT PRIMARY KEY, actor_kind TEXT NOT NULL CHECK(actor_kind IN ('member','agent')),
     actor_id TEXT NOT NULL, computer_id TEXT NOT NULL, input_json TEXT NOT NULL, result_json TEXT
   ) STRICT`);
+  sql.exec(`CREATE TABLE IF NOT EXISTS method_generation_selections (
+    request_id TEXT PRIMARY KEY REFERENCES method_generations(request_id) ON DELETE CASCADE,
+    caller_json TEXT NOT NULL, characters_json TEXT NOT NULL
+  ) STRICT`);
+  sql.exec(`UPDATE method_generations
+    SET input_json=json_remove(json_set(input_json,'$.settings.voice',json_extract(input_json,'$.settings.voiceId')),'$.settings.voiceId')
+    WHERE CASE WHEN json_valid(input_json) THEN json_type(input_json,'$.settings.voiceId') IS NOT NULL ELSE 0 END`);
 }
 const json = (value: string): WhistleJsonValue =>
   z.json().parse(JSON.parse(value));
@@ -38,46 +47,110 @@ export function rememberMethodGeneration(
   storage: Pick<DurableObjectStorage, "sql" | "transactionSync">,
   actor: MethodActor,
   computerId: string,
-  input: GenerationCommand,
+  input: MethodCommand,
 ):
   | { kind: "pending" }
   | { kind: "completed"; result: GeneratedMedia }
   | { error: "conflict" } {
-  const command = generationCommandSchema.parse(input);
+  const command = methodCommandSchema.parse(input);
   const author = methodActorSchema.parse(actor);
-  return storage.transactionSync(() => {
-    const previous = read(storage.sql, command.requestId);
-    const encoded = JSON.stringify(command);
-    if (previous) {
-      if (
-        previous.actor_kind !== author.kind ||
-        previous.actor_id !== author.id ||
-        previous.computer_id !== computerId ||
-        previous.input_json !== encoded
-      )
-        return { error: "conflict" };
-      return previous.result_json === null
-        ? { kind: "pending" }
-        : {
-            kind: "completed",
-            result: generatedMediaSchema.parse(json(previous.result_json)),
-          };
-    }
+  return storage.transactionSync(() =>
+    remember(storage.sql, author, computerId, command),
+  );
+}
+
+type Remembered = ReturnType<typeof rememberMethodGeneration>;
+function remember(
+  sql: SqlStorage,
+  author: MethodActor,
+  computerId: string,
+  command: MethodCommand,
+): Remembered {
+  const previous = read(sql, command.requestId);
+  const encoded = JSON.stringify(command);
+  if (previous) {
     if (
-      storage.sql
-        .exec("SELECT print_id FROM prints WHERE print_id=?", command.requestId)
-        .toArray().length
+      previous.actor_kind !== author.kind ||
+      previous.actor_id !== author.id ||
+      previous.computer_id !== computerId ||
+      previous.input_json !== encoded
     )
       return { error: "conflict" };
+    return previous.result_json === null
+      ? { kind: "pending" }
+      : {
+          kind: "completed",
+          result: generatedMediaSchema.parse(json(previous.result_json)),
+        };
+  }
+  if (
+    sql
+      .exec("SELECT print_id FROM prints WHERE print_id=?", command.requestId)
+      .toArray().length
+  )
+    return { error: "conflict" };
+  sql.exec(
+    "INSERT INTO method_generations(request_id,actor_kind,actor_id,computer_id,input_json) VALUES (?,?,?,?,?)",
+    command.requestId,
+    author.kind,
+    author.id,
+    computerId,
+    encoded,
+  );
+  return { kind: "pending" };
+}
+
+const attributionSchema = z.array(z.string().min(1).max(32)).max(50);
+/** Freeze composition once, before dispatch. Retries compare the caller's selection, never mutable characters or folder settings. */
+export function captureMethodGeneration(
+  storage: Pick<DurableObjectStorage, "sql" | "transactionSync">,
+  actor: MethodActor,
+  computerId: string,
+  requestId: string,
+  callerJson: string,
+  compose: () => Readonly<{
+    command: MethodCommand;
+    characters: readonly string[];
+  }>,
+):
+  | Readonly<{ command: MethodCommand; characters: readonly string[] }>
+  | Readonly<{ error: "conflict" }> {
+  const author = methodActorSchema.parse(actor);
+  return storage.transactionSync(() => {
+    const selected = storage.sql
+      .exec<{ caller_json: string; characters_json: string }>(
+        "SELECT caller_json,characters_json FROM method_generation_selections WHERE request_id=?",
+        requestId,
+      )
+      .toArray()[0];
+    if (selected) {
+      const previous = read(storage.sql, requestId);
+      if (
+        previous?.actor_kind !== author.kind ||
+        previous.actor_id !== author.id ||
+        previous.computer_id !== computerId ||
+        selected.caller_json !== callerJson
+      )
+        return { error: "conflict" };
+      return {
+        command: methodCommandSchema.parse(json(previous.input_json)),
+        characters: attributionSchema.parse(json(selected.characters_json)),
+      };
+    }
+    const resolved = compose();
+    const command = methodCommandSchema.parse(resolved.command);
+    if (command.requestId !== requestId)
+      throw new Error("The captured command has a different request identity");
+    const characters = attributionSchema.parse(resolved.characters);
+    const kept = remember(storage.sql, author, computerId, command);
+    if ("error" in kept) return kept;
     storage.sql.exec(
-      "INSERT INTO method_generations(request_id,actor_kind,actor_id,computer_id,input_json) VALUES (?,?,?,?,?)",
-      command.requestId,
-      author.kind,
-      author.id,
-      computerId,
-      encoded,
+      "INSERT INTO method_generation_selections(request_id,caller_json,characters_json) VALUES (?,?,?)",
+      requestId,
+      callerJson,
+      JSON.stringify(characters),
     );
-    return { kind: "pending" };
+    return { command, characters };
   });
 }
 
@@ -86,7 +159,7 @@ export function completeMethodGeneration(
   storage: Pick<DurableObjectStorage, "sql" | "transactionSync">,
   actor: MethodActor,
   computerId: string,
-  input: GenerationCommand,
+  input: MethodCommand,
   rawResult: GeneratedMedia,
   typed: TypedInput,
 ): { kind: "completed"; result: GeneratedMedia } | { error: "conflict" } {
@@ -97,16 +170,15 @@ export function completeMethodGeneration(
       pending?.actor_kind !== actor.kind ||
       pending.actor_id !== actor.id ||
       pending.computer_id !== computerId ||
-      pending.input_json !==
-        JSON.stringify(generationCommandSchema.parse(input))
+      pending.input_json !== JSON.stringify(methodCommandSchema.parse(input))
     )
       return { error: "conflict" };
-    const command = generationCommandSchema.parse(json(pending.input_json));
+    const command = methodCommandSchema.parse(json(pending.input_json));
     if (
       result.destination.computerId !== pending.computer_id ||
-      (command.kind === "video"
+      (command.kind === "video" || command.kind === "video-voice"
         ? result.format !== "mp4"
-        : command.kind === "audio"
+        : command.kind === "audio" || command.kind === "dialogue"
           ? result.format !== "mp3"
           : command.outputFormat !== undefined &&
             result.format !== command.outputFormat) ||
@@ -124,12 +196,14 @@ export function completeMethodGeneration(
     )
       return { error: "conflict" };
     const settings =
-      command.kind === "audio"
+      command.kind === "audio" || command.kind === "dialogue"
         ? command.settings
         : {
             ...(command.kind === "image"
               ? command.settings
-              : validateMediaVideoSelection(command.settings)),
+              : command.kind === "video-voice"
+                ? command.settings
+                : validateMediaVideoSelection(command.settings)),
             width: "width" in result ? result.width : undefined,
             height: "height" in result ? result.height : undefined,
           };
@@ -140,7 +214,10 @@ export function completeMethodGeneration(
         kind: pending.actor_kind,
         id: pending.actor_id,
       }),
-      settings,
+      settings:
+        "assembly" in result && result.assembly !== undefined
+          ? { ...settings, durationSeconds: result.assembly.durationSeconds }
+          : settings,
       result,
       typed,
     });
@@ -151,4 +228,25 @@ export function completeMethodGeneration(
     );
     return { kind: "completed", result };
   });
+}
+
+/** Voice disclosure from this Computer's completed method result; no parallel print flag. */
+export function methodGenerationAudioMode(
+  sql: SqlStorage,
+  computerId: string,
+  requestId: string,
+): "voice" | null {
+  const row = sql
+    .exec<{ result_json: string | null }>(
+      "SELECT result_json FROM method_generations WHERE request_id=? AND computer_id=?",
+      requestId,
+      computerId,
+    )
+    .toArray()[0];
+  if (row?.result_json == null) return null;
+  const result = generatedMediaSchema.parse(json(row.result_json));
+  if (result.destination.computerId !== computerId) return null;
+  return "assembly" in result && result.assembly?.kind === "video-voice"
+    ? "voice"
+    : null;
 }

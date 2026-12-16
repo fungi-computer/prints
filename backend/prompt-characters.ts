@@ -1,15 +1,24 @@
+import * as Schema from "effect/Schema";
 import * as z from "zod";
+import { voiceRefSchema, type Voice } from "@fungi.computer/darkroom";
 import {
   CHARACTER_DESCRIPTION_LIMIT,
   CHARACTER_NAME_LIMIT,
   MAX_CHARACTERS,
+  characterSchema,
   type PromptCharacter,
 } from "../src/prompt-characters.js";
+
+const decodePromptCharacter = Schema.decodeUnknownSync(characterSchema, {
+  onExcessProperty: "error",
+});
 
 const characterRow = z.strictObject({
   id: z.number().int(),
   name: z.string().min(1).max(CHARACTER_NAME_LIMIT),
   description: z.string().max(CHARACTER_DESCRIPTION_LIMIT),
+  voice_ref: voiceRefSchema.nullable(),
+  voice_label: z.string().min(1).max(32).nullable(),
 });
 const referenceRow = z.strictObject({
   character_id: z.number().int(),
@@ -21,6 +30,16 @@ const referenceRow = z.strictObject({
 export function ensurePromptCharacterTables(sql: SqlStorage): void {
   sql.exec(
     "CREATE TABLE IF NOT EXISTS prompt_characters (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE, description TEXT NOT NULL) STRICT",
+  );
+  const columns = z
+    .array(z.object({ name: z.string() }))
+    .parse(sql.exec("PRAGMA table_info(prompt_characters)").toArray());
+  if (!columns.some((column) => column.name === "voice_ref"))
+    sql.exec("ALTER TABLE prompt_characters ADD COLUMN voice_ref TEXT");
+  // This is a projection of an admitted keep reply, never a provider recipe.
+  // It lets existing character reads and edits retain their grant-free contract.
+  sql.exec(
+    "CREATE TABLE IF NOT EXISTS prompt_character_voices (voice_ref TEXT PRIMARY KEY, label TEXT NOT NULL) STRICT",
   );
   sql.exec(
     "CREATE TABLE IF NOT EXISTS prompt_character_references (character_id INTEGER NOT NULL, position INTEGER NOT NULL, path TEXT NOT NULL, PRIMARY KEY(character_id,position)) STRICT",
@@ -39,16 +58,24 @@ export function listPromptCharacters(sql: SqlStorage): PromptCharacter[] {
     .toArray()
     .map((row) => referenceRow.parse(row));
   return sql
-    .exec("SELECT id,name,description FROM prompt_characters ORDER BY name")
+    .exec(
+      `SELECT c.id,c.name,c.description,c.voice_ref,v.label AS voice_label
+      FROM prompt_characters c LEFT JOIN prompt_character_voices v ON v.voice_ref=c.voice_ref ORDER BY c.name`,
+    )
     .toArray()
     .map((row) => {
-      const character = characterRow.parse(row);
-      return {
+      const { voice_ref, voice_label, ...character } = characterRow.parse(row);
+      const projected = {
         ...character,
         references: references
           .filter((reference) => reference.character_id === character.id)
           .map(({ path }) => ({ path })),
       };
+      return decodePromptCharacter(
+        voice_ref === null
+          ? projected
+          : { ...projected, voice: voice_ref, voiceLabel: voice_label },
+      );
     });
 }
 
@@ -56,6 +83,7 @@ export type SaveCharacterOutcome =
   | Readonly<{ kind: "saved" }>
   | Readonly<{ kind: "name-taken" }>
   | Readonly<{ kind: "not-found" }>
+  | Readonly<{ kind: "voice-not-found" }>
   | Readonly<{ kind: "full" }>;
 
 /** Create (no id) or rewrite/rename (id) one character; names are unique. */
@@ -66,8 +94,18 @@ export function savePromptCharacter(
     name: string;
     description: string;
     references: readonly { path: string }[];
+    voice?: string | undefined;
   }>,
 ): SaveCharacterOutcome {
+  if (input.voice !== undefined) {
+    const owned = sql
+      .exec(
+        "SELECT voice_ref FROM prompt_character_voices WHERE voice_ref=?",
+        input.voice,
+      )
+      .toArray();
+    if (owned.length === 0) return { kind: "voice-not-found" };
+  }
   const sameName = sql
     .exec<{ id: number }>(
       "SELECT id FROM prompt_characters WHERE name=?",
@@ -85,9 +123,10 @@ export function savePromptCharacter(
       .one().total;
     if (count >= MAX_CHARACTERS) return { kind: "full" };
     sql.exec(
-      "INSERT INTO prompt_characters(name,description) VALUES (?,?)",
+      "INSERT INTO prompt_characters(name,description,voice_ref) VALUES (?,?,?)",
       input.name,
       input.description,
+      input.voice ?? null,
     );
     characterId = sql
       .exec<{ id: number }>(
@@ -101,9 +140,10 @@ export function savePromptCharacter(
       .toArray();
     if (existing.length === 0) return { kind: "not-found" };
     sql.exec(
-      "UPDATE prompt_characters SET name=?, description=? WHERE id=?",
+      "UPDATE prompt_characters SET name=?, description=?, voice_ref=? WHERE id=?",
       input.name,
       input.description,
+      input.voice ?? null,
       characterId,
     );
     sql.exec(
@@ -120,6 +160,18 @@ export function savePromptCharacter(
     );
   });
   return { kind: "saved" };
+}
+
+/** Remember only the identity and label returned by this installation's admitted Media keep. */
+export function rememberPromptCharacterVoice(
+  sql: SqlStorage,
+  voice: Voice,
+): void {
+  sql.exec(
+    "INSERT INTO prompt_character_voices(voice_ref,label) VALUES (?,?) ON CONFLICT(voice_ref) DO UPDATE SET label=excluded.label",
+    voice.voiceRef,
+    voice.label,
+  );
 }
 
 export function deletePromptCharacter(sql: SqlStorage, id: number): void {

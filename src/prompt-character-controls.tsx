@@ -13,6 +13,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@fungi.computer/caps/components/dialog";
+import {
+  CharacterVoiceControls,
+  type CharacterVoiceChoice,
+  type CharacterVoicePreview,
+} from "./character-voice-controls.js";
 import { notifyPrintsError } from "./prints-error-toast.js";
 import {
   CHARACTER_DESCRIPTION_LIMIT,
@@ -22,12 +27,13 @@ import {
   type PromptCharacter,
 } from "./prompt-characters.js";
 
-export type EditingCharacter = Readonly<{
-  id?: number | undefined;
-  name: string;
-  description: string;
-  references: readonly { path: string }[];
-}>;
+export type EditingCharacter = CharacterVoiceChoice &
+  Readonly<{
+    id?: number | undefined;
+    name: string;
+    description: string;
+    references: readonly { path: string }[];
+  }>;
 type Image = Readonly<{ path: string; url: string }>;
 
 const validName = Schema.is(characterName);
@@ -70,8 +76,10 @@ export function PromptCharactersDialog({
   onUpload,
   onSave,
   onDelete,
+  voicePreview,
 }: {
   characters: readonly PromptCharacter[];
+  voicePreview?: CharacterVoicePreview | undefined;
   /** The Prints-folder images a character's references can be picked from. */
   images: readonly Readonly<{ path: string; url: string }>[];
   open: boolean;
@@ -213,6 +221,19 @@ export function PromptCharactersDialog({
                   });
                 }}
               />
+              {voicePreview ? (
+                <CharacterVoiceControls
+                  character={editing}
+                  preview={voicePreview}
+                  onChange={(choice) => {
+                    const edited = { ...editing };
+                    delete edited.voice;
+                    delete edited.voiceLabel;
+                    delete edited.presetId;
+                    setEditing({ ...edited, ...choice });
+                  }}
+                />
+              ) : null}
               <div className="flex items-center justify-between gap-sm">
                 <span className="text-xs">
                   Reference images · {editing.references.length} selected, up to{" "}
@@ -292,6 +313,7 @@ export function PromptCharactersDialog({
                   onClick={() => {
                     onSave(
                       {
+                        ...editing,
                         id: editing.id,
                         name,
                         description: editing.description.trim(),

@@ -23,7 +23,11 @@ export function AudioViewerStage({
     facts.durationSeconds ??
     (waveform.status === "ready" ? waveform.durationSeconds : undefined);
   const modeLabel =
-    facts.mode === undefined ? "Audio" : AUDIO_MODE_LABELS[facts.mode];
+    facts.mode === "voice"
+      ? "AI voice"
+      : facts.mode === undefined
+        ? "Audio"
+        : AUDIO_MODE_LABELS[facts.mode];
   const elapsed = playback.progress * (length ?? 0);
   return (
     <section

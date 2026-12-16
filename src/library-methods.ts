@@ -45,6 +45,7 @@ const describedSchema = z.object({
       model: z.string().nullable(),
       modelLabel: z.string().nullable(),
       durationSeconds: z.number().nullable(),
+      audioMode: z.enum(["voice", "music"]).nullable(),
       favorite: z.boolean(),
     }),
   ),
@@ -53,7 +54,8 @@ const favoritesSchema = z.object({
   paths: z.array(path),
   next: path.nullable(),
 });
-export type MoveOutcome = z.output<typeof movedSchema>;
+export type MoveOutcome = z.output<typeof movedSchema> &
+  Readonly<{ computerId: string | null }>;
 export type FileDescription = z.output<typeof describedSchema>["files"][number];
 
 /** The plain words for a refused call: the backend's own message, or the Computer refusal's copy. */
@@ -83,7 +85,13 @@ async function call<T>(
   method: string,
   input: Record<string, WhistleJsonValue | undefined>,
   schema: z.ZodType<T>,
+  computerId: string | null,
 ): Promise<T> {
+  if (computerId === null || app.context.get().computerId !== computerId)
+    throw new AppError(
+      "Computer selection changed. Select the original Computer and try again.",
+      { code: "SELECTION_CHANGED", retryable: false },
+    );
   let reply: WhistleJsonValue;
   try {
     reply = await app.capabilities
@@ -120,6 +128,7 @@ export async function moveFiles(
     /** Give one moved item a new name, which renames it in place. */
     name?: string | undefined;
   }>,
+  computerId: string | null,
 ): Promise<MoveOutcome> {
   const moved: MoveOutcome["moved"] = [];
   const failed: MoveOutcome["failed"] = [];
@@ -136,6 +145,7 @@ export async function moveFiles(
           name: input.name,
         },
         movedSchema,
+        computerId,
       );
       moved.push(...reply.moved);
       failed.push(...reply.failed);
@@ -145,7 +155,7 @@ export async function moveFiles(
         failed.push({ path, error: "unavailable", detail });
     }
   }
-  return { moved, failed };
+  return { computerId, moved, failed };
 }
 
 /** One path the delete did not remove; `detail` is the real cause when a call itself failed. */
@@ -179,6 +189,7 @@ export async function deleteFiles(
         "deleteFiles",
         { computerId, paths: batch },
         deletedSchema,
+        computerId,
       );
       deleted.push(...reply.deleted);
       failed.push(...reply.failed);
@@ -195,9 +206,16 @@ export async function deleteFiles(
 export async function describeFiles(
   app: AppRoot,
   paths: readonly string[],
+  computerId: string | null,
 ): Promise<readonly FileDescription[]> {
   return (
-    await call(app, "describeFiles", { paths: [...paths] }, describedSchema)
+    await call(
+      app,
+      "describeFiles",
+      { paths: [...paths] },
+      describedSchema,
+      computerId,
+    )
   ).files;
 }
 
@@ -214,6 +232,7 @@ export async function setFavorite(
   app: AppRoot,
   paths: readonly string[],
   favorite: boolean,
+  computerId: string | null,
 ): Promise<FavoriteOutcome> {
   const done: string[] = [];
   const failures: { path: string; cause: string }[] = [];
@@ -225,6 +244,7 @@ export async function setFavorite(
         "setFavorite",
         { paths: batch, favorite },
         z.object({ favorite: z.boolean(), count: z.number() }),
+        computerId,
       );
       done.push(...batch);
     } catch (reason) {
@@ -243,6 +263,13 @@ export function fetchFavorites(
   app: AppRoot,
   after: string | null,
   limit: number,
+  computerId: string | null,
 ): Promise<z.output<typeof favoritesSchema>> {
-  return call(app, "listFavorites", { after, limit }, favoritesSchema);
+  return call(
+    app,
+    "listFavorites",
+    { after, limit },
+    favoritesSchema,
+    computerId,
+  );
 }

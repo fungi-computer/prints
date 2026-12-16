@@ -4,12 +4,12 @@ import { useAppContext } from "@fungi.computer/agar/react";
 import { capabilityQuery, queryKeys } from "@fungi.computer/agar/query";
 import { appMethods } from "@fungi.computer/agar/backend";
 import * as z from "zod";
-import { printRecordSchema } from "./print-record-schema.js";
+import { printIdSchema } from "./print-identity.js";
 import type { MediaConnection } from "./media-gallery.js";
 
 // The receiver needs only the identity and location from openOutput's byte reply.
 const outputLocation = z.object({
-  printId: printRecordSchema.shape.printId,
+  printId: printIdSchema,
   path: z.string().startsWith("/").min(2).max(4096),
 });
 
@@ -30,7 +30,7 @@ export function usePrintNavigation(
     request?.kind === "navigate"
       ? request.params.find((entry) => entry.key === "print")
       : undefined;
-  const decoded = printRecordSchema.shape.printId.safeParse(param?.value);
+  const decoded = printIdSchema.safeParse(param?.value);
   const printId = decoded.success ? decoded.data : null;
   const requestId = request?.kind === "navigate" ? request.requestId : null;
   const requestScope = useRef({ app, requestId, computerId });

@@ -1,14 +1,17 @@
+import { reportCatchFailure } from "./log-event.js";
+import { failureCause } from "@fungi.computer/agar/errors";
 import type { AppRoot } from "@fungi.computer/agar";
 import { KeycapButton } from "@fungi.computer/caps/components/keycap";
 import { toast } from "@fungi.computer/caps/components/toaster";
 import { FolderTree } from "lucide-react";
+import { notifyPrintsError } from "./prints-error-toast.js";
 import {
   Tabs,
   TabsList,
   TabsTrigger,
 } from "@fungi.computer/caps/components/tabs";
 import type { LibraryView } from "./media-folder.js";
-import { moveFiles, type MoveOutcome } from "./library-methods.js";
+import type { MoveOutcome } from "./library-methods.js";
 import { folderOf, type RelativeFolder } from "./library-view.js";
 import type { Crumb } from "./library-crumb-parts.js";
 import { LibraryCrumbs } from "./library-crumbs.js";
@@ -97,7 +100,7 @@ export function reportMove(
   outcome: MoveOutcome,
   changed: () => void,
 ): void {
-  const { moved, failed } = outcome;
+  const { moved, failed, computerId } = outcome;
   if (failed.length > 0)
     toast.error(
       `Couldn't move ${itemsOf(failed.length)}: ${causeSummary(failed)}.`,
@@ -110,28 +113,37 @@ export function reportMove(
     action: {
       label: "Undo",
       onClick: () => {
-        // Back to each item's own folder, one call per folder.
-        const byFolder = new Map<string, string[]>();
-        for (const { from, to } of moved) {
-          const back = folderOf(root, from) ?? "";
-          byFolder.set(back, [...(byFolder.get(back) ?? []), to]);
-        }
-        void Promise.all(
-          [...byFolder].map(([folder, paths]) =>
-            moveFiles(app, {
-              paths,
-              folder: folder === "" ? undefined : folder,
-            }),
-          ),
-        ).then((outcomes) => {
-          const stuck = outcomes.flatMap((undone) => undone.failed);
-          if (stuck.length > 0)
-            toast.error(
-              `Couldn't undo the move of ${itemsOf(stuck.length)}: ${causeSummary(stuck)}.`,
-              { toasterId: TOASTER, id: "prints-undo-error" },
+        void import("./library-methods.js")
+          .then(async ({ moveFiles }) => {
+            const byFolder = new Map<string, string[]>();
+            for (const { from, to } of moved) {
+              const back = folderOf(root, from) ?? "";
+              byFolder.set(back, [...(byFolder.get(back) ?? []), to]);
+            }
+            const outcomes = await Promise.all(
+              [...byFolder].map(([folder, paths]) =>
+                moveFiles(
+                  app,
+                  { paths, folder: folder === "" ? undefined : folder },
+                  computerId,
+                ),
+              ),
             );
-          changed();
-        });
+            const stuck = outcomes.flatMap((undone) => undone.failed);
+            if (stuck.length > 0)
+              toast.error(
+                `Couldn't undo the move of ${itemsOf(stuck.length)}: ${causeSummary(stuck)}.`,
+                { toasterId: TOASTER, id: "prints-undo-error" },
+              );
+            changed();
+          })
+          .catch((cause: unknown) => {
+            reportCatchFailure("prints-load-undo", cause);
+            notifyPrintsError(
+              failureCause(cause),
+              "prints-library-actions-error",
+            );
+          });
       },
     },
   });

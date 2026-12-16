@@ -3,6 +3,7 @@ import type {
   MediaGenerationInput,
 } from "@fungi.computer/agar";
 import * as Schema from "effect/Schema";
+import { voiceRefSchema } from "@fungi.computer/darkroom/browser";
 import { callMemberMethod, memberMethods } from "./member-methods.js";
 import { composePrompt } from "./prompt-styles.js";
 import {
@@ -37,30 +38,27 @@ const referencePath = Schema.NonEmptyString.pipe(
 const characterReferences = Schema.Array(
   Schema.Struct({ path: referencePath }),
 ).pipe(Schema.check(Schema.isMaxLength(MAX_CHARACTER_REFERENCES)));
-const computerId = Schema.NonEmptyString;
 
-/** A saved character: a name, prompt text and reference images in the Prints folder. */
-const characterSchema = Schema.Struct({
+export const voiceReference = Schema.declare(
+  (value): value is string => voiceRefSchema.safeParse(value).success,
+  { expected: "a saved Team voice reference" },
+);
+export const characterVoiceSchema = Schema.Struct({
+  voice: voiceReference,
+  voiceLabel: Schema.NonEmptyString.pipe(Schema.check(Schema.isMaxLength(32))),
+});
+export const characterFields = {
   id: Schema.Int,
   name: characterName,
   description: characterDescription,
   references: characterReferences,
-});
+};
+/** A saved character has either no voice or one host-admitted voice and its label. */
+export const characterSchema = Schema.Union([
+  Schema.Struct(characterFields),
+  Schema.Struct({ ...characterFields, ...characterVoiceSchema.fields }),
+]);
 export type PromptCharacter = Schema.Schema.Type<typeof characterSchema>;
-
-/** Characters belong to this Prints installation; a Computer id only admits the call. */
-export const saveCharacterInputSchema = Schema.Struct({
-  computerId,
-  /** Omitted to create; present to rename or rewrite that character. */
-  id: Schema.optional(Schema.Int),
-  name: characterName,
-  description: characterDescription,
-  references: characterReferences,
-});
-export const deleteCharacterInputSchema = Schema.Struct({
-  computerId,
-  id: Schema.Int,
-});
 const promptCharactersSchema = Schema.Struct({
   characters: Schema.Array(characterSchema).pipe(
     Schema.check(Schema.isMaxLength(MAX_CHARACTERS)),
@@ -165,6 +163,66 @@ export type CharacterPlan =
 /** A prompt sent as typed: audio takes no characters, references or `@image` mentions. */
 export function plainPlan(prompt: string): CharacterPlan {
   return { kind: "ready", prompt, references: [], characters: [] };
+}
+
+/** A selected character's identity and human label always travel together. */
+export type VoicedCharacter = Extract<PromptCharacter, { voice: string }>;
+export type SpeechPlan =
+  | Readonly<{
+      kind: "ready";
+      prompt: string;
+      references: readonly never[];
+      characters: readonly PromptCharacter[];
+      voice: VoicedCharacter | null;
+    }>
+  | Readonly<{ kind: "refused"; message: string }>;
+
+/** Speech removes character mentions, never adds descriptions or image references. */
+export function planSpeech(
+  input: Readonly<{
+    prompt: string;
+    names?: readonly string[] | undefined;
+    saved: readonly PromptCharacter[];
+  }>,
+): SpeechPlan {
+  const used: PromptCharacter[] = [];
+  const include = (name: string) => {
+    const character = input.saved.find((entry) => sameName(entry.name, name));
+    if (character !== undefined && !used.includes(character))
+      used.push(character);
+    return character;
+  };
+  for (const name of input.names ?? [])
+    if (include(name) === undefined)
+      return {
+        kind: "refused",
+        message: `No saved Prints character named ${name}.`,
+      };
+  const prompt = input.prompt
+    .replace(mention, (typed, name: string) =>
+      include(name) === undefined ? typed : "",
+    )
+    .trim();
+  const voices = used.filter(
+    (character): character is VoicedCharacter => "voice" in character,
+  );
+  if (voices.length > 1)
+    return {
+      kind: "refused",
+      message: "Use speakDialogue for more than one voiced character.",
+    };
+  if (prompt === "")
+    return {
+      kind: "refused",
+      message: "Write the words this character should say.",
+    };
+  return {
+    kind: "ready",
+    prompt,
+    references: [],
+    characters: used,
+    voice: voices.at(0) ?? null,
+  };
 }
 
 /**
@@ -300,7 +358,12 @@ export function suggestCharacters(
   ].slice(0, MAX_SUGGESTIONS);
 }
 
-const decodeCharacters = Schema.decodeUnknownSync(promptCharactersSchema);
+export const decodeCharacters = Schema.decodeUnknownSync(
+  promptCharactersSchema,
+  {
+    onExcessProperty: "error",
+  },
+);
 
 export async function listCharacters(
   capabilities: CapabilityDirectory,
@@ -312,46 +375,6 @@ export async function listCharacters(
       memberMethods.listCharacters,
       JSON.stringify({
         computerId: id,
-      }),
-    ),
-  );
-}
-export async function saveCharacter(
-  capabilities: CapabilityDirectory,
-  id: string,
-  character: Readonly<{
-    id?: number | undefined;
-    name: string;
-    description: string;
-    references: readonly { path: string }[];
-  }>,
-) {
-  return decodeCharacters(
-    await callMemberMethod(
-      capabilities,
-      memberMethods.saveCharacter,
-      JSON.stringify({
-        computerId: id,
-        id: character.id,
-        name: character.name,
-        description: character.description,
-        references: character.references,
-      }),
-    ),
-  );
-}
-export async function deleteCharacter(
-  capabilities: CapabilityDirectory,
-  id: string,
-  characterId: number,
-) {
-  return decodeCharacters(
-    await callMemberMethod(
-      capabilities,
-      memberMethods.deleteCharacter,
-      JSON.stringify({
-        computerId: id,
-        id: characterId,
       }),
     ),
   );

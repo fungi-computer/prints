@@ -24,12 +24,14 @@ function Workbench({
   quoteUrl,
   favoritesFail,
   wall,
+  characterVoices,
 }: {
   fail?: CaptureOptions["fail"];
   favoritesFail?: boolean;
   imageCount?: number;
   imageCopies?: number;
   wall?: boolean;
+  characterVoices?: boolean;
   quoteUrl?: string;
   scenario: Parameters<typeof createPrintsFixture>[0] | "disconnected";
   generationDelayMs?: number;
@@ -76,6 +78,7 @@ function Workbench({
     if (imageCount !== undefined) options.imageCount = imageCount;
     if (imageCopies !== undefined) options.imageCopies = imageCopies;
     if (wall) options.wall = true;
+    if (characterVoices) options.characterVoices = true;
     if (quoteUrl !== undefined) options.quoteUrl = quoteUrl;
     if (favoritesFail !== undefined) options.favoritesFail = favoritesFail;
     if (beforeRead !== undefined) options.beforeRead = beforeRead;
@@ -112,6 +115,10 @@ function Workbench({
     </div>
   );
 }
+export const CharacterVoices = () => (
+  <Workbench scenario="studio" characterVoices />
+);
+
 export const Studio = () => <Workbench scenario="studio" />;
 /**
  * The composer's `@` mentions: attach pictures as references from the wall,

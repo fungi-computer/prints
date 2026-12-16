@@ -21,7 +21,6 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { maximumListEntries } from "@fungi.computer/computer-contract/limits";
 import { favoritesPageSize, folderOf } from "./library-view.js";
-import { fetchFavorites } from "./library-methods.js";
 
 /** Files shown per reveal. */
 const pageSize = 24;
@@ -141,12 +140,14 @@ export function galleryListingQuery(
           });
       };
       if (source.kind === "favorites") {
+        const { fetchFavorites } = await import("./library-methods.js");
         const noFolders: string[] = [];
         stillSelected();
         const page = await fetchFavorites(
           app,
           pageParam.after,
           favoritesPageSize,
+          computerId,
         );
         stillSelected();
         const entries: GalleryEntry[] = page.paths

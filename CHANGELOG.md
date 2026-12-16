@@ -1,5 +1,30 @@
 # @fungi.computer/prints
 
+## 0.26.0
+
+### Minor Changes
+
+- Changes since 0.25.26:
+
+  - feat(trellis): voice reviewed storyboard dialogue
+  - fix(prints): keep presentation converters out of backend artifacts
+  - fix(prints): preserve refusals and meet the startup budget
+  - fix(media): release refused assemblies and preserve voice facts
+  - feat(prints): assemble character dialogue with retained media
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.44.0
+  - @fungi.computer/caps@0.20.11
+  - @fungi.computer/darkroom@0.14.0
+  - @fungi.computer/agar-browser@0.3.22
+  - @fungi.computer/parakeet@0.22.15
+  - @fungi.computer/sigils@0.3.3
+  - @fungi.computer/computer-contract@0.6.42
+
 ## 0.25.26
 
 ### Patch Changes

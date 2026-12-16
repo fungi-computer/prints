@@ -26,6 +26,9 @@ class PrintsFacet extends DurableObject<PrintsEnv, unknown> {
     ctx.storage.sql.exec(
       "CREATE TABLE IF NOT EXISTS pending_generations (actor_id TEXT NOT NULL, request_id TEXT NOT NULL, computer_id TEXT NOT NULL, record_json TEXT NOT NULL, created_at INTEGER NOT NULL DEFAULT 0, dismissed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(actor_id,request_id)) STRICT",
     );
+    ctx.storage.sql.exec(`UPDATE pending_generations
+      SET record_json=json_remove(json_set(record_json,'$.input.settings.voice',json_extract(record_json,'$.input.settings.voiceId')),'$.input.settings.voiceId')
+      WHERE CASE WHEN json_valid(record_json) THEN json_type(record_json,'$.input.settings.voiceId') IS NOT NULL ELSE 0 END`);
     // Rows remembered before the limit have no start time (0 reads as long
     // finished) and are not dismissed; their record_json is untouched.
     const known = ctx.storage.sql

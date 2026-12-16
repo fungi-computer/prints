@@ -168,23 +168,25 @@ export function AudioModelMenu({
 /** The voice that reads a Voice print aloud, as a Caps menu in the composer row. */
 export function AudioVoiceMenu({
   voices,
+  lockedLabel,
   value,
   onChange,
   disabled = false,
 }: {
   voices: AudioCapability["voices"];
+  lockedLabel?: string | undefined;
   value: string;
-  onChange: (voiceId: string) => void;
+  onChange: (voice: string) => void;
   disabled?: boolean;
 }): React.JSX.Element {
   const selected = voices.find((voice) => voice.id === value);
   return (
     <ChoiceKey
-      disabled={disabled}
+      disabled={disabled || lockedLabel !== undefined}
       compact
       icon={<Mic />}
-      label={selected?.label ?? "Voice"}
-      name="Voice"
+      label={lockedLabel ?? selected?.label ?? "Voice"}
+      name={lockedLabel ?? "Voice"}
       onChange={onChange}
       options={voices.map((voice) => ({ value: voice.id, label: voice.label }))}
       value={value}

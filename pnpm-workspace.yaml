@@ -2,6 +2,7 @@ minimumReleaseAgeExclude:
   - "@fungi.computer/*"
 verifyDepsBeforeRun: false
 overrides:
+  mediabunny@1.66.7>@types/dom-webcodecs: 0.1.19
   "@remotion/bundler@4.0.528>webpack": 5.113.0
   "@types/react": 18.3.3
   "@types/react-dom": 18.3.3

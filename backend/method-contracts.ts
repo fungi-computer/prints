@@ -1,3 +1,4 @@
+import { mediaAssemblyMetadataSchema } from "@fungi.computer/darkroom/app-media-contracts";
 import {
   mediaAudioBindingInputSchema,
   mediaImageBindingInputSchema,
@@ -86,6 +87,11 @@ export const generateSoundCommandSchema = mediaAudioBindingInputSchema.omit({
 });
 export const generateSoundInputSchema = generateSoundCommandSchema.extend({
   requestId: mediaRequestIdSchema.optional(),
+  characters: charactersArgumentSchema
+    .describe(
+      "Names of saved Prints characters for speech. One assigned character voice overrides settings.voice; mentions are not spoken. Use speakDialogue for multiple voices. Music does not take characters.",
+    )
+    .optional(),
 });
 /** Prints generates pictures, video and sound. */
 export const generationCommandSchema = z.discriminatedUnion("kind", [
@@ -93,7 +99,6 @@ export const generationCommandSchema = z.discriminatedUnion("kind", [
   mediaVideoBindingInputSchema,
   mediaAudioBindingInputSchema,
 ]);
-export type GenerationCommand = z.output<typeof generationCommandSchema>;
 export const generatedImageSchema = z.strictObject({
   bytes: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   costMilliunits: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
@@ -113,11 +118,15 @@ export const generatedImageSchema = z.strictObject({
 });
 export const generatedVideoSchema = generatedImageSchema.extend({
   format: z.literal("mp4"),
+  assembly: mediaAssemblyMetadataSchema.optional(),
 });
 /** A saved MP3: audio has no pixel size. */
 export const generatedAudioSchema = generatedImageSchema
   .omit({ height: true, width: true })
-  .extend({ format: z.literal("mp3") });
+  .extend({
+    format: z.literal("mp3"),
+    assembly: mediaAssemblyMetadataSchema.optional(),
+  });
 export const generatedMediaSchema = z.union([
   generatedImageSchema,
   generatedVideoSchema,

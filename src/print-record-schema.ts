@@ -1,3 +1,4 @@
+import { printIdSchema } from "./print-identity.js";
 import { MAX_MEDIA_PROMPT_LENGTH } from "@fungi.computer/darkroom/browser";
 import * as z from "zod";
 
@@ -12,7 +13,7 @@ const nonNegativeInteger = safeInteger.nonnegative();
 
 /** Shared stored output contract, usable by the backend and gallery receiver. */
 export const printRecordSchema = z.strictObject({
-  printId: text(256),
+  printId: printIdSchema,
   computerId: text(256),
   kind: z.enum(["image", "video", "audio"]),
   prompt: text(MAX_MEDIA_PROMPT_LENGTH),
@@ -20,7 +21,11 @@ export const printRecordSchema = z.strictObject({
   width: positiveInteger.nullable(),
   height: positiveInteger.nullable(),
   steps: nonNegativeInteger.nullable(),
-  durationSeconds: nonNegativeInteger.nullable(),
+  durationSeconds: z
+    .number()
+    .nonnegative()
+    .max(Number.MAX_SAFE_INTEGER)
+    .nullable(),
   format: text(32),
   bytes: positiveInteger,
   costMilliunits: nonNegativeInteger,

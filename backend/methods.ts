@@ -1,3 +1,12 @@
+import {
+  speakDialogueInputSchema,
+  combineAudioInputSchema,
+  dialogueCommandSchema,
+  videoVoiceCommandSchema,
+} from "./composition-contracts.js";
+import { appMediaAssemblyResultSchema } from "@fungi.computer/darkroom/app-media-contracts";
+import { mediaAssemblyBindingInputSchema } from "@fungi.computer/darkroom/media-binding";
+import { bindingCall } from "./binding-call.js";
 import { resultRows } from "@fungi.computer/agar/method-presentation";
 import { formatMoney } from "@fungi.computer/caps/lib/format-money";
 import { mediaCatalogModelSchema } from "@fungi.computer/darkroom/app-media-contracts";
@@ -33,6 +42,7 @@ import { Base64 } from "effect/encoding";
 import {
   MediaSettingsError,
   listMediaModels,
+  getMediaModel,
   validateMediaGenerationSelection,
   validateMediaVideoSelection,
 } from "@fungi.computer/darkroom";
@@ -60,7 +70,9 @@ import {
 } from "./method-contracts.js";
 import {
   rememberMethodGeneration,
+  captureMethodGeneration,
   completeMethodGeneration,
+  methodGenerationAudioMode,
 } from "./method-pending.js";
 import {
   favoritePaths,
@@ -103,6 +115,7 @@ import {
   CHARACTER_NAME_LIMIT,
   mentionNames,
   planCharacters,
+  planSpeech,
 } from "../src/prompt-characters.js";
 import { referenceWording } from "../src/reference-mentions.js";
 
@@ -128,7 +141,12 @@ const byteRead = z.strictObject({
 
 /** One logical host call maps to one canonical Media identity inside this Installation. */
 async function requestIdForCaller(
-  method: "generateImage" | "generateVideo" | "generateSound",
+  method:
+    | "generateImage"
+    | "generateVideo"
+    | "generateSound"
+    | "speakDialogue"
+    | "combineAudio",
   key: string,
 ): Promise<string> {
   const digest = await crypto.subtle.digest(
@@ -157,6 +175,10 @@ export type PrintsMethodContext = Readonly<{
   env: Readonly<{
     MEDIA: Readonly<{
       models(input: Record<string, never>): Promise<WhistleJsonValue>;
+      assemble(
+        input: z.output<typeof mediaAssemblyBindingInputSchema>,
+      ): Promise<WhistleJsonValue>;
+      "voices.keep"(input: { presetId: string }): Promise<WhistleJsonValue>;
       generate(
         input: z.output<typeof generationCommandSchema>,
       ): Promise<WhistleJsonValue>;
@@ -214,21 +236,6 @@ function imageReceipt(result: z.output<typeof generatedImageSchema>): string {
     precision: "exact",
   });
   return `Image saved to ${result.destination.computerId}:${result.destination.path} (${String(result.bytes)} bytes, ${String(result.width)}x${String(result.height)}, charge ${cost}).`;
-}
-
-const bindingNotGranted = z.object({
-  code: z.literal("binding_not_granted"),
-});
-
-async function bindingCall(
-  call: () => Promise<WhistleJsonValue>,
-): Promise<WhistleJsonValue> {
-  try {
-    return await call();
-  } catch (cause) {
-    if (!bindingNotGranted.safeParse(cause).success) throw cause;
-    return refusal("not_granted");
-  }
 }
 
 const refuseArgument = (message: string) =>
@@ -431,7 +438,7 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
     }),
     listCharacters: defineAppMethod({
       description:
-        "List the saved Prints characters, by name. Each has a description and reference images (paths on the Computer; the count summed over the characters you pass is what the model's maxReferences must cover). Pass names as generateImage characters, or write @name in the prompt; the description joins the prompt and the references join settings.references. Names are case-insensitive. If the user names a character that is not listed, ask before generating.",
+        "List the saved Prints characters, by name. Each has a description and reference images (paths on the Computer; the count summed over the characters you pass is what the model's maxReferences must cover). Pass names as generateImage characters, or write @name in the prompt; the description joins the prompt and the references join settings.references. An assigned voice includes its saved voice reference and label. Names are case-insensitive. If the user names a character that is not listed, ask before generating.",
       effect: "read",
       requires: [],
       input: empty,
@@ -444,19 +451,28 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
               references: z
                 .array(z.strictObject({ path }))
                 .max(MAX_CHARACTER_REFERENCES),
+              voice: z.string().min(1).max(64).optional(),
+              voiceLabel: z.string().min(1).max(32).optional(),
             }),
           )
           .max(MAX_CHARACTERS),
       }),
       handler: (_input, context) => ({
         characters: listPromptCharacters(context.ctx.storage.sql).map(
-          ({ name, description, references }) => ({
-            name,
-            description,
-            references: references.map((reference) => ({
-              path: reference.path,
-            })),
-          }),
+          (character) => {
+            const base = {
+              name: character.name,
+              description: character.description,
+              references: character.references.map(({ path }) => ({ path })),
+            };
+            return !("voice" in character)
+              ? base
+              : {
+                  ...base,
+                  voice: character.voice,
+                  voiceLabel: character.voiceLabel,
+                };
+          },
         ),
       }),
     }),
@@ -714,7 +730,8 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
                 kind: z.enum(["image", "video", "audio"]).nullable(),
                 model: z.string().min(1).max(256).nullable(),
                 modelLabel: z.string().min(1).max(256).nullable(),
-                durationSeconds: z.number().int().nonnegative().nullable(),
+                durationSeconds: z.number().nonnegative().nullable(),
+                audioMode: z.enum(["voice", "music"]).nullable(),
                 favorite: z.boolean(),
               }),
             )
@@ -740,6 +757,22 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
               entry,
               library.selected,
             );
+            const audio =
+              indexed?.print.kind === "audio"
+                ? getMediaModel(indexed.print.model)?.audio
+                : null;
+            const audioMode: "voice" | "music" | null =
+              audio?.mode === "speech"
+                ? "voice"
+                : audio?.mode === "music"
+                  ? "music"
+                  : indexed === null
+                    ? null
+                    : methodGenerationAudioMode(
+                        sql,
+                        library.computerId,
+                        indexed.print.printId,
+                      );
             return {
               path: entry,
               kind: indexed?.print.kind ?? null,
@@ -749,6 +782,7 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
                   ? null
                   : (labels.get(indexed.print.model) ?? indexed.print.model),
               durationSeconds: indexed?.print.durationSeconds ?? null,
+              audioMode,
               favorite: favorites.has(entry),
             };
           }),
@@ -918,7 +952,7 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
       pending: true,
       input: generateVideoInputSchema,
       output: z.union([
-        generatedVideoSchema.extend({ printId: id }),
+        generatedVideoSchema.extend({ printId: mediaRequestIdSchema }),
         methodRefusalSchema,
       ]),
       present: {
@@ -1027,9 +1061,346 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
         };
       },
     }),
+    speakDialogue: defineAppMethod({
+      description:
+        "Speak up to 40 lines using each saved character's assigned AI voice. Only text is spoken. Samples and lines use Team credit. Retries reuse captured voices and paid child operations. Returns actual line timings and duration; gapMs defaults to 250. Workflows may omit requestId and use their trusted caller key.",
+      effect: "write",
+      label: "Speak dialogue",
+      pending: true,
+      requires: ["media.generation", "computer.readFile", "computer.writeFile"],
+      input: speakDialogueInputSchema,
+      output: z.union([
+        generatedAudioSchema.extend({
+          printId: mediaRequestIdSchema,
+          durationSeconds: z.number().positive(),
+          lines: z
+            .array(
+              z.strictObject({
+                character: z.string(),
+                text: z.string(),
+                voiceLabel: z.string(),
+                startMs: z.number().nonnegative(),
+                endMs: z.number().positive(),
+              }),
+            )
+            .min(1)
+            .max(40),
+        }),
+        methodRefusalSchema,
+      ]),
+      handler: async (input, context, caller) => {
+        if (caller.computerId === null || caller.actor.kind === "team-key")
+          return refusal("not_granted");
+        const computerId = caller.computerId;
+        const requestId =
+          input.requestId ??
+          (caller.idempotencyKey === undefined
+            ? undefined
+            : await requestIdForCaller("speakDialogue", caller.idempotencyKey));
+        if (requestId === undefined) return missingGenerationIdentity();
+        const actor: MethodActor =
+          caller.actor.kind === "agent"
+            ? { kind: "agent", id: caller.actor.agentId }
+            : { kind: "member", id: caller.actor.memberId };
+        const childIds = await Promise.all(
+          input.lines.map((_, index) =>
+            requestIdForCaller(
+              "speakDialogue",
+              JSON.stringify([requestId, index]),
+            ),
+          ),
+        );
+        let captured: ReturnType<typeof captureMethodGeneration>;
+        try {
+          captured = captureMethodGeneration(
+            context.ctx.storage,
+            actor,
+            computerId,
+            requestId,
+            JSON.stringify({ ...input, requestId }),
+            () => {
+              const saved = listPromptCharacters(context.ctx.storage.sql);
+              const lines = input.lines.map((line, index) => {
+                const speech = planSpeech({
+                  prompt: line.text,
+                  names: [line.character],
+                  saved,
+                });
+                if (speech.kind === "refused")
+                  throw new MediaSettingsError(speech.message);
+                if (!speech.voice)
+                  throw new MediaSettingsError(
+                    `Assign a voice to ${line.character} before speaking dialogue.`,
+                  );
+                return {
+                  character: speech.voice.name,
+                  text: speech.prompt,
+                  voice: speech.voice.voice,
+                  voiceLabel: speech.voice.voiceLabel,
+                  requestId: childIds[index],
+                };
+              });
+              return {
+                command: dialogueCommandSchema.parse({
+                  kind: "dialogue",
+                  requestId,
+                  libraryPath: joinFolder(
+                    selectedLibrary(context, computerId) ??
+                      defaultMediaLibraryPath,
+                    input.folder,
+                  ),
+                  gapMs: input.gapMs,
+                  lines,
+                  settings: {
+                    model: input.model,
+                    prompt: lines.map((line) => line.text).join("\n"),
+                  },
+                }),
+                characters: [...new Set(lines.map((line) => line.character))],
+              };
+            },
+          );
+        } catch (cause) {
+          if (!(cause instanceof MediaSettingsError)) throw cause;
+          return refuseArgument(cause.message);
+        }
+        if ("error" in captured) return refusal("conflict");
+        const command = dialogueCommandSchema.parse(captured.command);
+        let costMilliunits = 0;
+        for (const line of command.lines) {
+          const child = mediaAudioBindingInputSchema.parse({
+            kind: "audio",
+            requestId: line.requestId,
+            libraryPath: command.libraryPath,
+            settings: {
+              model: command.settings.model,
+              prompt: line.text,
+              voice: line.voice,
+            },
+          });
+          const remembered = rememberMethodGeneration(
+            context.ctx.storage,
+            actor,
+            computerId,
+            child,
+          );
+          if ("error" in remembered) return refusal("conflict");
+          const reply = await bindingCall(() =>
+            context.env.MEDIA.generate(child),
+          );
+          const refused = methodRefusalSchema.safeParse(reply);
+          if (refused.success) return presentRefusal(refused.data);
+          const working = pendingSchema.safeParse(reply);
+          if (working.success) return pending(working.data.retryAfterMs);
+          const result = generatedAudioSchema.parse(reply);
+          const completed = completeMethodGeneration(
+            context.ctx.storage,
+            actor,
+            computerId,
+            child,
+            result,
+            { prompt: line.text, references: 0 },
+          );
+          if ("error" in completed) return refusal("conflict");
+          recordPrintCharacters(context.ctx.storage.sql, child.requestId, [
+            line.character,
+          ]);
+          costMilliunits += result.costMilliunits;
+        }
+        const reply = await bindingCall(() =>
+          context.env.MEDIA.assemble({
+            requestId,
+            libraryPath: command.libraryPath,
+            assembly: {
+              kind: "dialogue",
+              sources: command.lines.map((line) => line.requestId),
+              gapMs: command.gapMs,
+            },
+          }),
+        );
+        const refused = methodRefusalSchema.safeParse(reply);
+        if (refused.success) return presentRefusal(refused.data);
+        const working = pendingSchema.safeParse(reply);
+        if (working.success) return pending(working.data.retryAfterMs);
+        const assembled = appMediaAssemblyResultSchema.parse(reply);
+        if (
+          assembled.assembly.kind !== "dialogue" ||
+          assembled.assembly.timings.length !== command.lines.length
+        )
+          return refusal("unavailable");
+        const result = generatedAudioSchema.parse({
+          ...assembled,
+          model: command.settings.model,
+          costMilliunits,
+        });
+        const completed = completeMethodGeneration(
+          context.ctx.storage,
+          actor,
+          computerId,
+          command,
+          result,
+          { prompt: command.settings.prompt, references: 0 },
+        );
+        if ("error" in completed) return refusal("conflict");
+        recordPrintCharacters(
+          context.ctx.storage.sql,
+          requestId,
+          captured.characters,
+        );
+        return {
+          ...result,
+          printId: requestId,
+          durationSeconds: assembled.assembly.durationSeconds,
+          lines: command.lines.map((line, index) => {
+            const timing = assembled.assembly.timings[index];
+            if (!timing) throw new Error("Missing retained dialogue timing");
+            return {
+              character: line.character,
+              text: line.text,
+              voiceLabel: line.voiceLabel,
+              startMs: timing.startMs,
+              endMs: timing.endMs,
+            };
+          }),
+        };
+      },
+    }),
+    combineAudio: defineAppMethod({
+      description:
+        "Lay an existing speech or dialogue print under a generated MP4. Preserve every speech packet and video frame; refuse a shorter clip instead of truncating speech. Uses retained print identities and current Computer read/write authority, with no new provider charge.",
+      effect: "write",
+      label: "Voice a clip",
+      pending: true,
+      requires: ["media.generation", "computer.readFile", "computer.writeFile"],
+      input: combineAudioInputSchema,
+      output: z.union([
+        generatedVideoSchema.extend({
+          printId: mediaRequestIdSchema,
+          durationSeconds: z.number().positive(),
+        }),
+        methodRefusalSchema,
+      ]),
+      handler: async (input, context, caller) => {
+        if (caller.computerId === null || caller.actor.kind === "team-key")
+          return refusal("not_granted");
+        const computerId = caller.computerId;
+        const requestId =
+          input.requestId ??
+          (caller.idempotencyKey === undefined
+            ? undefined
+            : await requestIdForCaller("combineAudio", caller.idempotencyKey));
+        if (requestId === undefined) return missingGenerationIdentity();
+        const actor: MethodActor =
+          caller.actor.kind === "agent"
+            ? { kind: "agent", id: caller.actor.agentId }
+            : { kind: "member", id: caller.actor.memberId };
+        let captured: ReturnType<typeof captureMethodGeneration>;
+        try {
+          captured = captureMethodGeneration(
+            context.ctx.storage,
+            actor,
+            computerId,
+            requestId,
+            JSON.stringify({ ...input, requestId }),
+            () => {
+              const library =
+                selectedLibrary(context, computerId) ?? defaultMediaLibraryPath;
+              const video = indexedOutput(
+                context.ctx.storage.sql,
+                computerId,
+                input.videoPrintId,
+                library,
+              );
+              const audio = indexedOutput(
+                context.ctx.storage.sql,
+                computerId,
+                input.audioPrintId,
+                library,
+              );
+              if (
+                video?.print.kind !== "video" ||
+                video.print.width === null ||
+                video.print.height === null ||
+                audio?.print.kind !== "audio"
+              )
+                throw new MediaSettingsError(
+                  "Choose a saved video and speech print from this library.",
+                );
+              return {
+                command: videoVoiceCommandSchema.parse({
+                  kind: "video-voice",
+                  requestId,
+                  libraryPath: joinFolder(library, input.folder),
+                  video: input.videoPrintId,
+                  audio: input.audioPrintId,
+                  settings: {
+                    model: video.print.model,
+                    prompt: video.print.prompt,
+                    width: video.print.width,
+                    height: video.print.height,
+                  },
+                }),
+                characters: printCharacters(
+                  context.ctx.storage.sql,
+                  input.audioPrintId,
+                ),
+              };
+            },
+          );
+        } catch (cause) {
+          if (!(cause instanceof MediaSettingsError)) throw cause;
+          return refuseArgument(cause.message);
+        }
+        if ("error" in captured) return refusal("conflict");
+        const command = videoVoiceCommandSchema.parse(captured.command);
+        const reply = await bindingCall(() =>
+          context.env.MEDIA.assemble({
+            requestId,
+            libraryPath: command.libraryPath,
+            assembly: {
+              kind: "video-voice",
+              video: command.video,
+              audio: command.audio,
+            },
+          }),
+        );
+        const refused = methodRefusalSchema.safeParse(reply);
+        if (refused.success) return presentRefusal(refused.data);
+        const working = pendingSchema.safeParse(reply);
+        if (working.success) return pending(working.data.retryAfterMs);
+        const assembled = appMediaAssemblyResultSchema.parse(reply);
+        if (assembled.assembly.kind !== "video-voice")
+          return refusal("unavailable");
+        const result = generatedVideoSchema.parse({
+          ...assembled,
+          model: assembled.assembly.video.model,
+          width: assembled.assembly.video.width,
+          height: assembled.assembly.video.height,
+        });
+        const completed = completeMethodGeneration(
+          context.ctx.storage,
+          actor,
+          computerId,
+          command,
+          result,
+          { prompt: command.settings.prompt, references: 0 },
+        );
+        if ("error" in completed) return refusal("conflict");
+        recordPrintCharacters(
+          context.ctx.storage.sql,
+          requestId,
+          captured.characters,
+        );
+        return {
+          ...result,
+          printId: requestId,
+          durationSeconds: assembled.assembly.durationSeconds,
+        };
+      },
+    }),
     generateSound: defineAppMethod({
       description:
-        "Generate one MP3 in this App's library: speech or music, with an audio model from listModels (kind audio). A speech model reads the prompt aloud in settings.voiceId (default: the model's defaultVoiceId); a music model composes the prompt as a track of settings.durationSeconds (its audio.seconds bounds). Audio takes no references, styles or characters. The host chooses the Computer path. Workflows may omit requestId to derive it from the trusted caller key; otherwise use media_request_ followed by 21 random lowercase letters or digits. Pending means retry the same inputs and key after retryAfterMs. Existing billing and attachment budgets apply.",
+        "Generate one MP3 in this App's library: speech or music, with an audio model from listModels (kind audio). A speech model reads the prompt aloud in settings.voice (default: the model's defaultVoiceId); a music model composes the prompt as a track of settings.durationSeconds (its audio.seconds bounds). Speech accepts saved characters or @mentions: exactly one assigned character locks its voice and mentions are removed from the spoken text. Use speakDialogue for multiple voices. Music takes no characters; audio takes no references or styles. The host chooses the Computer path. Workflows may omit requestId to derive it from the trusted caller key; otherwise use media_request_ followed by 21 random lowercase letters or digits. Pending means retry the same inputs and key after retryAfterMs. Existing billing and attachment budgets apply.",
       effect: "write",
       label: "Generate a sound",
       requires: ["media.generation", "computer.writeFile"],
@@ -1060,21 +1431,71 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
       handler: async (input, context, caller) => {
         if (caller.computerId === null || caller.actor.kind === "team-key")
           return refusal("not_granted");
+        const computerId = caller.computerId;
         const requestId =
           input.requestId ??
           (caller.idempotencyKey === undefined
             ? undefined
             : await requestIdForCaller("generateSound", caller.idempotencyKey));
         if (requestId === undefined) return missingGenerationIdentity();
-        const command = mediaAudioBindingInputSchema.parse({
-          kind: "audio",
-          ...generateSoundCommandSchema.parse({ ...input, requestId }),
-          libraryPath:
-            selectedLibrary(context, caller.computerId) ??
-            defaultMediaLibraryPath,
-        });
+        const actor: MethodActor =
+          caller.actor.kind === "agent"
+            ? { kind: "agent", id: caller.actor.agentId }
+            : { kind: "member", id: caller.actor.memberId };
+        let captured: ReturnType<typeof captureMethodGeneration>;
         try {
-          validateMediaGenerationSelection(command.settings);
+          captured = captureMethodGeneration(
+            context.ctx.storage,
+            actor,
+            caller.computerId,
+            requestId,
+            JSON.stringify(
+              generateSoundInputSchema.parse({ ...input, requestId }),
+            ),
+            () => {
+              const { characters: characterNames, ...soundInput } = input;
+              const audio = getMediaModel(soundInput.settings.model)?.audio;
+              if (audio?.mode === "music" && (characterNames?.length ?? 0) > 0)
+                throw new MediaSettingsError(
+                  "Characters apply to speech; choose a speech model.",
+                );
+              const speech =
+                audio?.mode === "speech"
+                  ? planSpeech({
+                      prompt: soundInput.settings.prompt,
+                      names: characterNames,
+                      saved: listPromptCharacters(context.ctx.storage.sql),
+                    })
+                  : null;
+              if (speech?.kind === "refused")
+                throw new MediaSettingsError(speech.message);
+              const settings =
+                speech === null
+                  ? soundInput.settings
+                  : {
+                      ...soundInput.settings,
+                      prompt: speech.prompt,
+                      voice: speech.voice?.voice ?? soundInput.settings.voice,
+                    };
+              const command = mediaAudioBindingInputSchema.parse({
+                kind: "audio",
+                ...generateSoundCommandSchema.parse({
+                  ...soundInput,
+                  settings,
+                  requestId,
+                }),
+                libraryPath:
+                  selectedLibrary(context, computerId) ??
+                  defaultMediaLibraryPath,
+              });
+
+              validateMediaGenerationSelection(command.settings);
+              return {
+                command,
+                characters: speech?.characters.map(({ name }) => name) ?? [],
+              };
+            },
+          );
         } catch (cause) {
           if (!(cause instanceof MediaSettingsError)) throw cause;
           return methodRefusalSchema.parse({
@@ -1084,17 +1505,8 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
             retryable: false,
           });
         }
-        const actor: MethodActor =
-          caller.actor.kind === "agent"
-            ? { kind: "agent", id: caller.actor.agentId }
-            : { kind: "member", id: caller.actor.memberId };
-        const remembered = rememberMethodGeneration(
-          context.ctx.storage,
-          actor,
-          caller.computerId,
-          command,
-        );
-        if ("error" in remembered) return refusal("conflict");
+        if ("error" in captured) return refusal("conflict");
+        const command = mediaAudioBindingInputSchema.parse(captured.command);
         const reply = await bindingCall(() =>
           context.env.MEDIA.generate(command),
         );
@@ -1109,9 +1521,14 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
           caller.computerId,
           command,
           result,
-          typedOf(input.settings, undefined),
+          typedOf(input.settings, input.characters),
         );
         if ("error" in completed) return refusal("conflict");
+        recordPrintCharacters(
+          context.ctx.storage.sql,
+          command.requestId,
+          captured.characters,
+        );
         context.ctx.storage.sql.exec(
           "INSERT OR IGNORE INTO media_library_folders(computer_id,path) VALUES (?,?)",
           caller.computerId,

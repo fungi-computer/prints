@@ -1,3 +1,4 @@
+import { failureCause } from "@fungi.computer/agar/errors";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import type { AppRoot } from "@fungi.computer/agar";
@@ -8,14 +9,8 @@ import { toast } from "@fungi.computer/caps/components/toaster";
 import type { MediaMasonryItem } from "./media-masonry.js";
 import type { LibraryView } from "./media-folder.js";
 import { galleryKeys, type GalleryEntry } from "./media-gallery-query.js";
-import {
-  deleteFiles,
-  describeFiles,
-  moveFiles,
-  setFavorite,
-  type DeleteFailure,
-  type FileDescription,
-} from "./library-methods.js";
+import type { DeleteFailure, FileDescription } from "./library-methods.js";
+import { notifyPrintsError } from "./prints-error-toast.js";
 import { reportMove } from "./library-select.js";
 import {
   folderCrumbs,
@@ -158,7 +153,10 @@ export function useLibrary({
         galleryKeys.described(app, chunk),
         async (_methods, signal) => {
           if (!app) return [];
-          const files = await describeFiles(app, chunk);
+          const computerId = app.context.get().computerId;
+          const { describeFiles } = await import("./library-methods.js");
+          signal.throwIfAborted();
+          const files = await describeFiles(app, chunk, computerId);
           signal.throwIfAborted();
           return files;
         },
@@ -186,15 +184,25 @@ export function useLibrary({
       options: Readonly<{ create?: boolean; name?: string }> = {},
     ) => {
       if (!app || destination === null) return;
-      // moveFiles reports each failed batch in the outcome; it does not reject.
-      const outcome = await moveFiles(app, {
-        paths,
-        folder,
-        createFolder: options.create ?? false,
-        name: options.name,
-      });
-      reportMove(app, destination, outcome, refresh);
-      refresh();
+      const computerId = app.context.get().computerId;
+      try {
+        const { moveFiles } = await import("./library-methods.js");
+        const outcome = await moveFiles(
+          app,
+          {
+            paths,
+            folder,
+            createFolder: options.create ?? false,
+            name: options.name,
+          },
+          computerId,
+        );
+        reportMove(app, destination, outcome, refresh);
+        refresh();
+      } catch (cause) {
+        reportCatchFailure("prints-load-move", cause);
+        notifyPrintsError(failureCause(cause), "prints-library-actions-error");
+      }
     },
     [app, destination, refresh],
   );
@@ -211,6 +219,7 @@ export function useLibrary({
       if (!app) return;
       let failed: readonly DeleteFailure[];
       try {
+        const { deleteFiles } = await import("./library-methods.js");
         failed = (await deleteFiles(app, computerId, paths)).failed;
       } catch (cause) {
         reportCatchFailure("prints-delete-files", cause);
@@ -345,31 +354,45 @@ export function useLibrary({
   const toggleFavorite = useCallback(
     (paths: readonly string[], favorite: boolean) => {
       if (!app) return;
+      const computerId = app.context.get().computerId;
       setFavorites((current) => {
         const next = new Map(current);
         for (const path of paths) next.set(path, favorite);
         return next;
       });
       // The batches that failed keep their old heart; the rest keep the new one.
-      void setFavorite(app, paths, favorite).then((outcome) => {
-        void client.invalidateQueries({
-          queryKey: galleryKeys.describedAll(app),
-        });
-        if (view.kind === "favorites" || outcome.failed.length > 0)
+      void import("./library-methods.js")
+        .then(({ setFavorite }) =>
+          setFavorite(app, paths, favorite, computerId),
+        )
+        .then((outcome) => {
           void client.invalidateQueries({
-            queryKey: galleryKeys.listings(app),
+            queryKey: galleryKeys.describedAll(app),
           });
-        if (outcome.failed.length === 0) return;
-        toast.error(
-          `Couldn't ${favorite ? "favorite" : "unfavorite"} ${String(outcome.failed.length)} of ${String(paths.length)} prints: ${outcome.cause ?? "No reason was given"}.`,
-          { toasterId: TOASTER, id: "prints-favorite-error" },
-        );
-        setFavorites((current) => {
-          const next = new Map(current);
-          for (const path of outcome.failed) next.delete(path);
-          return next;
+          if (view.kind === "favorites" || outcome.failed.length > 0)
+            void client.invalidateQueries({
+              queryKey: galleryKeys.listings(app),
+            });
+          if (outcome.failed.length === 0) return;
+          toast.error(
+            `Couldn't ${favorite ? "favorite" : "unfavorite"} ${String(outcome.failed.length)} of ${String(paths.length)} prints: ${outcome.cause ?? "No reason was given"}.`,
+            { toasterId: TOASTER, id: "prints-favorite-error" },
+          );
+          setFavorites((current) => {
+            const next = new Map(current);
+            for (const path of outcome.failed) next.delete(path);
+            return next;
+          });
+        })
+        .catch((cause: unknown) => {
+          reportCatchFailure("prints-load-favorite", cause);
+          notifyPrintsError(failureCause(cause), "prints-favorite-error");
+          setFavorites((current) => {
+            const next = new Map(current);
+            for (const path of paths) next.delete(path);
+            return next;
+          });
         });
-      });
     },
     [app, client, view.kind],
   );
@@ -445,9 +468,13 @@ export function useLibrary({
         info.kind === null
           ? { label: null, seconds: null }
           : {
-              label: info.modelLabel ?? info.model,
+              label:
+                info.audioMode === "voice"
+                  ? `AI voice · ${info.modelLabel ?? info.model ?? "Speech"}`
+                  : (info.modelLabel ?? info.model),
               seconds: info.durationSeconds,
             };
+    if (info?.audioMode != null) marked.audioMode = info.audioMode;
     if (canMethods)
       marked.onToggleFavorite = () => {
         toggleFavorite([item.path], !favorite);

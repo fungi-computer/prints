@@ -16,6 +16,7 @@ export const memberMethods = {
   readPrintStyle: "member.readPrintStyle",
   listCharacters: "member.listCharacters",
   saveCharacter: "member.saveCharacter",
+  keepCharacterVoice: "member.keepCharacterVoice",
   deleteCharacter: "member.deleteCharacter",
   readFolder: "member.readFolder",
   selectFolder: "member.selectFolder",

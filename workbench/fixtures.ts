@@ -1,3 +1,9 @@
+import {
+  deleteCharacterInputSchema,
+  saveCharacterInputSchema,
+  keepCharacterVoiceInputSchema,
+} from "../src/prompt-character-mutations.js";
+import { llmGeneration } from "@fungi.computer/agar/inference";
 import { defaultMediaLibraryPath } from "../library-folder.js";
 import { completeGenerationRequestSchema } from "../src/media-completion-contract.js";
 import { DEFAULT_MODEL_ID } from "../src/generation-model.js";
@@ -32,11 +38,7 @@ import {
   saveStyleInputSchema,
   type PromptStyle,
 } from "../src/prompt-styles.js";
-import {
-  deleteCharacterInputSchema,
-  saveCharacterInputSchema,
-  type PromptCharacter,
-} from "../src/prompt-characters.js";
+import { type PromptCharacter } from "../src/prompt-characters.js";
 import {
   mediaGeneration,
   type AppRoot,
@@ -165,6 +167,7 @@ export type CaptureOptions = {
     | null;
   pending?: boolean;
   modelsError?: boolean;
+  characterVoices?: boolean;
   computerSelected?: boolean;
   insufficientCredits?: boolean;
   libraryFailure?: "styles-read" | "style-save" | "characters-read";
@@ -590,6 +593,27 @@ export function createPrintsFixture(
   }
   const capabilities = createCapabilityRegistry();
   const register = capabilities.provide;
+  if (opt.characterVoices)
+    register(llmGeneration, {
+      open: () =>
+        Promise.resolve({
+          fetch: () =>
+            Promise.resolve(
+              Response.json({
+                choices: [
+                  {
+                    message: {
+                      content:
+                        "If the wind steals my scarf, we are calling it an adventure.",
+                    },
+                  },
+                ],
+              }),
+            ),
+          close: () => Promise.resolve(),
+          [Symbol.dispose]: () => undefined,
+        }),
+    });
   register(appsOpen, {
     open: () => Promise.resolve(),
     role: () =>
@@ -664,6 +688,18 @@ export function createPrintsFixture(
       ],
     },
   ];
+  if (opt.characterVoices) {
+    const mira = savedCharacters.at(0);
+    if (!mira) throw new Error("Missing fixture character");
+    savedCharacters[0] = {
+      ...mira,
+      voice: "voice_111111111111111111111",
+      voiceLabel: "George",
+    };
+  }
+  const keptVoices = new Map<string, string>([
+    ["voice_111111111111111111111", "George"],
+  ]);
   const characterList = () => ({ characters: [...savedCharacters] });
   if (opt.pending)
     pendingGenerations.set("fixture-old-1", {
@@ -688,11 +724,14 @@ export function createPrintsFixture(
       return {
         files: paths.map((path) => {
           const known = files.has(path);
-          const model = path.endsWith(".mp4")
-            ? "Seedance 2.0"
-            : path.includes("/Characters/") || path.endsWith("alpine-lake.jpg")
-              ? "GPT Image 2"
-              : null;
+          const model = path.endsWith(".mp3")
+            ? "elevenlabs/eleven-multilingual-v2"
+            : path.endsWith(".mp4")
+              ? "Seedance 2.0"
+              : path.includes("/Characters/") ||
+                  path.endsWith("alpine-lake.jpg")
+                ? "GPT Image 2"
+                : null;
           return {
             path,
             kind:
@@ -700,9 +739,12 @@ export function createPrintsFixture(
                 ? null
                 : path.endsWith(".mp4")
                   ? "video"
-                  : "image",
+                  : path.endsWith(".mp3")
+                    ? "audio"
+                    : "image",
             model,
             modelLabel: model,
+            audioMode: known && path.endsWith(".mp3") ? "voice" : null,
             durationSeconds: videos.get(path) ?? null,
             favorite: favorites.has(path),
           };
@@ -862,12 +904,32 @@ export function createPrintsFixture(
             }),
           );
         return Promise.resolve(characterList());
+      case memberMethods.keepCharacterVoice: {
+        const command = input(keepCharacterVoiceInputSchema);
+        const presets =
+          listMediaModels().find((model) => model.audio?.mode === "speech")
+            ?.audio?.voices ?? [];
+        const preset = presets.find((entry) => entry.id === command.presetId);
+        if (!preset)
+          throw new Error("This preset is not in the fixture catalog");
+        const index = presets.indexOf(preset);
+        const voice = `voice_${String(index + 1).padStart(21, "0")}`;
+        const label = preset.label.split(" · ")[0] ?? preset.label;
+        keptVoices.set(voice, label);
+        return Promise.resolve({ voice, voiceLabel: label });
+      }
       case memberMethods.saveCharacter: {
         const command = input(saveCharacterInputSchema);
         const index = savedCharacters.findIndex(
           (character) => character.id === command.id,
         );
-        const character = {
+        const voiceLabel =
+          command.voice === undefined
+            ? undefined
+            : keptVoices.get(command.voice);
+        if (command.voice !== undefined && voiceLabel === undefined)
+          throw new Error("This voice is not in the fixture library");
+        let character: PromptCharacter = {
           id:
             command.id ??
             Math.max(0, ...savedCharacters.map((saved) => saved.id)) + 1,
@@ -875,6 +937,8 @@ export function createPrintsFixture(
           description: command.description,
           references: command.references,
         };
+        if (command.voice !== undefined && voiceLabel !== undefined)
+          character = { ...character, voice: command.voice, voiceLabel };
         if (index === -1) savedCharacters.push(character);
         else savedCharacters[index] = character;
         return Promise.resolve(characterList());

@@ -14,6 +14,7 @@ import {
 import { formatPrintCost } from "./print-cost.js";
 import {
   plainPlan,
+  planSpeech,
   planCharacters,
   type PromptCharacter,
 } from "./prompt-characters.js";
@@ -39,6 +40,7 @@ export function quoteSettingsFor(
     model: MediaModel | undefined;
     styleText: string | undefined;
     characters: readonly PromptCharacter[];
+    charactersReady: boolean;
     /** Label number of each attached reference, as the prompt names them. */
     labels: readonly number[];
     computerId: string | null;
@@ -46,10 +48,15 @@ export function quoteSettingsFor(
 ): MediaGenerationInput["settings"] | null {
   const { draft, model } = input;
   if (model === undefined || draft.prompt.trim() === "") return null;
+  if (model.audio?.mode === "speech" && !input.charactersReady) return null;
   const named = mentionedReferenceNumbers(draft.prompt).length > 0;
+  const speech =
+    model.audio?.mode === "speech"
+      ? planSpeech({ prompt: draft.prompt, saved: input.characters })
+      : null;
   const plan =
     model.kind === "audio"
-      ? plainPlan(draft.prompt)
+      ? (speech ?? plainPlan(draft.prompt))
       : planCharacters({
           prompt: draft.prompt,
           saved: input.characters,
@@ -76,6 +83,8 @@ export function quoteSettingsFor(
     ),
     references,
   };
+  if (speech?.kind === "ready" && speech.voice)
+    composed.voice = speech.voice.voice;
   if (validationMessage(composed, model) !== undefined) return null;
   // generationInputFor refuses a video size the model does not list; that
   // is the form's own refusal, so there is nothing to price.

@@ -54,7 +54,7 @@ export type GenerationDraft = {
   /** Video and music models only: length in seconds. */
   durationSeconds?: number;
   /** Speech models only: the catalog voice that reads the prompt. */
-  voiceId?: string;
+  voice?: string;
   /** Video models only: audio on or off; absent leaves the provider's default. */
   generateAudio?: boolean;
   width: number;
@@ -1023,7 +1023,7 @@ export function draftForModel(
         : (model.input.defaultSteps ?? undefined),
     durationSeconds:
       model.video?.defaultSeconds ?? model.audio?.seconds?.default,
-    voiceId: model.audio?.defaultVoiceId ?? undefined,
+    voice: model.audio?.defaultVoiceId ?? undefined,
     generateAudio: model.video?.defaultGenerateAudio ?? undefined,
     width: model.input.defaultWidth,
   };
@@ -1162,8 +1162,8 @@ export function generationInputFor(
       model: draft.model,
       prompt: draft.prompt.trim(),
     };
-    if (model.audio?.mode === "speech" && draft.voiceId !== undefined)
-      sound.voiceId = draft.voiceId;
+    if (model.audio?.mode === "speech" && draft.voice !== undefined)
+      sound.voice = draft.voice;
     if (model.audio?.mode === "music" && draft.durationSeconds !== undefined)
       sound.durationSeconds = draft.durationSeconds;
     return {

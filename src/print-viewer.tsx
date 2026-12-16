@@ -1,3 +1,4 @@
+import { Badge } from "@fungi.computer/caps/components/badge";
 import { readComputerFile } from "@fungi.computer/agar/computer";
 import { describeAppError } from "@fungi.computer/agar/errors";
 import {
@@ -67,7 +68,9 @@ function ViewerVideo({
   path,
   onError,
   autoPlay,
+  aiVoice,
 }: {
+  aiVoice: boolean;
   url: string;
   path: string;
   onError: (url: string) => void;
@@ -95,18 +98,25 @@ function ViewerVideo({
     };
   }, [url, onError, autoPlay]);
   return (
-    <video
-      ref={ref}
-      src={url}
-      aria-label={path}
-      controls
-      playsInline
-      preload="auto"
-      className="block max-h-full max-w-full object-contain"
-      onError={() => {
-        onError(url);
-      }}
-    />
+    <>
+      <video
+        ref={ref}
+        src={url}
+        aria-label={path}
+        controls
+        playsInline
+        preload="auto"
+        className="block max-h-full max-w-full object-contain"
+        onError={() => {
+          onError(url);
+        }}
+      />
+      {aiVoice ? (
+        <Badge className="absolute left-md top-md" size="sm" variant="quiet">
+          AI voice
+        </Badge>
+      ) : null}
+    </>
   );
 }
 
@@ -169,9 +179,10 @@ function PrintStage({
           }
         />
       ) : isAudioPath(item.path) && item.url ? (
-        <AudioViewerStage facts={{ url: item.url }} />
+        <AudioViewerStage facts={{ url: item.url, mode: item.audioMode }} />
       ) : isVideoPath(item.path) && item.url ? (
         <ViewerVideo
+          aiVoice={item.audioMode === "voice"}
           url={item.url}
           path={item.path}
           onError={setFailedUrl}

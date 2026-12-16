@@ -78,6 +78,7 @@ import {
 } from "./prompt-styles.js";
 import {
   plainPlan,
+  planSpeech,
   planCharacters,
   type PromptCharacter,
 } from "./prompt-characters.js";
@@ -103,6 +104,7 @@ export type GenerationEffects = {
 type RecoveryPage = Awaited<ReturnType<typeof listGenerations>>;
 type RecoveryPages = InfiniteData<RecoveryPage, string | null>;
 type Command = {
+  settled?: ((record: GenerationRecord | null) => void) | undefined;
   connection: MediaConnection;
   reference: MediaGenerationReference;
   input: ReturnType<typeof generationInputFor>;
@@ -144,12 +146,14 @@ export function useMediaGeneration({
   effects,
   styles,
   characters,
+  charactersReady,
 }: {
   connection: MediaConnection | null;
   folder: ReturnType<typeof useMediaFolder>;
   effects: GenerationEffects;
   styles: readonly PromptStyle[];
   characters: readonly PromptCharacter[];
+  charactersReady: boolean;
 }) {
   const app = connection?.app ?? null;
   const computerId = useComputerId(app);
@@ -441,7 +445,12 @@ export function useMediaGeneration({
         storedFailureTile(failure),
       );
     },
-    onSettled: (_result, _cause, run) => {
+    onSettled: (result, _cause, run) => {
+      run.settled?.(
+        selected(run) && !run.controller.signal.aborted
+          ? (result ?? null)
+          : null,
+      );
       if (active.current.get(run.reference.requestId) === run.controller)
         active.current.delete(run.reference.requestId);
     },
@@ -611,6 +620,7 @@ export function useMediaGeneration({
   const submit = async (
     draft: GenerationDraft,
     labels: readonly number[] = draft.references.map((_item, at) => at + 1),
+    settled?: (record: GenerationRecord | null) => void,
   ) => {
     if (!connection?.app.capabilities.has(computerWriteFile) || !canGenerate)
       return false;
@@ -631,11 +641,21 @@ export function useMediaGeneration({
       });
       return false;
     }
+    if (model.audio?.mode === "speech" && !charactersReady) {
+      callbacks.current.notifyFailure(
+        "Saved characters have not loaded. Try again when they are available.",
+      );
+      return false;
+    }
     // Naming references in the prompt makes every attachment a reference.
     const named = mentionedReferenceNumbers(draft.prompt).length > 0;
+    const speech =
+      model.audio?.mode === "speech"
+        ? planSpeech({ prompt: draft.prompt, saved: characters })
+        : null;
     const plan =
       model.kind === "audio"
-        ? plainPlan(draft.prompt)
+        ? (speech ?? plainPlan(draft.prompt))
         : planCharacters({
             prompt: draft.prompt,
             saved: characters,
@@ -662,13 +682,14 @@ export function useMediaGeneration({
     }
     // The typed prompt with the characters' references; the expanded prompt's
     // length is checked below, where the message can name what expanded it.
-    const invalid = validationMessage(
-      {
-        ...draft,
-        references: resolveReferenceRoles(plan.references, model, named),
-      },
-      model,
-    );
+    const validationDraft = {
+      ...draft,
+      prompt: speech?.kind === "ready" ? speech.prompt : draft.prompt,
+      references: resolveReferenceRoles(plan.references, model, named),
+    };
+    if (speech?.kind === "ready" && speech.voice)
+      validationDraft.voice = speech.voice.voice;
+    const invalid = validationMessage(validationDraft, model);
     if (invalid) {
       refuseAdmission({
         kind: "error",
@@ -724,6 +745,8 @@ export function useMediaGeneration({
         model,
       ),
     };
+    if (speech?.kind === "ready" && speech.voice)
+      resolved.voice = speech.voice.voice;
     const input = generationInputFor(resolved, model);
     let reference: MediaGenerationReference;
     try {
@@ -766,6 +789,7 @@ export function useMediaGeneration({
     )
       return false;
     return run({
+      settled,
       connection: captured,
       reference,
       input,

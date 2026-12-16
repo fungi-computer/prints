@@ -1,5 +1,11 @@
 import { AppMethodRefusal } from "@fungi.computer/agar/backend";
 import { defineAppMethod } from "@fungi.computer/agar/backend-definition";
+import { voiceKeepReplySchema } from "@fungi.computer/darkroom/media-binding";
+import { bindingCall } from "./binding-call.js";
+import {
+  methodRefusalSchema,
+  methodRefusalDetail,
+} from "./method-contracts.js";
 import {
   mediaLibraryInputSchema,
   mediaLibraryMethod,
@@ -35,7 +41,8 @@ import { memberMethods } from "../src/member-methods.js";
 import {
   deleteCharacterInputSchema,
   saveCharacterInputSchema,
-} from "../src/prompt-characters.js";
+  keepCharacterVoiceInputSchema,
+} from "../src/prompt-character-mutations.js";
 import {
   deleteStyleInputSchema,
   readPrintStyleInputSchema,
@@ -48,6 +55,7 @@ import {
   deletePromptCharacter,
   listPromptCharacters,
   savePromptCharacter,
+  rememberPromptCharacterVoice,
 } from "./prompt-characters.js";
 import {
   deletePromptStyle,
@@ -307,7 +315,54 @@ export const memberBackendMethods = {
         );
       if (outcome.kind === "not-found")
         throw new AppMethodRefusal("not_found", "Character not found");
+      if (outcome.kind === "voice-not-found")
+        throw new AppMethodRefusal(
+          "invalid",
+          "Choose and keep a voice in this Prints installation before assigning it.",
+        );
       return { characters: listPromptCharacters(sql) };
+    },
+  }),
+  [memberMethods.keepCharacterVoice]: defineAppMethod<
+    typeof wire,
+    typeof reply,
+    PrintsMethodContext
+  >({
+    ...hidden,
+    requires: ["media.generation"],
+    description:
+      "Keep one catalog preset for a Prints character. Selection makes no speech call or charge.",
+    effect: "write",
+    input: wire,
+    output: reply,
+    handler: async (raw, context, caller) => {
+      const input = decode(keepCharacterVoiceInputSchema, raw);
+      admitted(caller, input.computerId);
+      const result = await bindingCall(() =>
+        context.env.MEDIA["voices.keep"]({ presetId: input.presetId }),
+      );
+      const refused = methodRefusalSchema.safeParse(result);
+      if (refused.success)
+        throw new AppMethodRefusal(
+          ["not_granted", "revoked", "grantor_lost_authority"].includes(
+            refused.data.error,
+          )
+            ? "forbidden"
+            : "unavailable",
+          methodRefusalDetail(refused.data),
+        );
+      const kept = voiceKeepReplySchema.parse(result);
+      if (kept.kind === "refused") {
+        const codes = {
+          INVALID_ARGUMENT: "invalid",
+          VOICE_NOT_FOUND: "not_found",
+          VOICE_UNAVAILABLE: "unavailable",
+          HOST_FAILURE: "unavailable",
+        } as const;
+        throw new AppMethodRefusal(codes[kept.code], kept.message);
+      }
+      rememberPromptCharacterVoice(context.ctx.storage.sql, kept.value);
+      return { voice: kept.value.voiceRef, voiceLabel: kept.value.label };
     },
   }),
   [memberMethods.deleteCharacter]: defineAppMethod<

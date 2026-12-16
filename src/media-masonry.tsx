@@ -59,6 +59,8 @@ export type MediaMasonryItem = {
   onInfo?: () => void;
   url: string;
   width: number;
+  /** Generated audio mode supplied by the recorded print, absent for uploads. */
+  audioMode?: "voice" | "music";
   pending?: boolean;
   pendingLabel?: string;
   error?: string;

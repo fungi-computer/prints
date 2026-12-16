@@ -1,3 +1,4 @@
+import { isVideoPath } from "./local-images.js";
 import { usePrintNavigation } from "./print-navigation.js";
 import {
   galleryImageKey,
@@ -106,6 +107,7 @@ import { usePromptCharacters } from "./use-prompt-characters.js";
 import {
   addedPromptLength,
   expandCharacters,
+  planSpeech,
   type PromptCharacter,
   type ReferenceOption,
 } from "./prompt-characters.js";
@@ -825,7 +827,7 @@ function GenerationComposer({
     form.setFieldValue("width", size.width);
     form.setFieldValue("height", size.height);
     form.setFieldValue("durationSeconds", nextDraft.durationSeconds);
-    form.setFieldValue("voiceId", nextDraft.voiceId);
+    form.setFieldValue("voice", nextDraft.voice);
     form.setFieldValue("generateAudio", nextDraft.generateAudio);
     // Audio takes no references; leaving pictures for it drops them.
     if (next.kind === "audio") form.setFieldValue("references", []);
@@ -852,6 +854,10 @@ function GenerationComposer({
   const audioMode = selected !== undefined ? audioModeOfModel(selected) : null;
   const audioInMode =
     audioMode === null ? [] : modelsForAudioMode(audioChoices, audioMode);
+  const speechPlan =
+    audioMode === "voice"
+      ? planSpeech({ prompt: values.prompt, saved: characters })
+      : null;
   const audioControls =
     selected?.audio == null || audioMode === null ? null : (
       <Suspense fallback={null}>
@@ -882,9 +888,14 @@ function GenerationComposer({
           <AudioVoiceMenu
             disabled={submitting}
             voices={selected.audio.voices}
-            value={values.voiceId ?? selected.audio.defaultVoiceId ?? ""}
-            onChange={(voiceId) => {
-              form.setFieldValue("voiceId", voiceId);
+            lockedLabel={
+              speechPlan?.kind === "ready" && speechPlan.voice
+                ? `${speechPlan.voice.name}'s voice`
+                : undefined
+            }
+            value={values.voice ?? selected.audio.defaultVoiceId ?? ""}
+            onChange={(voice) => {
+              form.setFieldValue("voice", voice);
             }}
           />
         ) : null}
@@ -1613,6 +1624,7 @@ export function MediaPane({
     folder,
     styles: promptStyles.styles,
     characters: promptCharacters.characters,
+    charactersReady: promptCharacters.ready,
     effects: {
       reserve: (slot) => {
         setPreviewLoading((keys) => {
@@ -1709,6 +1721,7 @@ export function MediaPane({
         (entry) => entry.name === values.style,
       )?.text,
       characters: promptCharacters.characters,
+      charactersReady: promptCharacters.ready,
       labels: referenceLabels,
       computerId: folder.computerId,
     }),
@@ -2296,7 +2309,9 @@ export function MediaPane({
     },
   );
   const composerImages = images.flatMap((image) =>
-    image.source.kind === "computer"
+    image.source.kind === "computer" &&
+    !isAudioPath(image.source.path) &&
+    !isVideoPath(image.source.path)
       ? [
           {
             path: image.source.path,
@@ -2896,6 +2911,49 @@ export function MediaPane({
                   error={promptCharacters.error}
                   canUpload={canWrite && mediaDirectory !== null}
                   onUpload={() => uploadInput.current?.click()}
+                  voicePreview={{
+                    presets:
+                      models.find((model) => model.audio?.mode === "speech")
+                        ?.audio?.voices ?? [],
+                    disabled:
+                      promptCharacters.busy ||
+                      !generation.canGenerate ||
+                      generation.atLimit,
+                    writeLine: async (character, signal) => {
+                      if (!connection) throw new Error("Prints disconnected");
+                      const { writeCharacterVoiceSample } =
+                        await import("./character-voice-sample.js");
+                      return writeCharacterVoiceSample(
+                        connection.app.capabilities,
+                        character,
+                        signal,
+                      );
+                    },
+                    speak: async (presetId, text) => {
+                      const captured = connection;
+                      const computerId = captured?.app.context.get().computerId;
+                      const model = models.find(
+                        (model) => model.audio?.mode === "speech",
+                      );
+                      if (!captured || !computerId || !model)
+                        throw new Error(
+                          "Select a Computer with a granted speech model",
+                        );
+                      const { speakCharacterVoiceSample } =
+                        await import("./character-voice-sample.js");
+                      return speakCharacterVoiceSample(
+                        {
+                          connection: captured,
+                          computerId,
+                          model: model.id,
+                          currentConnection: () => connectionRef.current,
+                          submit: generation.submit,
+                        },
+                        presetId,
+                        text,
+                      );
+                    },
+                  }}
                   onSave={promptCharacters.save}
                   onDelete={(character, done) => {
                     promptCharacters.remove(character.id, done);
