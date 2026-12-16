@@ -96,6 +96,10 @@ export function useGalleryMedia(
   const canRead = connection?.app.capabilities.has(computerReadFile) === true;
   const canWrite = connection?.app.capabilities.has(computerWriteFile) === true;
   const gallery = useMediaGallery(connection, folder.source);
+  // The catalog owns membership; the preview owner only tracks its read token.
+  const beginFileRead = useRef(gallery.beginFileRead);
+  beginFileRead.current = gallery.beginFileRead;
+  const readMembership = useRef(new WeakMap<File, () => boolean>());
   const [files, setFiles] = useState<GallerySource[]>([]);
   const [images, setImages] = useState<GalleryImage[]>([]);
   const [failed, setFailed] = useState<string[]>([]);
@@ -121,6 +125,16 @@ export function useGalleryMedia(
   const decodedSizes = useRef(
     new WeakMap<File, Promise<{ width: number; height: number }>>(),
   );
+  useEffect(() => {
+    setFiles((current) => {
+      const kept = current.filter(
+        (source) =>
+          source.kind === "local" ||
+          readMembership.current.get(source.file)?.() !== false,
+      );
+      return kept.length === current.length ? current : kept;
+    });
+  }, [gallery.catalogRevision, files]);
   const galleryFiles = useMemo(() => {
     if (!canRead || !canBrowse)
       return files.filter((source) => source.kind === "local");
@@ -224,6 +238,7 @@ export function useGalleryMedia(
         return;
       }
       const captured = readGeneration.current;
+      const belongsToCatalog = beginFileRead.current(path);
       const controller = new AbortController();
       reads.current.add(controller);
       try {
@@ -247,6 +262,7 @@ export function useGalleryMedia(
               : slot,
           ),
         );
+        readMembership.current.set(file, belongsToCatalog);
         setFiles((current) => [
           ...current.filter(
             (entry) =>

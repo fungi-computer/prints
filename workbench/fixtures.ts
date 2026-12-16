@@ -189,10 +189,13 @@ export type CaptureOptions = {
   /** Keep the real pending UI visible without an unfinishable fake job. */
   generationDelayMs?: number;
   finishGeneration?: () => Promise<void>;
+  onGenerationComplete?: () => void;
   /** Controlled Computer response availability for loading/error stories. */
   beforeRead?: (path: string) => Promise<void>;
   /** Hold real directory reads while a browser proof receives new prints. */
   beforeList?: (path: string, limit: number) => Promise<void>;
+  /** Delay one real Library request at the host boundary for race proofs. */
+  beforeLibraryMethod?: (method: string, input: string) => Promise<void>;
 };
 /** The fixture host's price list: video and music by the second, speech by the 100 characters, images flat. */
 function fixturePrice(
@@ -454,7 +457,8 @@ export function createPrintsFixture(
   if (
     scenario === "studio" ||
     scenario === "retry" ||
-    scenario === "unavailable"
+    scenario === "unavailable" ||
+    (scenario === "library" && opt.imageCopies !== undefined)
   )
     for (const [index, sample] of samples
       .slice(0, opt.imageCount ?? baseSampleCount)
@@ -995,6 +999,7 @@ export function createPrintsFixture(
       case memberMethods.completeGeneration: {
         const command = input(completeGenerationRequestSchema);
         pendingGenerations.delete(command.reference.requestId);
+        opt.onGenerationComplete?.();
         return Promise.resolve({
           printId: command.reference.requestId,
           computerId: command.reference.computerId,
@@ -1069,7 +1074,9 @@ export function createPrintsFixture(
               "moveFiles",
               "deleteFiles",
             ].includes(method)
-          ? Promise.resolve(libraryMethod(method, input) ?? {})
+          ? (
+              opt.beforeLibraryMethod?.(method, input) ?? Promise.resolve()
+            ).then(() => libraryMethod(method, input) ?? {})
           : method === "getOutput" &&
               (scenario === "studio" ||
                 scenario === "viewer-images" ||

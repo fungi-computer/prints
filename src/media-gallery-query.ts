@@ -18,7 +18,7 @@ import {
   useQueryClient,
   type UseQueryResult,
 } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { maximumListEntries } from "@fungi.computer/computer-contract/limits";
 import { favoritesPageSize, folderOf } from "./library-view.js";
 
@@ -70,6 +70,8 @@ export type GalleryEntry = {
   folder?: string;
 };
 const emptyCatalog: GalleryEntry[] = [];
+// A fetch's start order fences late metadata replies without relying on clocks.
+let catalogReadRevision = 0;
 
 /**
  * The Library's one order: newest first, the path (a file's identity) as the
@@ -128,6 +130,7 @@ export function galleryListingQuery(
       app.capabilities.has(computerReadFile),
     ),
     queryFn: async ({ pageParam, signal }) => {
+      const revision = ++catalogReadRevision;
       if (!app || !computerId || !source)
         throw new AppError("No Computer folder selected", {
           code: "SELECTION_CHANGED",
@@ -162,6 +165,7 @@ export function galleryListingQuery(
             ...folderCaption(source.path, path),
           }));
         return {
+          revision,
           entries,
           folders: noFolders,
           next:
@@ -209,6 +213,7 @@ export function galleryListingQuery(
         } else offset = page.nextOffset;
       }
       return {
+        revision,
         entries,
         folders,
         next: queue.length === 0 ? null : { queue, offset, after: null },
@@ -331,11 +336,35 @@ export function useMediaGallery(
     key: string;
     count: number;
     catalog: GalleryEntry[];
-  }>(() => ({ key: revealKey, count: pageSize, catalog: emptyCatalog }));
+    revision: number;
+  }>(() => ({
+    key: revealKey,
+    count: pageSize,
+    catalog: emptyCatalog,
+    revision: 0,
+  }));
   const previous = revealed.key === revealKey ? revealed : null;
   const ordered = listingOptions.enabled
     ? (catalog ?? previous?.catalog ?? emptyCatalog)
     : emptyCatalog;
+  const revision =
+    catalog === null
+      ? (previous?.revision ?? 0)
+      : (listing.data?.pages[0]?.revision ?? 0);
+  const catalogPaths = useMemo(
+    () => new Set(ordered.map((entry) => entry.path)),
+    [ordered],
+  );
+  const currentCatalog = useRef({ revision, paths: catalogPaths });
+  currentCatalog.current = { revision, paths: catalogPaths };
+  // The token stays valid through replies already in flight when the read began.
+  // A later complete catalog owns whether the saved file still belongs here.
+  const beginFileRead = useCallback((path: string) => {
+    const started = catalogReadRevision;
+    return () =>
+      currentCatalog.current.revision <= started ||
+      currentCatalog.current.paths.has(path);
+  }, []);
   const admitted = new Set(
     previous?.catalog.slice(0, previous.count).map((entry) => entry.path),
   );
@@ -351,9 +380,15 @@ export function useMediaGallery(
   if (
     revealed.key !== revealKey ||
     revealed.catalog !== ordered ||
-    revealed.count !== revealedCount
+    revealed.count !== revealedCount ||
+    revealed.revision !== revision
   )
-    setRevealed({ key: revealKey, count: revealedCount, catalog: ordered });
+    setRevealed({
+      key: revealKey,
+      count: revealedCount,
+      catalog: ordered,
+      revision,
+    });
   const entries = useMemo(
     () => ordered.slice(0, revealedCount),
     [ordered, revealedCount],
@@ -424,6 +459,8 @@ export function useMediaGallery(
   );
   return {
     entries,
+    catalogRevision: revision,
+    beginFileRead,
     folders,
     loadFile,
     retryFile,
@@ -441,6 +478,7 @@ export function useMediaGallery(
         setRevealed((current) => ({
           key: revealKey,
           catalog: ordered,
+          revision,
           count:
             (current.key === revealKey ? current.count : pageSize) + pageSize,
         }));

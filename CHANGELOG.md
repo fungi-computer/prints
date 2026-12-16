@@ -1,5 +1,17 @@
 # @fungi.computer/prints
 
+## 0.26.5
+
+### Patch Changes
+
+- Changes since 0.26.4:
+
+  - fix(prints): preserve moves and last favorite intent
+
+- Updated dependencies
+  - @fungi.computer/parakeet@0.22.19
+  - @fungi.computer/computer-contract@0.6.44
+
 ## 0.26.4
 
 ### Patch Changes

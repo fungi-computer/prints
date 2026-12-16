@@ -1,6 +1,6 @@
 import { failureCause } from "@fungi.computer/agar/errors";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useQueries, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import type { AppRoot } from "@fungi.computer/agar";
 import { appMethods } from "@fungi.computer/agar/backend";
 import { capabilityQuery } from "@fungi.computer/agar/query";
@@ -133,9 +133,9 @@ export function useLibrary({
   const [newFolder, setNewFolder] = useState<{
     parent: RelativeFolder | undefined;
   } | null>(null);
-  const [favorites, setFavorites] = useState<ReadonlyMap<string, boolean>>(
-    new Map(),
-  );
+  const [favorites, setFavorites] = useState<
+    ReadonlyMap<string, { favorite: boolean; request: number }>
+  >(new Map());
   const canMethods = app?.capabilities.has(appMethods) === true;
   // One describeFiles call per page of tiles.
   const pages = useMemo(() => {
@@ -351,51 +351,69 @@ export function useLibrary({
       window.removeEventListener("keydown", onKey);
     };
   }, [canDelete, selecting, selected, moving, remove]);
-  const toggleFavorite = useCallback(
-    (paths: readonly string[], favorite: boolean) => {
-      if (!app) return;
-      const computerId = app.context.get().computerId;
+  const nextFavorite = useRef(0);
+  const favoriteWrite = useMutation({
+    // React Query serializes writes to this Library. Optimistic hearts can
+    // change immediately, but the Computer must observe the clicks in order.
+    scope: { id: JSON.stringify([...galleryKeys.all(app), "favorites"]) },
+    mutationFn: async (change: {
+      paths: readonly string[];
+      favorite: boolean;
+      request: number;
+      computerId: string | null;
+      app: AppRoot;
+    }) => {
+      const { setFavorite } = await import("./library-methods.js");
+      return setFavorite(
+        change.app,
+        change.paths,
+        change.favorite,
+        change.computerId,
+      );
+    },
+    onSuccess: (outcome, change) => {
+      void client.invalidateQueries({
+        queryKey: galleryKeys.describedAll(change.app),
+      });
+      void client.invalidateQueries({
+        queryKey: galleryKeys.listings(change.app),
+      });
+      if (outcome.failed.length > 0)
+        toast.error(
+          `Couldn't ${change.favorite ? "favorite" : "unfavorite"} ${String(outcome.failed.length)} of ${String(change.paths.length)} prints: ${outcome.cause ?? "No reason was given"}.`,
+          { toasterId: TOASTER, id: "prints-favorite-error" },
+        );
+    },
+    onError: (cause) => {
+      reportCatchFailure("prints-load-favorite", cause);
+      notifyPrintsError(failureCause(cause), "prints-favorite-error");
+    },
+    onSettled: (outcome, cause, change) => {
+      const failed = cause === null ? (outcome?.failed ?? []) : change.paths;
       setFavorites((current) => {
         const next = new Map(current);
-        for (const path of paths) next.set(path, favorite);
+        for (const path of failed)
+          if (next.get(path)?.request === change.request) next.delete(path);
         return next;
       });
-      // The batches that failed keep their old heart; the rest keep the new one.
-      void import("./library-methods.js")
-        .then(({ setFavorite }) =>
-          setFavorite(app, paths, favorite, computerId),
-        )
-        .then((outcome) => {
-          void client.invalidateQueries({
-            queryKey: galleryKeys.describedAll(app),
-          });
-          if (view.kind === "favorites" || outcome.failed.length > 0)
-            void client.invalidateQueries({
-              queryKey: galleryKeys.listings(app),
-            });
-          if (outcome.failed.length === 0) return;
-          toast.error(
-            `Couldn't ${favorite ? "favorite" : "unfavorite"} ${String(outcome.failed.length)} of ${String(paths.length)} prints: ${outcome.cause ?? "No reason was given"}.`,
-            { toasterId: TOASTER, id: "prints-favorite-error" },
-          );
-          setFavorites((current) => {
-            const next = new Map(current);
-            for (const path of outcome.failed) next.delete(path);
-            return next;
-          });
-        })
-        .catch((cause: unknown) => {
-          reportCatchFailure("prints-load-favorite", cause);
-          notifyPrintsError(failureCause(cause), "prints-favorite-error");
-          setFavorites((current) => {
-            const next = new Map(current);
-            for (const path of paths) next.delete(path);
-            return next;
-          });
-        });
     },
-    [app, client, view.kind],
-  );
+  });
+  const toggleFavorite = (paths: readonly string[], favorite: boolean) => {
+    if (!app) return;
+    const request = ++nextFavorite.current;
+    setFavorites((current) => {
+      const next = new Map(current);
+      for (const path of paths) next.set(path, { favorite, request });
+      return next;
+    });
+    favoriteWrite.mutate({
+      paths: [...paths],
+      favorite,
+      request,
+      app,
+      computerId: app.context.get().computerId,
+    });
+  };
   const createFolder = useCallback(
     async (parent: RelativeFolder | undefined, name: string) => {
       if (!app || destination === null) return "Choose a library folder first.";
@@ -437,13 +455,13 @@ export function useLibrary({
     [view],
   );
   const isFavorite = (path: string): boolean =>
-    favorites.get(path) ?? described.get(path)?.favorite ?? false;
+    favorites.get(path)?.favorite ?? described.get(path)?.favorite ?? false;
   /** A wall tile with its Library marks: badge, favorite, select and move. */
   const enrich = (item: MediaMasonryItem): MediaMasonryItem => {
     if (destination === null || !item.path.startsWith(`${destination}/`))
       return item;
     const info = described.get(item.path);
-    const favorite = favorites.get(item.path) ?? info?.favorite ?? false;
+    const favorite = isFavorite(item.path);
     const entry = entries.find((candidate) => candidate.path === item.path);
     const marked: MediaMasonryItem = {
       ...item,

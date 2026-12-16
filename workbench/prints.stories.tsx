@@ -1,4 +1,8 @@
 import {
+  createGalleryRaceControl,
+  GalleryRaceControls,
+} from "./gallery-races.fixture.js";
+import {
   createPagingArrivalControl,
   PagingArrivalControls,
 } from "./paging-arrivals.fixture.js";
@@ -31,6 +35,7 @@ function Workbench({
   longInfo,
   characterVoices,
   pagingArrivals,
+  galleryRaces,
 }: {
   fail?: CaptureOptions["fail"];
   favoritesFail?: boolean;
@@ -40,6 +45,7 @@ function Workbench({
   longInfo?: boolean;
   characterVoices?: boolean;
   pagingArrivals?: boolean;
+  galleryRaces?: boolean;
   quoteUrl?: string;
   scenario: Parameters<typeof createPrintsFixture>[0] | "disconnected";
   generationDelayMs?: number;
@@ -49,6 +55,9 @@ function Workbench({
 }) {
   const [incoming] = useState(() =>
     pagingArrivals ? createPagingArrivalControl() : null,
+  );
+  const [races] = useState(() =>
+    galleryRaces ? createGalleryRaceControl() : null,
   );
   const [navigation, setNavigation] = useState("");
   const [imageReads, setImageReads] = useState(0);
@@ -98,6 +107,11 @@ function Workbench({
       options.beforeList = incoming.beforeList;
       options.beforeRead = incoming.beforeRead;
     }
+    if (races) {
+      options.beforeLibraryMethod = races.beforeLibraryMethod;
+      options.finishGeneration = races.finishGeneration;
+      options.onGenerationComplete = races.onGenerationComplete;
+    }
     if (finishGeneration !== undefined)
       options.finishGeneration = finishGeneration;
     if (scenario === "viewer-images") {
@@ -127,6 +141,9 @@ function Workbench({
           <MediaPane connection={connection} />
         </QueryClientProvider>
         {statusBar.bar}
+        {races && connection ? (
+          <GalleryRaceControls app={connection.app} control={races} />
+        ) : null}
         {incoming && connection ? (
           <PagingArrivalControls
             app={connection.app}
@@ -417,4 +434,8 @@ export function GillNavigate() {
 /** External Computer writes arrive while the user is browsing older pages. */
 export const PagingArrivals = () => (
   <Workbench scenario="studio" imageCopies={20} pagingArrivals />
+);
+
+export const GalleryRaces = () => (
+  <Workbench scenario="library" imageCopies={12} galleryRaces />
 );
