@@ -132,6 +132,8 @@ export type Scenario =
   | "viewer-video"
   | "viewer-resumed";
 export type CaptureOptions = {
+  /** Long, unbroken image facts for inspector layout proofs. */
+  longInfo?: boolean;
   /** Studio shows this many sample pictures (default: the first six). */
   imageCount?: number;
   onRead?: (path: string) => void;
@@ -418,6 +420,8 @@ function paintedSample(name: string, width: number, height: number): Blob {
   );
 }
 
+const longInfoName = `generated-${"rain-soaked-inkcap-panel-".repeat(9)}final.jpg`;
+
 const outputPathRequest = z.object({ path: z.string() });
 
 /** Typed local implementations of the same Agar capabilities supplied by the host. */
@@ -471,7 +475,13 @@ export function createPrintsFixture(
       const pick = opt.wall
         ? placed++ % samples.length
         : index % baseSampleCount;
-      files.set(path, async () => (await readPhotographs())[pick]);
+      const destination =
+        opt.longInfo && path === "/media/alpine-lake.jpg"
+          ? `/media/${longInfoName}`
+          : path;
+      files.set(destination, async () => (await readPhotographs())[pick]);
+      if (opt.longInfo && destination.endsWith(longInfoName))
+        favorites.add(destination);
     };
 
     ["alpine-lake", "forest-light", "coast"].forEach((name, index) => {
@@ -729,7 +739,8 @@ export function createPrintsFixture(
             : path.endsWith(".mp4")
               ? "Seedance 2.0"
               : path.includes("/Characters/") ||
-                  path.endsWith("alpine-lake.jpg")
+                  path.endsWith("alpine-lake.jpg") ||
+                  (opt.longInfo && path.endsWith(longInfoName))
                 ? "GPT Image 2"
                 : null;
           return {
@@ -1064,7 +1075,22 @@ export function createPrintsFixture(
             ? Promise.resolve(
                 (() => {
                   const { path } = outputPathRequest.parse(JSON.parse(input));
-                  return fixtureOutput(path, edits.get(path));
+                  const output = fixtureOutput(path, edits.get(path));
+                  return opt.longInfo
+                    ? {
+                        ...output,
+                        typed: {
+                          ...output.typed,
+                          prompt:
+                            "A quiet forest in the rain. " +
+                            "inkcap".repeat(90) +
+                            "\n" +
+                            "Keep the soft light and detailed foreground. ".repeat(
+                              12,
+                            ),
+                        },
+                      }
+                    : output;
                 })(),
               )
             : method === "openOutput" && scenario === "gill-navigate"

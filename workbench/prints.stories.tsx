@@ -24,6 +24,7 @@ function Workbench({
   quoteUrl,
   favoritesFail,
   wall,
+  longInfo,
   characterVoices,
 }: {
   fail?: CaptureOptions["fail"];
@@ -31,6 +32,7 @@ function Workbench({
   imageCount?: number;
   imageCopies?: number;
   wall?: boolean;
+  longInfo?: boolean;
   characterVoices?: boolean;
   quoteUrl?: string;
   scenario: Parameters<typeof createPrintsFixture>[0] | "disconnected";
@@ -78,6 +80,7 @@ function Workbench({
     if (imageCount !== undefined) options.imageCount = imageCount;
     if (imageCopies !== undefined) options.imageCopies = imageCopies;
     if (wall) options.wall = true;
+    if (longInfo) options.longInfo = true;
     if (characterVoices) options.characterVoices = true;
     if (quoteUrl !== undefined) options.quoteUrl = quoteUrl;
     if (favoritesFail !== undefined) options.favoritesFail = favoritesFail;
@@ -120,6 +123,8 @@ export const CharacterVoices = () => (
 );
 
 export const Studio = () => <Workbench scenario="studio" />;
+/** Full inspector controls with unbroken file and prompt text. */
+export const InspectorLong = () => <Workbench scenario="library" longInfo />;
 /**
  * The composer's `@` mentions: attach pictures as references from the wall,
  * then type `@` to name them; `test/reference-mentions.browser.mjs` drives it.

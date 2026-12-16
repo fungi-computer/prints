@@ -1,5 +1,21 @@
 # @fungi.computer/prints
 
+## 0.26.2
+
+### Patch Changes
+
+- Changes since 0.26.1:
+
+  - fix(caps): keep menu portals out of content layout
+  - fix(prints): keep inspector frame outside its scroller
+  - fix(prints): fill gallery rows to a level edge
+  - fix(prints): center gallery pagination
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/caps@0.21.1
+  - @fungi.computer/parakeet@0.22.17
+
 ## 0.26.1
 
 ### Patch Changes

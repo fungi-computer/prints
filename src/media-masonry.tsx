@@ -1,15 +1,9 @@
 // Retained from Botanical 73713b32490253a1cc9f160e74f232830a7d3683.
+import { createIntervalTree } from "masonic";
 import {
-  createPositioner,
-  type RenderComponentProps,
-  useMasonry,
-} from "masonic";
-import {
-  type HTMLAttributes,
   lazy,
   memo,
   Suspense,
-  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -92,26 +86,18 @@ export type MediaMasonryItem = {
 const MASONRY_GAP = 8;
 const MASONRY_FALLBACK_WIDTH = 320;
 
-// ─────────────────────────────────────────────────────────────────────
-// Pure layout — MASONRY (masonic's positioner = the layout engine; zero
-// hover mutation — the wall NEVER re-packs on hover). The wall's layout +
-// virtualization are MASONIC'S OWN now (createPositioner + useMasonry in
-// MediaMasonryWall) — the hand-rolled masonryBands banding and its pure
-// computeMasonryLayout wrapper are GONE: BAND_HEIGHT_CAP split rows
-// mid-flow → random visual gaps. What stays pure here is the corner-shove
-// column rule. Covered by media-gallery.test.mjs.
-// ─────────────────────────────────────────────────────────────────────
+// The responsive count sets row density. Whole images share each row's
+// height and divide its width by aspect, including the final row. Masonic's
+// interval tree owns viewport lookup; flat keyed cells keep visit state.
 
 /** A sparse wall has at most this many tiles. */
 const SPARSE_TILE_LIMIT = 4;
 /** Below this pane width the wall is a phone's. */
 const PHONE_WIDTH = 640;
 
-/** The corner-shove rule: column count scales with BOTH the wall width AND
- *  the tile count — sparse sets span FEWER columns so a handful of images
- *  fills the width deliberately (Krea rhythm): one tile uses one column, two use
- *  two, three or four use three on a wide pane (two on a narrow one, one on a
- *  phone, full-width); a full wall uses four, three or two as the pane allows.
+/** Desired row density scales with the pane and image count. Sparse sets
+ *  use fewer images per row; the row owner shares a short final row across
+ *  its neighbours so every row fills the width.
  *
  *  COLS_3_FLOOR (Levi 2026-08-24) — the pane at an EVEN split of a MacBook
  *  Air 13" (1440 logical), rail accounted: 720 - 64 (w-16). Derived, not
@@ -119,7 +105,7 @@ const PHONE_WIDTH = 640;
  *  rail is taken. The wall measures its own region, so this is the real
  *  pane width at the 50/50 split. */
 const COLS_3_FLOOR = 720 - 64; // 656
-export function masonryColumnCount(itemCount: number, width: number): number {
+export function galleryRowCapacity(itemCount: number, width: number): number {
   if (itemCount <= 0 || !Number.isFinite(width) || width <= 0) return 0;
   if (itemCount === 1) return 1;
   if (itemCount <= SPARSE_TILE_LIMIT) {
@@ -478,21 +464,6 @@ function TileMenu({
   );
 }
 
-/** The grid element — useMasonry renders the wall's container AS this
- *  component, so the grid keeps its data-media-grid receipt (masonic owns
- *  the container style: position/width + height = the virtual total). */
-const MediaMasonryGrid = memo(function MediaMasonryGrid({
-  children,
-  style,
-  ...rest
-}: HTMLAttributes<HTMLDivElement>): React.JSX.Element {
-  return (
-    <div data-media-grid {...rest} style={style}>
-      {children}
-    </div>
-  );
-});
-
 export type MediaFocus = {
   key: string;
   requestId: string;
@@ -536,83 +507,88 @@ function useMediaRegionBox(
 
 function useMediaRegionScroll(scrollRef: MediaScrollRef) {
   const [scrollTop, setScrollTop] = useState(0);
-  const [isScrolling, setIsScrolling] = useState(false);
   useEffect(() => {
     const element = scrollRef.current;
     if (!element) return;
-    let timer: null | ReturnType<typeof setTimeout> = null;
     const onScroll = () => {
       setScrollTop(element.scrollTop);
-      setIsScrolling(true);
-      if (timer !== null) clearTimeout(timer);
-      timer = setTimeout(() => {
-        setIsScrolling(false);
-      }, 150);
     };
     element.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       element.removeEventListener("scroll", onScroll);
-      if (timer !== null) clearTimeout(timer);
     };
   }, [scrollRef]);
-  return { isScrolling, scrollTop };
+  return scrollTop;
 }
 
-/** Whole-pixel tile height: fractional heights leave 1px seams between
- *  stacked tiles once Masonic accumulates them into positions. */
-function tileHeight(width: number, item: MediaMasonryItem): number {
-  const aspect = item.height > 0 ? item.width / item.height : 1;
-  return Math.round(width / aspect);
+function mediaAspect(item: MediaMasonryItem): number {
+  const aspect = item.width / item.height;
+  return Number.isFinite(aspect) && aspect > 0 ? aspect : 1;
 }
 
-/** One picture shows whole: its column narrows to the window-high aspect
- *  box and the grid centres it, so no crop and no empty card. */
-function wallColumnWidth(
-  items: MediaMasonryItem[],
-  width: number,
-  columnCount: number,
-  regionHeight: number,
-): number {
-  const full = Math.floor(
-    (width - (columnCount - 1) * MASONRY_GAP) / columnCount,
-  );
-  const only = items.length === 1 ? items[0] : undefined;
-  if (!only || regionHeight <= 0) return full;
-  const aspect = only.height > 0 ? only.width / only.height : 1;
-  return Math.max(1, Math.min(full, Math.floor(regionHeight * aspect)));
-}
-
-function useMediaWallPositioner(
+/** Full rows in gallery order, with no lonely final tile when rows can share.
+ * Geometry and viewport lookup have one owner; media and its visit state stay
+ * keyed by the original item, independent of row boundaries. */
+function useMediaRows(
   items: MediaMasonryItem[],
   paneWidth: number,
   paneHeight: number,
 ) {
-  // A Library wall keeps two columns on a phone however few prints a folder holds.
-  const library = items.some((item) => item.select !== undefined);
-  const columnCount = Math.max(
-    1,
-    masonryColumnCount(items.length, paneWidth),
-    library && items.length >= 2 ? 2 : 1,
-  );
-  const width = paneWidth - 2 * MASONRY_GAP;
-  const regionHeight = paneHeight - 2 * MASONRY_GAP;
   return useMemo(() => {
-    const columnWidth = wallColumnWidth(
-      items,
-      width,
-      columnCount,
-      regionHeight,
+    const library = items.some((item) => item.select !== undefined);
+    const fullWidth = Math.max(1, paneWidth - 2 * MASONRY_GAP);
+    const columns = Math.min(
+      Math.max(
+        1,
+        galleryRowCapacity(items.length, paneWidth),
+        library && items.length >= 2 ? 2 : 1,
+      ),
+      Math.max(1, Math.floor((fullWidth + MASONRY_GAP) / (MASONRY_GAP + 1))),
     );
-    // Keep one Masonic owner across scroll renders. A changed item set or
-    // width starts fresh, including when removing items also changes columns.
-    const positioner = createPositioner(columnCount, columnWidth, MASONRY_GAP);
-    if (columnWidth > 0) {
-      items.forEach((item, index) => {
-        positioner.set(index, tileHeight(columnWidth, item));
+    const only = items.length === 1 ? items[0] : undefined;
+    const width =
+      only && paneHeight > 2 * MASONRY_GAP
+        ? Math.max(
+            1,
+            Math.min(
+              fullWidth,
+              Math.floor((paneHeight - 2 * MASONRY_GAP) * mediaAspect(only)),
+            ),
+          )
+        : fullWidth;
+    const rowCount = Math.ceil(items.length / columns);
+    const perRow = rowCount ? Math.floor(items.length / rowCount) : 0;
+    const extra = rowCount ? items.length % rowCount : 0;
+    const boxes: {
+      top: number;
+      left: number;
+      width: number;
+      height: number;
+    }[] = [];
+    const intervals = createIntervalTree();
+    let top = 0;
+    let start = 0;
+    for (let row = 0; row < rowCount; row += 1) {
+      const count = perRow + (row < extra ? 1 : 0);
+      const group = items.slice(start, start + count);
+      const aspect = group.reduce((sum, item) => sum + mediaAspect(item), 0);
+      const available = Math.max(1, width - (count - 1) * MASONRY_GAP);
+      const height = Math.max(1, Math.round(available / aspect));
+      let left = 0;
+      group.forEach((item, offset) => {
+        const cellWidth =
+          offset === count - 1
+            ? width - left
+            : (available * mediaAspect(item)) / aspect;
+        boxes.push({ top, left, width: cellWidth, height });
+        intervals.insert(top, top + height, start + offset);
+        left += cellWidth + MASONRY_GAP;
       });
+      start += count;
+      top += height + MASONRY_GAP;
     }
-    return positioner;
-  }, [items, width, columnCount, regionHeight]);
+    return { boxes, intervals, height: Math.max(0, top - MASONRY_GAP), width };
+  }, [items, paneWidth, paneHeight]);
 }
 
 /** Each virtual cell preserves the image's aspect ratio. */
@@ -622,11 +598,12 @@ const SHORT_TILE_PX = 132;
 const WallCell = memo(function WallCell({
   data,
   width,
+  height,
 }: {
   data: MediaMasonryItem;
   width: number;
+  height: number;
 }): React.JSX.Element {
-  const height = tileHeight(width, data);
   return (
     <div
       data-media-tile={data.key}
@@ -638,7 +615,7 @@ const WallCell = memo(function WallCell({
   );
 });
 
-/** Focus only a mounted, ready tile; Masonic may still be mounting it. */
+/** Focus only a mounted, ready tile; its virtual row may still be mounting. */
 function focusGalleryTile(viewport: HTMLDivElement, key: string): boolean {
   const tile = Array.from(
     viewport.querySelectorAll<HTMLElement>("[data-media-tile]"),
@@ -666,7 +643,7 @@ function restoreGalleryTileFocus(
   }
 }
 
-/** Reveal Masonic's tile position inside the gallery's own viewport. */
+/** Reveal a row tile inside the gallery's own viewport. */
 function revealGalleryTile(
   viewport: HTMLDivElement,
   grid: Element,
@@ -686,7 +663,7 @@ function revealGalleryTile(
   return top;
 }
 
-/** Masonic owns placement; the image region owns its scrolling viewport. */
+/** Full rows own placement; the image region owns its scrolling viewport. */
 const MediaMasonryWall = memo(function MediaMasonryWall({
   items,
   scrollRef,
@@ -702,10 +679,8 @@ const MediaMasonryWall = memo(function MediaMasonryWall({
   // aspect. A lone picture is the only wall that is centred and fitted to the
   // window; every other wall starts at the top, newest first.
   const sole = items.length === 1 && regionBox.height > 0;
-  const wallWidth = width - 2 * MASONRY_GAP;
-  const wallHeight = regionBox.height - 2 * MASONRY_GAP;
-  const wallPositioner = useMediaWallPositioner(items, width, regionBox.height);
-  const { isScrolling, scrollTop } = useMediaRegionScroll(scrollRef);
+  const layout = useMediaRows(items, width, regionBox.height);
+  const scrollTop = useMediaRegionScroll(scrollRef);
   const knownTiles = useRef(new Set<string>());
   const focusedRequest = useRef<string | null>(null);
   const focusedWidth = useRef<number | null>(null);
@@ -715,7 +690,7 @@ const MediaMasonryWall = memo(function MediaMasonryWall({
     if (alreadyFocused && focusedWidth.current === width) return;
     const viewport = scrollRef.current;
     const index = items.findIndex((item) => item.key === focus.key);
-    const position = wallPositioner.get(index);
+    const position = index < 0 ? undefined : layout.boxes.at(index);
     if (!viewport || !position || regionBox.height === 0) return;
     const grid = viewport.querySelector("[data-media-grid]");
     if (!grid) return;
@@ -733,15 +708,7 @@ const MediaMasonryWall = memo(function MediaMasonryWall({
     } else {
       viewport.scrollTo({ top, behavior: "instant" });
     }
-  }, [
-    focus,
-    items,
-    regionBox.height,
-    scrollRef,
-    scrollTop,
-    wallPositioner,
-    width,
-  ]);
+  }, [focus, items, regionBox.height, scrollRef, scrollTop, layout, width]);
 
   useEffect(() => {
     const viewport = scrollRef.current;
@@ -754,8 +721,8 @@ const MediaMasonryWall = memo(function MediaMasonryWall({
     );
     knownTiles.current = new Set(items.map((item) => item.key));
     if (index < 0) return;
-    // Use Masonic's position even when virtualization hasn't mounted the tile.
-    const tile = wallPositioner.get(index);
+    // Use the row's position even when virtualization hasn't mounted the tile.
+    const tile = layout.boxes.at(index);
     const grid = viewport.querySelector("[data-media-grid]");
     if (!tile || !grid) return;
     const offset =
@@ -779,26 +746,45 @@ const MediaMasonryWall = memo(function MediaMasonryWall({
         ? "instant"
         : "smooth",
     });
-  }, [items, regionBox.width, regionBox.height, scrollRef, wallPositioner]);
+  }, [items, regionBox.width, regionBox.height, scrollRef, layout]);
 
-  const renderCell = useCallback(
-    ({ data, width: cellWidth }: RenderComponentProps<MediaMasonryItem>) => (
-      <WallCell data={data} width={cellWidth} />
-    ),
-    [],
+  const visible: number[] = [];
+  const height = regionBox.height || MASONRY_FALLBACK_WIDTH;
+  layout.intervals.search(
+    Math.max(0, scrollTop - height),
+    scrollTop + 2 * height,
+    (index) => {
+      visible.push(index);
+    },
   );
-
-  const wall = useMasonry({
-    as: MediaMasonryGrid,
-    height: regionBox.height,
-    isScrolling,
-    itemKey: (item) => item.key,
-    items,
-    overscanBy: 2,
-    positioner: wallPositioner,
-    render: renderCell,
-    scrollTop,
-  });
+  visible.sort((a, b) => a - b);
+  const wall = (
+    <div
+      data-media-grid
+      role="grid"
+      style={{ position: "relative", height: layout.height, width: "100%" }}
+    >
+      {visible.map((index) => {
+        const item = items.at(index);
+        const box = layout.boxes.at(index);
+        if (!item || !box) return null;
+        return (
+          <div
+            key={item.key}
+            role="gridcell"
+            style={{
+              position: "absolute",
+              top: box.top,
+              left: box.left,
+              width: box.width,
+            }}
+          >
+            <WallCell data={item} width={box.width} height={box.height} />
+          </div>
+        );
+      })}
+    </div>
+  );
   // One stable wrapper keeps tiles mounted as the count changes.
   return (
     <div
@@ -818,9 +804,7 @@ const MediaMasonryWall = memo(function MediaMasonryWall({
     >
       <div
         style={{
-          width: sole
-            ? wallColumnWidth(items, wallWidth, 1, wallHeight)
-            : "100%",
+          width: sole ? layout.width : "100%",
         }}
       >
         {wall}
