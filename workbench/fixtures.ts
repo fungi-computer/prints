@@ -191,6 +191,8 @@ export type CaptureOptions = {
   finishGeneration?: () => Promise<void>;
   /** Controlled Computer response availability for loading/error stories. */
   beforeRead?: (path: string) => Promise<void>;
+  /** Hold real directory reads while a browser proof receives new prints. */
+  beforeList?: (path: string, limit: number) => Promise<void>;
 };
 /** The fixture host's price list: video and music by the second, speech by the 100 characters, images flat. */
 function fixturePrice(
@@ -1106,7 +1108,8 @@ export function createPrintsFixture(
   });
   if (opt.computerSelected !== false) {
     register(computerList, {
-      list: ({ path, limit, offset }) => {
+      list: async ({ path, limit, offset }) => {
+        await opt.beforeList?.(path, limit);
         if (scenario === "gallery-loading" && limit !== 1)
           return new Promise<{
             path: string;

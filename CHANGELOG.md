@@ -1,5 +1,16 @@
 # @fungi.computer/prints
 
+## 0.26.3
+
+### Patch Changes
+
+- Changes since 0.26.2:
+
+  - fix(prints): let explicit gallery reveals finish before anchoring
+  - fix(prints): retain one print through successive preview decodes
+  - fix(prints): preserve the live viewport through preview decoding
+  - fix(prints): preserve gallery paging through arriving prints
+
 ## 0.26.2
 
 ### Patch Changes

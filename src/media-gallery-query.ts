@@ -69,6 +69,8 @@ export type GalleryEntry = {
   /** The library folder the file sits in, for All prints; absent at the root. */
   folder?: string;
 };
+const emptyCatalog: GalleryEntry[] = [];
+
 /**
  * The Library's one order: newest first, the path (a file's identity) as the
  * tiebreaker, compared by code unit so no locale can reorder two files with the
@@ -314,19 +316,44 @@ export function useMediaGallery(
     listing.error,
     fetchNextListingPage,
   ]);
-  // Nothing is shown until the listing is whole (or has failed), so a late
-  // page cannot slide files in above ones already on screen.
+  // Offset pages are not a display order. Keep the last complete catalog while
+  // refreshing, then reconcile its revealed identities against the new order.
   const listingWhole = !listing.hasNextPage || listing.error !== null;
-  const ordered = useMemo(
+  const catalog = useMemo(
     () =>
       listingOptions.enabled && listing.data && listingWhole
         ? orderLibraryEntries(listing.data.pages)
-        : [],
+        : null,
     [listing.data, listingOptions.enabled, listingWhole],
   );
   const revealKey = `${computerId ?? ""}|${sourceKey(source) ?? ""}`;
-  const [revealed, setRevealed] = useState({ key: revealKey, count: pageSize });
-  const revealedCount = revealed.key === revealKey ? revealed.count : pageSize;
+  const [revealed, setRevealed] = useState<{
+    key: string;
+    count: number;
+    catalog: GalleryEntry[];
+  }>(() => ({ key: revealKey, count: pageSize, catalog: emptyCatalog }));
+  const previous = revealed.key === revealKey ? revealed : null;
+  const ordered = listingOptions.enabled
+    ? (catalog ?? previous?.catalog ?? emptyCatalog)
+    : emptyCatalog;
+  const admitted = new Set(
+    previous?.catalog.slice(0, previous.count).map((entry) => entry.path),
+  );
+  // Incoming prints may join above or among revealed ones; they never consume
+  // the allowance that already made an older print reachable.
+  const revealedCount = Math.max(
+    previous?.count ?? pageSize,
+    ordered.reduce(
+      (end, entry, index) => (admitted.has(entry.path) ? index + 1 : end),
+      0,
+    ),
+  );
+  if (
+    revealed.key !== revealKey ||
+    revealed.catalog !== ordered ||
+    revealed.count !== revealedCount
+  )
+    setRevealed({ key: revealKey, count: revealedCount, catalog: ordered });
   const entries = useMemo(
     () => ordered.slice(0, revealedCount),
     [ordered, revealedCount],
@@ -411,7 +438,12 @@ export function useMediaGallery(
     },
     loadMore: () => {
       if (hasHidden)
-        setRevealed({ key: revealKey, count: revealedCount + pageSize });
+        setRevealed((current) => ({
+          key: revealKey,
+          catalog: ordered,
+          count:
+            (current.key === revealKey ? current.count : pageSize) + pageSize,
+        }));
     },
   };
 }

@@ -2731,10 +2731,10 @@ export function MediaPane({
                   <div className="prints-gallery-pagination">
                     <Button
                       variant="ghost"
-                      disabled={gallery.loading}
+                      disabled={!gallery.nextPageReady}
                       onClick={gallery.loadMore}
                     >
-                      {gallery.loading ? "Loading images…" : "Load more images"}
+                      Load more images
                     </Button>
                   </div>
                 )}

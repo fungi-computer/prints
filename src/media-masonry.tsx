@@ -202,7 +202,7 @@ const TileBody = memo(function TileBody({
         <div
           className="block h-full w-full overflow-hidden bg-base-200"
           data-media-failed
-          title={item.path}
+          aria-label={item.path.split("/").at(-1) ?? item.path}
         >
           <GenerationFrame
             status="failed"
@@ -246,7 +246,7 @@ const TileBody = memo(function TileBody({
               item.onInfo();
             }
           }}
-          title={item.path}
+          aria-label={item.path.split("/").at(-1) ?? item.path}
         >
           {/* Media fills the tile edge to edge; the selection ring sits inside it. */}
           <div
@@ -373,7 +373,7 @@ function TileLibraryMarks({
   return (
     <>
       {isAudioPath(item.path) && item.url !== "" ? (
-        <AudioTilePlay title={item.path} />
+        <AudioTilePlay title={item.path.split("/").at(-1) ?? item.path} />
       ) : null}
       <div
         className="prints-tile-mark"
@@ -505,19 +505,40 @@ function useMediaRegionBox(
   return regionBox;
 }
 
-function useMediaRegionScroll(scrollRef: MediaScrollRef) {
+function useMediaRegionScroll(
+  scrollRef: MediaScrollRef,
+  revealTarget: { current: number | null },
+) {
   const [scrollTop, setScrollTop] = useState(0);
   useEffect(() => {
     const element = scrollRef.current;
     if (!element) return;
     const onScroll = () => {
-      setScrollTop(element.scrollTop);
+      const position = element.scrollTop;
+      if (revealTarget.current === position) revealTarget.current = null;
+      setScrollTop(position);
     };
+    const finishReveal = () => {
+      revealTarget.current = null;
+    };
+    // Native completion handles interrupted smooth scrolling too. Reaching
+    // the target or user input also releases it on browsers without scrollend.
+    const finishEvents = [
+      "scrollend",
+      "wheel",
+      "touchstart",
+      "pointerdown",
+      "keydown",
+    ];
     element.addEventListener("scroll", onScroll, { passive: true });
+    for (const event of finishEvents)
+      element.addEventListener(event, finishReveal, { passive: true });
     return () => {
       element.removeEventListener("scroll", onScroll);
+      for (const event of finishEvents)
+        element.removeEventListener(event, finishReveal);
     };
-  }, [scrollRef]);
+  }, [scrollRef, revealTarget]);
   return scrollTop;
 }
 
@@ -663,6 +684,15 @@ function revealGalleryTile(
   return top;
 }
 
+function newGalleryReservationIndex(
+  items: MediaMasonryItem[],
+  known: ReadonlySet<string>,
+): number {
+  return items.findIndex(
+    (item) => isGalleryReservation(item) && !known.has(item.key),
+  );
+}
+
 /** Full rows own placement; the image region owns its scrolling viewport. */
 const MediaMasonryWall = memo(function MediaMasonryWall({
   items,
@@ -680,14 +710,84 @@ const MediaMasonryWall = memo(function MediaMasonryWall({
   // window; every other wall starts at the top, newest first.
   const sole = items.length === 1 && regionBox.height > 0;
   const layout = useMediaRows(items, width, regionBox.height);
-  const scrollTop = useMediaRegionScroll(scrollRef);
+  const revealTarget = useRef<number | null>(null);
+  const scrollTop = useMediaRegionScroll(scrollRef, revealTarget);
   const knownTiles = useRef(new Set<string>());
   const focusedRequest = useRef<string | null>(null);
   const focusedWidth = useRef<number | null>(null);
+  const previousWall = useRef<{
+    items: MediaMasonryItem[];
+    layout: typeof layout;
+    width: number;
+    height: number;
+    position: number;
+    anchor: string | null;
+  } | null>(null);
+  useLayoutEffect(() => {
+    const previous = previousWall.current;
+    const viewport = scrollRef.current;
+    const position = viewport?.scrollTop ?? 0;
+    const snapshot: NonNullable<typeof previousWall.current> = {
+      items,
+      layout,
+      width,
+      height: regionBox.height,
+      position,
+      anchor: null,
+    };
+    previousWall.current = snapshot;
+    const grid = viewport?.querySelector("[data-media-grid]");
+    if (
+      !previous ||
+      !viewport ||
+      !grid ||
+      position <= 0 ||
+      revealTarget.current !== null ||
+      previous.width !== width ||
+      previous.height !== regionBox.height ||
+      (focus && focusedRequest.current !== focus.requestId) ||
+      newGalleryReservationIndex(items, knownTiles.current) >= 0
+    )
+      return;
+    const offset =
+      grid.getBoundingClientRect().top -
+      viewport.getBoundingClientRect().top +
+      position;
+    // Keep one print through a sequence of decodes. A user scroll chooses a
+    // new anchor; our own adjustment is already recorded before its event fires.
+    const held =
+      Math.abs(previous.position - position) < 1 ? previous.anchor : null;
+    let anchor =
+      held === null
+        ? -1
+        : previous.items.findIndex((item) => item.key === held);
+    if (anchor < 0) {
+      previous.layout.boxes.forEach((box, index) => {
+        if (
+          box.top + offset < position + viewport.clientHeight &&
+          box.top + box.height + offset > position
+        )
+          anchor = index;
+      });
+    }
+    const old = previous.layout.boxes.at(anchor);
+    const key = previous.items.at(anchor)?.key;
+    const index =
+      key === undefined ? -1 : items.findIndex((item) => item.key === key);
+    const next = index < 0 ? undefined : layout.boxes.at(index);
+    if (anchor < 0 || !old || !next || key === undefined) return;
+    snapshot.anchor = key;
+    if (previous.layout === layout) return;
+    const top = position + next.top - old.top;
+    if (Math.abs(viewport.scrollTop - top) > 0.5)
+      viewport.scrollTo({ top, behavior: "instant" });
+    snapshot.position = viewport.scrollTop;
+  }, [items, layout, width, regionBox.height, scrollRef, scrollTop, focus]);
   useEffect(() => {
     if (!focus) return;
     const alreadyFocused = focusedRequest.current === focus.requestId;
     if (alreadyFocused && focusedWidth.current === width) return;
+    revealTarget.current = null;
     const viewport = scrollRef.current;
     const index = items.findIndex((item) => item.key === focus.key);
     const position = index < 0 ? undefined : layout.boxes.at(index);
@@ -716,9 +816,7 @@ const MediaMasonryWall = memo(function MediaMasonryWall({
     // Initial directory reads don't navigate. Only newly admitted reservations
     // do; progress, completion, retries and resize keep the user's position.
     // The wall is newest first, so the first new reservation is the newest.
-    const index = items.findIndex(
-      (item) => isGalleryReservation(item) && !knownTiles.current.has(item.key),
-    );
+    const index = newGalleryReservationIndex(items, knownTiles.current);
     knownTiles.current = new Set(items.map((item) => item.key));
     if (index < 0) return;
     // Use the row's position even when virtualization hasn't mounted the tile.
@@ -740,8 +838,13 @@ const MediaMasonryWall = memo(function MediaMasonryWall({
     )
       return;
     // The newest tile leads the wall: bring it to the top edge, not the middle.
+    const revealTop = Math.min(
+      Math.max(0, top - MASONRY_GAP),
+      Math.max(0, viewport.scrollHeight - viewport.clientHeight),
+    );
+    revealTarget.current = viewport.scrollTop === revealTop ? null : revealTop;
     viewport.scrollTo({
-      top: Math.max(0, top - MASONRY_GAP),
+      top: revealTop,
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
         ? "instant"
         : "smooth",

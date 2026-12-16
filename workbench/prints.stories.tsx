@@ -1,3 +1,7 @@
+import {
+  createPagingArrivalControl,
+  PagingArrivalControls,
+} from "./paging-arrivals.fixture.js";
 import { correlationKey } from "@fungi.computer/cairn";
 import type { StoryDefault } from "@ladle/react";
 import { createQueryClient } from "@fungi.computer/agar/query";
@@ -26,6 +30,7 @@ function Workbench({
   wall,
   longInfo,
   characterVoices,
+  pagingArrivals,
 }: {
   fail?: CaptureOptions["fail"];
   favoritesFail?: boolean;
@@ -34,6 +39,7 @@ function Workbench({
   wall?: boolean;
   longInfo?: boolean;
   characterVoices?: boolean;
+  pagingArrivals?: boolean;
   quoteUrl?: string;
   scenario: Parameters<typeof createPrintsFixture>[0] | "disconnected";
   generationDelayMs?: number;
@@ -41,6 +47,9 @@ function Workbench({
   finishGeneration?: CaptureOptions["finishGeneration"];
   mediaSetup?: CaptureOptions["mediaSetup"];
 }) {
+  const [incoming] = useState(() =>
+    pagingArrivals ? createPagingArrivalControl() : null,
+  );
   const [navigation, setNavigation] = useState("");
   const [imageReads, setImageReads] = useState(0);
   const [download, setDownload] = useState("");
@@ -85,6 +94,10 @@ function Workbench({
     if (quoteUrl !== undefined) options.quoteUrl = quoteUrl;
     if (favoritesFail !== undefined) options.favoritesFail = favoritesFail;
     if (beforeRead !== undefined) options.beforeRead = beforeRead;
+    if (incoming) {
+      options.beforeList = incoming.beforeList;
+      options.beforeRead = incoming.beforeRead;
+    }
     if (finishGeneration !== undefined)
       options.finishGeneration = finishGeneration;
     if (scenario === "viewer-images") {
@@ -114,6 +127,13 @@ function Workbench({
           <MediaPane connection={connection} />
         </QueryClientProvider>
         {statusBar.bar}
+        {incoming && connection ? (
+          <PagingArrivalControls
+            app={connection.app}
+            client={client}
+            control={incoming}
+          />
+        ) : null}
       </div>
     </div>
   );
@@ -393,3 +413,8 @@ export function GillNavigate() {
     </div>
   );
 }
+
+/** External Computer writes arrive while the user is browsing older pages. */
+export const PagingArrivals = () => (
+  <Workbench scenario="studio" imageCopies={20} pagingArrivals />
+);
