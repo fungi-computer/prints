@@ -332,211 +332,214 @@ export function PrintInfoDrawer({
     };
   }, []);
   return (
-    <Surface
-      ref={panel}
-      className="prints-info-drawer"
-      role="region"
-      aria-label={`${mediaKindLabel(image.file.name)} information`}
-      tabIndex={-1}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") {
-          event.stopPropagation();
-          onClose();
-        }
-      }}
-    >
-      <div className="flex items-center justify-between gap-sm">
-        <div className="prints-info-title">
-          <h2 className="text-base font-semibold" title={image.file.name}>
-            {image.file.name.replace(/\.[^.]+$/, "")}
-          </h2>
-          <span className="prints-info-subtitle">
-            {details
-              ? `${kindNames[details.print.kind]} · ${madeAt.format(details.print.createdAt)}`
-              : `${mediaKindLabel(image.file.name)} info`}
-          </span>
-        </div>
-        <IconButton
-          className="prints-info-close"
-          aria-label="Close image information"
-          icon={<X />}
-          onClick={onClose}
-        />
-      </div>
+    <Surface className="prints-info-drawer">
       <div
-        className="prints-info-actions"
-        role="group"
-        aria-label="Image actions"
+        ref={panel}
+        className="prints-info-scroll"
+        role="region"
+        aria-label={`${mediaKindLabel(image.file.name)} information`}
+        tabIndex={-1}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.stopPropagation();
+            onClose();
+          }
+        }}
       >
-        {lineage && image.source.kind === "computer" ? (
-          <>
-            {editedFrom === null ? (
-              <KeycapButton
-                label="Reuse"
-                icon={<RotateCcw />}
-                disabled={style.isPending}
-                onClick={() => {
-                  refuse(onIterate("reuse", lineage));
-                }}
-              />
-            ) : null}
-            {lineage.kind === "audio" ? null : (
-              <KeycapButton
-                label="Remix"
-                icon={<Shuffle />}
-                disabled={style.isPending}
-                onClick={() => {
-                  refuse(onIterate("remix", lineage));
-                }}
-              />
-            )}
-            {canAnimate && lineage.kind === "image" ? (
-              <KeycapButton
-                label="Animate"
-                icon={<Clapperboard />}
-                disabled={style.isPending}
-                onClick={() => {
-                  refuse(onIterate("animate", lineage));
-                }}
-              />
-            ) : null}
-          </>
-        ) : null}
-        {library ? (
-          <>
-            <KeycapButton
-              label={library.favorite ? "Unfavorite" : "Favorite"}
-              icon={<Heart />}
-              onClick={library.onToggleFavorite}
-            />
-            {library.onMove ? (
-              <KeycapButton
-                label="Move to…"
-                icon={<FolderInput />}
-                onClick={library.onMove}
-              />
-            ) : null}
-          </>
-        ) : null}
-        {download}
-      </div>
-      {operations &&
-      details?.print.kind === "image" &&
-      image.source.kind === "computer" ? (
-        <PrintOperationsPanel
-          models={models}
-          source={{
-            computerId: image.source.computerId,
-            path: image.source.path,
-            width: image.width,
-            height: image.height,
-          }}
-          operations={operations}
-        />
-      ) : null}
-      {/* Actions lead: the facts and Share are for reading after, below them. */}
-      <DataList density="compact" className="prints-info-facts">
-        <Fact icon={FileImage} label="File">
-          <FileName name={image.file.name} />
-        </Fact>
-        {isAudioPath(image.file.name) ? null : (
-          <Fact icon={Ruler} label="Size">
-            {image.width} × {image.height} ·{" "}
-            {aspectOf(image.width, image.height)}
-          </Fact>
-        )}
-        {style.data?.style && !isAudioPath(image.file.name) ? (
-          <Fact icon={Palette} label="Style">
-            {style.data.style}
-          </Fact>
-        ) : null}
-        {details && editedFrom === null ? (
-          <Fact icon={MessageSquareText} label="Prompt">
-            <PromptText
-              prompt={details.typed.prompt}
-              references={details.references.map(
-                (reference, index): ReferenceOption => ({
-                  // A stored prompt names its references by attach order.
-                  number: index + 1,
-                  name: reference.path.split("/").at(-1) ?? reference.path,
-                  url: thumbnailOf(reference)?.url,
-                }),
+        <div className="flex items-center justify-between gap-sm">
+          <div className="prints-info-title">
+            <h2 className="text-base font-semibold" title={image.file.name}>
+              {image.file.name.replace(/\.[^.]+$/, "")}
+            </h2>
+            <span className="prints-info-subtitle">
+              {details
+                ? `${kindNames[details.print.kind]} · ${madeAt.format(details.print.createdAt)}`
+                : `${mediaKindLabel(image.file.name)} info`}
+            </span>
+          </div>
+          <IconButton
+            className="prints-info-close"
+            aria-label="Close image information"
+            icon={<X />}
+            onClick={onClose}
+          />
+        </div>
+        <div
+          className="prints-info-actions"
+          role="group"
+          aria-label="Image actions"
+        >
+          {lineage && image.source.kind === "computer" ? (
+            <>
+              {editedFrom === null ? (
+                <KeycapButton
+                  label="Reuse"
+                  icon={<RotateCcw />}
+                  disabled={style.isPending}
+                  onClick={() => {
+                    refuse(onIterate("reuse", lineage));
+                  }}
+                />
+              ) : null}
+              {lineage.kind === "audio" ? null : (
+                <KeycapButton
+                  label="Remix"
+                  icon={<Shuffle />}
+                  disabled={style.isPending}
+                  onClick={() => {
+                    refuse(onIterate("remix", lineage));
+                  }}
+                />
               )}
-            />
+              {canAnimate && lineage.kind === "image" ? (
+                <KeycapButton
+                  label="Animate"
+                  icon={<Clapperboard />}
+                  disabled={style.isPending}
+                  onClick={() => {
+                    refuse(onIterate("animate", lineage));
+                  }}
+                />
+              ) : null}
+            </>
+          ) : null}
+          {library ? (
+            <>
+              <KeycapButton
+                label={library.favorite ? "Unfavorite" : "Favorite"}
+                icon={<Heart />}
+                onClick={library.onToggleFavorite}
+              />
+              {library.onMove ? (
+                <KeycapButton
+                  label="Move to…"
+                  icon={<FolderInput />}
+                  onClick={library.onMove}
+                />
+              ) : null}
+            </>
+          ) : null}
+          {download}
+        </div>
+        {operations &&
+        details?.print.kind === "image" &&
+        image.source.kind === "computer" ? (
+          <PrintOperationsPanel
+            models={models}
+            source={{
+              computerId: image.source.computerId,
+              path: image.source.path,
+              width: image.width,
+              height: image.height,
+            }}
+            operations={operations}
+          />
+        ) : null}
+        {/* Actions lead: the facts and Share are for reading after, below them. */}
+        <DataList density="compact" className="prints-info-facts">
+          <Fact icon={FileImage} label="File">
+            <FileName name={image.file.name} />
           </Fact>
-        ) : null}
-        {details ? (
-          <Fact icon={Cpu} label="Model">
-            <span data-print-model>
-              {recordedModel
-                ? modelName(recordedModel)
-                : `${details.print.model} (no longer available)`}
-            </span>
-          </Fact>
-        ) : null}
-        {details && editedFrom !== null ? (
-          <Fact icon={Wand2} label="Made from">
-            <span data-print-source>
-              {editedFrom.operation} of{" "}
-              {editedFrom.sourcePath.split("/").at(-1) ?? editedFrom.sourcePath}
-            </span>
-          </Fact>
-        ) : null}
-        {details && details.characters.length > 0 ? (
-          <Fact icon={Users} label="Characters">
-            <span data-print-characters>
-              {details.characters.map((name) => `@${name}`).join(", ")}
-            </span>
-          </Fact>
-        ) : null}
-        {details && details.references.length > 0 ? (
-          <Fact icon={Images} label="References">
-            <ul
-              className="prints-info-references"
-              data-print-references
-              aria-label={`${String(details.references.length)} references`}
-            >
-              {details.references.map((reference, index) => {
-                const name = reference.path.split("/").at(-1);
-                const thumbnail = thumbnailOf(reference);
-                return (
-                  <li
-                    key={`${String(index)}:${reference.path}`}
-                    title={reference.path}
-                  >
-                    {thumbnail ? <img src={thumbnail.url} alt="" /> : null}
-                    <span data-print-reference-name>{name}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          </Fact>
-        ) : null}
-        {details != null &&
-        details.print.kind !== "image" &&
-        details.print.durationSeconds != null ? (
-          <Fact icon={Clock} label="Duration">
-            <span data-print-duration>
-              {formatDuration(details.print.durationSeconds)}
-            </span>
-          </Fact>
-        ) : null}
-        {details?.print.source === "recorded" && cost !== null ? (
-          <Fact icon={CircleDollarSign} label="Cost">
-            <span data-print-cost>{cost}</span>
-          </Fact>
-        ) : null}
-        {details ? (
-          <Fact icon={Clock} label="Made">
-            {madeAt.format(details.print.createdAt)}
-          </Fact>
-        ) : null}
-        {app &&
-        details?.print.source === "recorded" &&
-        app.capabilities.has(mediaShare) ? (
-          <PrintShareRows app={app} printId={details.print.printId} />
-        ) : null}
-      </DataList>
+          {isAudioPath(image.file.name) ? null : (
+            <Fact icon={Ruler} label="Size">
+              {image.width} × {image.height} ·{" "}
+              {aspectOf(image.width, image.height)}
+            </Fact>
+          )}
+          {style.data?.style && !isAudioPath(image.file.name) ? (
+            <Fact icon={Palette} label="Style">
+              {style.data.style}
+            </Fact>
+          ) : null}
+          {details && editedFrom === null ? (
+            <Fact icon={MessageSquareText} label="Prompt">
+              <PromptText
+                prompt={details.typed.prompt}
+                references={details.references.map(
+                  (reference, index): ReferenceOption => ({
+                    // A stored prompt names its references by attach order.
+                    number: index + 1,
+                    name: reference.path.split("/").at(-1) ?? reference.path,
+                    url: thumbnailOf(reference)?.url,
+                  }),
+                )}
+              />
+            </Fact>
+          ) : null}
+          {details ? (
+            <Fact icon={Cpu} label="Model">
+              <span data-print-model>
+                {recordedModel
+                  ? modelName(recordedModel)
+                  : `${details.print.model} (no longer available)`}
+              </span>
+            </Fact>
+          ) : null}
+          {details && editedFrom !== null ? (
+            <Fact icon={Wand2} label="Made from">
+              <span data-print-source>
+                {editedFrom.operation} of{" "}
+                {editedFrom.sourcePath.split("/").at(-1) ??
+                  editedFrom.sourcePath}
+              </span>
+            </Fact>
+          ) : null}
+          {details && details.characters.length > 0 ? (
+            <Fact icon={Users} label="Characters">
+              <span data-print-characters>
+                {details.characters.map((name) => `@${name}`).join(", ")}
+              </span>
+            </Fact>
+          ) : null}
+          {details && details.references.length > 0 ? (
+            <Fact icon={Images} label="References">
+              <ul
+                className="prints-info-references"
+                data-print-references
+                aria-label={`${String(details.references.length)} references`}
+              >
+                {details.references.map((reference, index) => {
+                  const name = reference.path.split("/").at(-1);
+                  const thumbnail = thumbnailOf(reference);
+                  return (
+                    <li
+                      key={`${String(index)}:${reference.path}`}
+                      title={reference.path}
+                    >
+                      {thumbnail ? <img src={thumbnail.url} alt="" /> : null}
+                      <span data-print-reference-name>{name}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Fact>
+          ) : null}
+          {details != null &&
+          details.print.kind !== "image" &&
+          details.print.durationSeconds != null ? (
+            <Fact icon={Clock} label="Duration">
+              <span data-print-duration>
+                {formatDuration(details.print.durationSeconds)}
+              </span>
+            </Fact>
+          ) : null}
+          {details?.print.source === "recorded" && cost !== null ? (
+            <Fact icon={CircleDollarSign} label="Cost">
+              <span data-print-cost>{cost}</span>
+            </Fact>
+          ) : null}
+          {details ? (
+            <Fact icon={Clock} label="Made">
+              {madeAt.format(details.print.createdAt)}
+            </Fact>
+          ) : null}
+          {app &&
+          details?.print.source === "recorded" &&
+          app.capabilities.has(mediaShare) ? (
+            <PrintShareRows app={app} printId={details.print.printId} />
+          ) : null}
+        </DataList>
+      </div>
     </Surface>
   );
 }

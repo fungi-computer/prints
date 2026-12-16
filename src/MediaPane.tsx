@@ -2728,13 +2728,15 @@ export function MediaPane({
                   />
                 )}
                 {gallery.hasNextPage && (
-                  <Button
-                    variant="ghost"
-                    disabled={gallery.loading}
-                    onClick={gallery.loadMore}
-                  >
-                    {gallery.loading ? "Loading images…" : "Load more images"}
-                  </Button>
+                  <div className="prints-gallery-pagination">
+                    <Button
+                      variant="ghost"
+                      disabled={gallery.loading}
+                      onClick={gallery.loadMore}
+                    >
+                      {gallery.loading ? "Loading images…" : "Load more images"}
+                    </Button>
+                  </div>
                 )}
               </div>
             </ScrollArea>

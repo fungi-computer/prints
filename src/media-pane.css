@@ -45,6 +45,11 @@ body,
 .prints-prompt {
   min-width: 0;
 }
+.prints-gallery-pagination {
+  display: flex;
+  justify-content: center;
+  padding-block: var(--spacing-sm);
+}
 .prints-gallery-tile {
   position: relative;
   height: 100%;
@@ -533,12 +538,23 @@ span.prints-reference-role {
   flex: 0 0 var(--container-xs);
   min-width: 0;
   max-width: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* The Surface rim extends outside its box. Keep that frame out of the
+   scroll container, so decoration cannot create a horizontal scrollbar. */
+.prints-info-scroll {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
   overflow: auto;
   padding: var(--spacing-md);
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: var(--spacing-md);
+  border-radius: inherit;
   /* A taller panel scrolls: a thin bar always shows, and a soft shadow marks
      each edge that has more beyond it. */
   scrollbar-width: thin;
@@ -623,11 +639,13 @@ span.prints-reference-role {
     z-index: 5;
     flex: none;
     max-height: 70%;
-    padding: var(--spacing-sm) var(--spacing-md);
     /* A clear top edge: its own surface above the wall, never a seam in it. */
     border-top: 2px solid var(--color-base-300);
     border-radius: var(--radius-box) var(--radius-box) 0 0;
     box-shadow: 0 -10px 24px rgb(0 0 0 / 0.22);
+  }
+  .prints-info-scroll {
+    padding: var(--spacing-sm) var(--spacing-md);
   }
 }
 /* The sheet has the screen's lower part to itself: the composer steps aside

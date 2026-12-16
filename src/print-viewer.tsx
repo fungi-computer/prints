@@ -418,18 +418,20 @@ export function OriginalPrint({
       <Loader label="Loading original image" variant="bloom" />
     );
     return onClose ? (
-      <Surface
-        className="prints-info-drawer"
-        role="region"
-        aria-label="Image information"
-      >
-        <IconButton
-          aria-label="Close image information"
-          title="Close image information"
-          icon={<X />}
-          onClick={onClose}
-        />
-        {loading}
+      <Surface className="prints-info-drawer">
+        <div
+          className="prints-info-scroll"
+          role="region"
+          aria-label="Image information"
+        >
+          <IconButton
+            aria-label="Close image information"
+            title="Close image information"
+            icon={<X />}
+            onClick={onClose}
+          />
+          {loading}
+        </div>
       </Surface>
     ) : (
       loading
