@@ -1,0 +1,438 @@
+diff --git a/index.cjs b/index.cjs
+index 27d19da57e8a2d2e5be0aec4d9988f1fc28c1e3b..e083288bdb0235073b3a4e85b986353e35b9089b 100644
+--- a/index.cjs
++++ b/index.cjs
+@@ -2864,7 +2864,7 @@ async function readObjectLoose({ fs, gitdir, oid }) {
+  * @param {Buffer} source
+  * @returns {Buffer}
+  */
+-function applyDelta(delta, source) {
++function applyDelta(delta, source, budget) {
+   const reader = new BufferCursor(delta);
+   const sourceSize = readVarIntLE(reader);
+ 
+@@ -2874,8 +2874,12 @@ function applyDelta(delta, source) {
+     )
+   }
+   const targetSize = readVarIntLE(reader);
++  budget?.object(targetSize);
++  budget?.add(targetSize);
+   let target;
+ 
++  let operations = 1;
++  budget?.operations(operations);
+   const firstOp = readOp(reader, source);
+   // Speed optimization - return raw buffer if it's just single simple copy
+   if (firstOp.byteLength === targetSize) {
+@@ -2890,9 +2894,11 @@ function applyDelta(delta, source) {
+     let tell = firstOp.byteLength;
+ 
+     while (!reader.eof()) {
++      budget?.operations(++operations);
+       const op = readOp(reader, source);
+       chunks.push(op);
+       tell += op.byteLength;
++      budget?.object(tell);
+     }
+ 
+     if (targetSize !== tell) {
+@@ -3114,7 +3120,43 @@ function lengthBuffers(buffers) {
+ 
+ // My version of git-list-pack - roughly 15x faster than the original
+ 
+-async function listpack(stream, onData) {
++// Optional resource accounting for untrusted pack admission. Normal Git callers
++// retain their existing behavior. Check before retaining chunks or delta output.
++function packBudget(limits) {
++  if (!limits) return undefined
++  let total = 0;
++  const check = (resource, size, limit) => {
++    if (!Number.isSafeInteger(size) || size < 0 || size > limit) {
++      throw Object.assign(new Error(`Git pack ${resource} exceeds ${limit} bytes/items (observed ${size})`), {
++        code: 'PACK_RESOURCE_LIMIT', resource, limit, observed: size,
++      })
++    }
++  };
++  return {
++    object: size => check('object', size, limits.maxObjectBytes),
++    count: size => check('object count', size, limits.maxObjects),
++    depth: size => check('delta depth', size, limits.maxDepth),
++    operations: size => check('delta operation count', size, limits.maxDeltaOperations),
++    add(size) {
++      total += size;
++      check('inflated total', total, limits.maxInflatedBytes);
++    },
++    inflator() {
++      const inflator = new pako.Inflate({ chunkSize: 16384 });
++      const onData = inflator.onData;
++      let object = 0;
++      inflator.onData = chunk => {
++        object += chunk.length;
++        this.object(object);
++        this.add(chunk.length);
++        onData.call(inflator, chunk);
++      };
++      return inflator
++    },
++  }
++}
++
++async function listpack(stream, onData, budget) {
+   const reader = new StreamReader(stream);
+   let PACK = await reader.read(4);
+   PACK = PACK.toString('utf8');
+@@ -3130,13 +3172,15 @@ async function listpack(stream, onData) {
+ 
+   let numObjects = await reader.read(4);
+   numObjects = numObjects.readUInt32BE(0);
++  budget?.count(numObjects);
+   // If (for some godforsaken reason) this is an empty packfile, abort now.
+   if (numObjects < 1) return
+ 
+   while (!reader.eof() && numObjects--) {
+     const offset = reader.tell();
+     const { type, length, ofs, reference } = await parseHeader(reader);
+-    const inflator = new pako.Inflate();
++    budget?.object(length);
++    const inflator = budget ? budget.inflator() : new pako.Inflate();
+     while (!inflator.result) {
+       const chunk = await reader.chunk();
+       if (!chunk) break
+@@ -3212,7 +3256,13 @@ async function parseHeader(reader) {
+ 
+ let supportsDecompressionStream = false;
+ 
+-async function inflate(buffer) {
++async function inflate(buffer, budget) {
++  if (budget) {
++    const inflator = budget.inflator();
++    inflator.push(buffer, true);
++    if (inflator.err) throw new InternalError(`Pako error: ${inflator.msg}`)
++    return inflator.result
++  }
+   if (supportsDecompressionStream === null) {
+     supportsDecompressionStream = testDecompressionStream();
+   }
+@@ -3320,7 +3370,7 @@ class GitPackIndex {
+     })
+   }
+ 
+-  static async fromPack({ pack, getExternalRefDelta, onProgress }) {
++  static async fromPack({ pack, getExternalRefDelta, onProgress, budget }) {
+     const listpackTypes = {
+       1: 'commit',
+       2: 'tree',
+@@ -3376,7 +3426,7 @@ class GitPackIndex {
+           offset,
+         };
+       }
+-    });
++    }, budget);
+ 
+     // We need to know the lengths of the slices to compute the CRCs.
+     const offsetArray = Object.keys(offsetToObject).map(Number);
+@@ -3392,6 +3442,7 @@ class GitPackIndex {
+     // We don't have the hashes yet. But we can generate them using the .readSlice function!
+     const p = new GitPackIndex({
+       pack: Promise.resolve(pack),
++      budget,
+       packfileSha,
+       crcs,
+       hashes,
+@@ -3431,6 +3482,7 @@ class GitPackIndex {
+         offsets.set(oid, offset);
+         crcs[oid] = o.crc;
+       } catch (err) {
++        if (budget) throw err
+         continue
+       }
+     }
+@@ -3510,6 +3562,7 @@ class GitPackIndex {
+       return Object.assign({}, this.offsetCache[start])
+     }
+     this.readDepth++;
++    this.budget?.depth(this.readDepth);
+     const types = {
+       0b0010000: 'commit',
+       0b0100000: 'tree',
+@@ -3557,7 +3610,7 @@ class GitPackIndex {
+     }
+     // Handle undeltified objects
+     const buffer = raw.slice(reader.tell());
+-    object = Buffer.from(await inflate(buffer));
++    object = Buffer.from(await inflate(buffer, this.budget));
+     // Assert that the object length is as expected.
+     if (object.byteLength !== length) {
+       throw new InternalError(
+@@ -3565,7 +3618,7 @@ class GitPackIndex {
+       )
+     }
+     if (base) {
+-      object = Buffer.from(applyDelta(object, base));
++      object = Buffer.from(applyDelta(object, base, this.budget));
+     }
+     // Cache the result based on depth.
+     if (this.readDepth > 3) {
+@@ -12447,6 +12500,7 @@ async function hashBlob({ object }) {
+  * @returns {Promise<{oids: string[]}>}
+  */
+ async function _indexPack({
++  limits,
+   fs,
+   cache,
+   onProgress,
+@@ -12460,6 +12514,7 @@ async function _indexPack({
+     const getExternalRefDelta = oid => _readObject({ fs, cache, gitdir, oid });
+     const idx = await GitPackIndex.fromPack({
+       pack,
++      budget: packBudget(limits),
+       getExternalRefDelta,
+       onProgress,
+     });
+@@ -12505,6 +12560,7 @@ async function _indexPack({
+  *
+  */
+ async function indexPack({
++  limits,
+   fs,
+   onProgress,
+   dir,
+@@ -12521,6 +12577,7 @@ async function indexPack({
+     const fsp = new FileSystem(fs);
+     const updatedGitdir = await discoverGitdir({ fsp, dotgit: gitdir });
+     return await _indexPack({
++      limits,
+       fs: fsp,
+       cache,
+       onProgress,
+diff --git a/index.d.cts b/index.d.cts
+index 13f29761d332aec6d92850dcb371e1e1f277ed8d..a1fdc852fa1fe8249a9f686375bc30e6edf69881 100644
+--- a/index.d.cts
++++ b/index.d.cts
+@@ -1820,6 +1820,7 @@ export function hashBlob({ object }: {
+  *
+  */
+ export function indexPack({ fs, onProgress, dir, gitdir, filepath, cache, }: {
++    limits?: { maxObjectBytes: number; maxInflatedBytes: number; maxObjects: number; maxDepth: number; maxDeltaOperations: number };
+     fs: FsClient;
+     onProgress?: ProgressCallback | undefined;
+     dir: string;
+diff --git a/index.d.ts b/index.d.ts
+index 5747d5a1a97c00b33e4ba351d93098205bcfba0e..09ce0bc0383dc0c28c741d0cb7e324b6e361495c 100644
+--- a/index.d.ts
++++ b/index.d.ts
+@@ -1819,6 +1819,7 @@ export function hashBlob({ object }: {
+  *
+  */
+ export function indexPack({ fs, onProgress, dir, gitdir, filepath, cache, }: {
++    limits?: { maxObjectBytes: number; maxInflatedBytes: number; maxObjects: number; maxDepth: number; maxDeltaOperations: number };
+     fs: FsClient;
+     onProgress?: ProgressCallback | undefined;
+     dir: string;
+diff --git a/index.js b/index.js
+index 74361cc030099751c9590a5757419bcab2314607..8f28a7b6a1607019516cca0aa9c395d9aaadfd30 100644
+--- a/index.js
++++ b/index.js
+@@ -2857,7 +2857,7 @@ async function readObjectLoose({ fs, gitdir, oid }) {
+  * @param {Buffer} source
+  * @returns {Buffer}
+  */
+-function applyDelta(delta, source) {
++function applyDelta(delta, source, budget) {
+   const reader = new BufferCursor(delta);
+   const sourceSize = readVarIntLE(reader);
+ 
+@@ -2867,8 +2867,12 @@ function applyDelta(delta, source) {
+     )
+   }
+   const targetSize = readVarIntLE(reader);
++  budget?.object(targetSize);
++  budget?.add(targetSize);
+   let target;
+ 
++  let operations = 1;
++  budget?.operations(operations);
+   const firstOp = readOp(reader, source);
+   // Speed optimization - return raw buffer if it's just single simple copy
+   if (firstOp.byteLength === targetSize) {
+@@ -2883,9 +2887,11 @@ function applyDelta(delta, source) {
+     let tell = firstOp.byteLength;
+ 
+     while (!reader.eof()) {
++      budget?.operations(++operations);
+       const op = readOp(reader, source);
+       chunks.push(op);
+       tell += op.byteLength;
++      budget?.object(tell);
+     }
+ 
+     if (targetSize !== tell) {
+@@ -3107,7 +3113,43 @@ function lengthBuffers(buffers) {
+ 
+ // My version of git-list-pack - roughly 15x faster than the original
+ 
+-async function listpack(stream, onData) {
++// Optional resource accounting for untrusted pack admission. Normal Git callers
++// retain their existing behavior. Check before retaining chunks or delta output.
++function packBudget(limits) {
++  if (!limits) return undefined
++  let total = 0;
++  const check = (resource, size, limit) => {
++    if (!Number.isSafeInteger(size) || size < 0 || size > limit) {
++      throw Object.assign(new Error(`Git pack ${resource} exceeds ${limit} bytes/items (observed ${size})`), {
++        code: 'PACK_RESOURCE_LIMIT', resource, limit, observed: size,
++      })
++    }
++  };
++  return {
++    object: size => check('object', size, limits.maxObjectBytes),
++    count: size => check('object count', size, limits.maxObjects),
++    depth: size => check('delta depth', size, limits.maxDepth),
++    operations: size => check('delta operation count', size, limits.maxDeltaOperations),
++    add(size) {
++      total += size;
++      check('inflated total', total, limits.maxInflatedBytes);
++    },
++    inflator() {
++      const inflator = new pako.Inflate({ chunkSize: 16384 });
++      const onData = inflator.onData;
++      let object = 0;
++      inflator.onData = chunk => {
++        object += chunk.length;
++        this.object(object);
++        this.add(chunk.length);
++        onData.call(inflator, chunk);
++      };
++      return inflator
++    },
++  }
++}
++
++async function listpack(stream, onData, budget) {
+   const reader = new StreamReader(stream);
+   let PACK = await reader.read(4);
+   PACK = PACK.toString('utf8');
+@@ -3123,13 +3165,15 @@ async function listpack(stream, onData) {
+ 
+   let numObjects = await reader.read(4);
+   numObjects = numObjects.readUInt32BE(0);
++  budget?.count(numObjects);
+   // If (for some godforsaken reason) this is an empty packfile, abort now.
+   if (numObjects < 1) return
+ 
+   while (!reader.eof() && numObjects--) {
+     const offset = reader.tell();
+     const { type, length, ofs, reference } = await parseHeader(reader);
+-    const inflator = new pako.Inflate();
++    budget?.object(length);
++    const inflator = budget ? budget.inflator() : new pako.Inflate();
+     while (!inflator.result) {
+       const chunk = await reader.chunk();
+       if (!chunk) break
+@@ -3205,7 +3249,13 @@ async function parseHeader(reader) {
+ 
+ let supportsDecompressionStream = false;
+ 
+-async function inflate(buffer) {
++async function inflate(buffer, budget) {
++  if (budget) {
++    const inflator = budget.inflator();
++    inflator.push(buffer, true);
++    if (inflator.err) throw new InternalError(`Pako error: ${inflator.msg}`)
++    return inflator.result
++  }
+   if (supportsDecompressionStream === null) {
+     supportsDecompressionStream = testDecompressionStream();
+   }
+@@ -3313,7 +3363,7 @@ class GitPackIndex {
+     })
+   }
+ 
+-  static async fromPack({ pack, getExternalRefDelta, onProgress }) {
++  static async fromPack({ pack, getExternalRefDelta, onProgress, budget }) {
+     const listpackTypes = {
+       1: 'commit',
+       2: 'tree',
+@@ -3369,7 +3419,7 @@ class GitPackIndex {
+           offset,
+         };
+       }
+-    });
++    }, budget);
+ 
+     // We need to know the lengths of the slices to compute the CRCs.
+     const offsetArray = Object.keys(offsetToObject).map(Number);
+@@ -3385,6 +3435,7 @@ class GitPackIndex {
+     // We don't have the hashes yet. But we can generate them using the .readSlice function!
+     const p = new GitPackIndex({
+       pack: Promise.resolve(pack),
++      budget,
+       packfileSha,
+       crcs,
+       hashes,
+@@ -3424,6 +3475,7 @@ class GitPackIndex {
+         offsets.set(oid, offset);
+         crcs[oid] = o.crc;
+       } catch (err) {
++        if (budget) throw err
+         continue
+       }
+     }
+@@ -3503,6 +3555,7 @@ class GitPackIndex {
+       return Object.assign({}, this.offsetCache[start])
+     }
+     this.readDepth++;
++    this.budget?.depth(this.readDepth);
+     const types = {
+       0b0010000: 'commit',
+       0b0100000: 'tree',
+@@ -3550,7 +3603,7 @@ class GitPackIndex {
+     }
+     // Handle undeltified objects
+     const buffer = raw.slice(reader.tell());
+-    object = Buffer.from(await inflate(buffer));
++    object = Buffer.from(await inflate(buffer, this.budget));
+     // Assert that the object length is as expected.
+     if (object.byteLength !== length) {
+       throw new InternalError(
+@@ -3558,7 +3611,7 @@ class GitPackIndex {
+       )
+     }
+     if (base) {
+-      object = Buffer.from(applyDelta(object, base));
++      object = Buffer.from(applyDelta(object, base, this.budget));
+     }
+     // Cache the result based on depth.
+     if (this.readDepth > 3) {
+@@ -12434,6 +12487,7 @@ async function hashBlob({ object }) {
+  * @returns {Promise<{oids: string[]}>}
+  */
+ async function _indexPack({
++  limits,
+   fs,
+   cache,
+   onProgress,
+@@ -12447,6 +12501,7 @@ async function _indexPack({
+     const getExternalRefDelta = oid => _readObject({ fs, cache, gitdir, oid });
+     const idx = await GitPackIndex.fromPack({
+       pack,
++      budget: packBudget(limits),
+       getExternalRefDelta,
+       onProgress,
+     });
+@@ -12492,6 +12547,7 @@ async function _indexPack({
+  *
+  */
+ async function indexPack({
++  limits,
+   fs,
+   onProgress,
+   dir,
+@@ -12508,6 +12564,7 @@ async function indexPack({
+     const fsp = new FileSystem(fs);
+     const updatedGitdir = await discoverGitdir({ fsp, dotgit: gitdir });
+     return await _indexPack({
++      limits,
+       fs: fsp,
+       cache,
+       onProgress,
