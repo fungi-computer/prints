@@ -15,7 +15,8 @@ import {
 } from "lucide-react";
 import type { GalleryImage } from "./media-gallery.js";
 import { isAudioPath } from "./audio-media.js";
-import { modelFor, modelName, type MediaModel } from "./generation-model.js";
+import { modelFor, type MediaModel } from "./generation-model.js";
+import { modelName } from "./model-name.js";
 import { mediaKindLabel } from "./local-images.js";
 import { printStyleQuery } from "./media-queries.js";
 import type { Iteration, PrintLineage } from "./print-iteration.js";

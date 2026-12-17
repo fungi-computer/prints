@@ -1,3 +1,4 @@
+import { modelName } from "./model-name.js";
 import { AUDIO_TILE_SIZE } from "./audio-media.js";
 import { GenerationLimitError } from "./generation-limit.js";
 import {
@@ -997,11 +998,6 @@ export function sizeForModel(
     : { width: model.input.defaultWidth, height: model.input.defaultHeight };
 }
 
-/** The catalog's display name, without the label's description. */
-export function modelName(model: Pick<MediaModel, "label">): string {
-  return model.label.split(" — ")[0] ?? model.label;
-}
-
 export function modelFor(
   models: readonly MediaModel[],
   id: string,
@@ -1128,22 +1124,22 @@ export function referenceRoleMessage(
   const refs = count("reference");
   if (first > 1 || last > 1)
     return video.referenceRoles.includes("last-frame")
-      ? `${model.label} takes one first frame and one last frame.`
-      : `${model.label} takes one first frame.`;
+      ? `${modelName(model)} takes one first frame and one last frame.`
+      : `${modelName(model)} takes one first frame.`;
   if (last > 0 && first === 0)
     return "A last frame needs a first frame as well.";
   if (refs > 0 && first + last > 0)
     return "Frames and references cannot be mixed. Use a first and last frame, or references.";
   if (refs > video.maxReferenceImages)
     return video.maxReferenceImages === 0
-      ? `${model.label} takes no reference images.`
-      : `${model.label} takes up to ${String(video.maxReferenceImages)} reference images.`;
+      ? `${modelName(model)} takes no reference images.`
+      : `${modelName(model)} takes up to ${String(video.maxReferenceImages)} reference images.`;
   if (
     refs > 0 &&
     resolution !== undefined &&
     !video.referenceResolutions.some((allowed) => allowed === resolution)
   )
-    return `${model.label} takes reference images only at ${video.referenceResolutions.join(", ")}.`;
+    return `${modelName(model)} takes reference images only at ${video.referenceResolutions.join(", ")}.`;
   return undefined;
 }
 
@@ -1222,12 +1218,12 @@ export function generationParametersSchema(
         if (draft.width < 256 || draft.height < 256)
           return {
             path: [draft.width < 256 ? "width" : "height"],
-            issue: `${model.label} requires dimensions of at least 256 × 256.`,
+            issue: `${modelName(model)} requires dimensions of at least 256 × 256.`,
           };
         if (draft.width > maximum || draft.height > maximum)
           return {
             path: [draft.width > maximum ? "width" : "height"],
-            issue: `${model.label} accepts dimensions up to ${String(maximum)}.`,
+            issue: `${modelName(model)} accepts dimensions up to ${String(maximum)}.`,
           };
       }
       if (
@@ -1236,7 +1232,7 @@ export function generationParametersSchema(
       )
         return {
           path: ["width"],
-          issue: `${model.label} accepts only these sizes: ${model.sizes.join(", ")}.`,
+          issue: `${modelName(model)} accepts only these sizes: ${model.sizes.join(", ")}.`,
         };
       if (
         model.audio?.seconds != null &&
@@ -1247,7 +1243,7 @@ export function generationParametersSchema(
       )
         return {
           path: ["durationSeconds"],
-          issue: `${model.label} makes tracks from ${String(model.audio.seconds.min)} to ${String(model.audio.seconds.max)} seconds.`,
+          issue: `${modelName(model)} makes tracks from ${String(model.audio.seconds.min)} to ${String(model.audio.seconds.max)} seconds.`,
         };
       if (
         model.video !== null &&
@@ -1258,10 +1254,13 @@ export function generationParametersSchema(
       )
         return {
           path: ["durationSeconds"],
-          issue: `${model.label} makes clips from ${String(model.video.minSeconds)} to ${String(model.video.maxSeconds)} seconds.`,
+          issue: `${modelName(model)} makes clips from ${String(model.video.minSeconds)} to ${String(model.video.maxSeconds)} seconds.`,
         };
       if (model.input.steps === "fixed" && draft.steps !== undefined)
-        return { path: ["steps"], issue: `${model.label} uses fixed steps.` };
+        return {
+          path: ["steps"],
+          issue: `${modelName(model)} uses fixed steps.`,
+        };
       if (
         draft.steps !== undefined &&
         (!Number.isSafeInteger(draft.steps) ||
@@ -1270,11 +1269,19 @@ export function generationParametersSchema(
       )
         return {
           path: ["steps"],
-          issue: `${model.label} accepts at most ${String(model.input.maxSteps ?? "the provider limit")} steps.`,
+          issue: stepsIssue(model),
         };
       return undefined;
     }),
   );
+}
+
+/** Names the step range the model really takes, for 0, negatives, fractions and overshoot alike. */
+function stepsIssue(model: Pick<MediaModel, "label" | "input">): string {
+  const max = model.input.maxSteps;
+  return max === null
+    ? `Steps must be a whole number of 1 or more for ${modelName(model)}.`
+    : `Steps must be a whole number between 1 and ${String(max)} for ${modelName(model)}.`;
 }
 
 /** How far a trimmed prompt exceeds the model's limit, or null when it fits. */
@@ -1305,7 +1312,7 @@ export function validationMessage(
   if (model === undefined) return "Choose a model from the granted registry.";
   const over = promptOverflow(draft.prompt, model);
   if (over !== null)
-    return `${model.label} accepts prompts up to ${String(model.maxPromptLength)} characters; this one is ${String(over.length)}. Shorten it by ${String(over.excess)}.`;
+    return `${modelName(model)} accepts prompts up to ${String(model.maxPromptLength)} characters; this one is ${String(over.length)}. Shorten it by ${String(over.excess)}.`;
   const parameters = Schema.decodeUnknownResult(
     generationParametersSchema(() => model),
   )(draft);
@@ -1314,9 +1321,9 @@ export function validationMessage(
       .issues.map((issue) => issue.message)
       .join(" ");
   if (draft.references.length > model.input.maxReferences)
-    return `${model.label} accepts at most ${String(model.input.maxReferences)} reference images.`;
+    return `${modelName(model)} accepts at most ${String(model.input.maxReferences)} reference images.`;
   if (draft.references.length > 0 && model.input.referenceField === null)
-    return `${model.label} does not accept reference images.`;
+    return `${modelName(model)} does not accept reference images.`;
   if (model.video !== null) {
     const format = model.video.formats.find(
       (candidate) =>

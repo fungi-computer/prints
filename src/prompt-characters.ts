@@ -6,6 +6,7 @@ import * as Schema from "effect/Schema";
 import { voiceRefSchema } from "@fungi.computer/darkroom/browser";
 import { callMemberMethod, memberMethods } from "./member-methods.js";
 import { composePrompt } from "./prompt-styles.js";
+import { modelName } from "./model-name.js";
 import {
   expandReferenceMentions,
   type MediaReference,
@@ -281,7 +282,7 @@ export function planCharacters(
       message:
         input.model.maxReferences === 0
           ? `${input.model.label} does not take reference images, so it cannot use ${who}.`
-          : `${who} add ${String(added)} reference ${added === 1 ? "image" : "images"} to your ${String(input.references.length)}; ${input.model.label} accepts at most ${String(input.model.maxReferences)}.`,
+          : `${who} add ${String(added)} reference ${added === 1 ? "image" : "images"} to your ${String(input.references.length)}; ${modelName(input.model)} accepts at most ${String(input.model.maxReferences)}.`,
     };
   }
   return {

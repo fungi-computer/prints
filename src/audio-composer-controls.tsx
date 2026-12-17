@@ -13,7 +13,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@fungi.computer/caps/components/tabs";
-import { modelName } from "./generation-model.js";
+import { modelName } from "./model-name.js";
 import { menuContainerFor } from "./menu-container.js";
 import { formatDuration } from "./audio-waveform.js";
 

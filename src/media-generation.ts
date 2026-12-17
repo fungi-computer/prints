@@ -34,7 +34,6 @@ import {
   generationInputFor,
   generationPendingLabel,
   modelFor,
-  modelName,
   resolveReferenceRoles,
   validationMessage,
   GENERATION_UNAVAILABLE_REASON,
@@ -42,6 +41,7 @@ import {
   type GenerationRecord,
   type GenerationState,
 } from "./generation-model.js";
+import { modelName } from "./model-name.js";
 
 import {
   MAX_GENERATIONS_IN_FLIGHT,

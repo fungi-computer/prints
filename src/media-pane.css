@@ -5,19 +5,12 @@ body,
   margin: 0;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  [data-media-grid] > div {
-    transition:
-      top 280ms ease,
-      left 280ms ease,
-      width 280ms ease;
-  }
-  [data-media-tile] {
-    transition:
-      height 280ms ease,
-      width 280ms ease;
-  }
-}
+/*
+ * The wall places every tile with absolute top, left and width. Tiles never
+ * glide to a new box: a row regrouping would carry each photo across its
+ * neighbours for the length of the glide. A new tile arrives by fading in
+ * (see TileBody); everything else lands in its place at once.
+ */
 
 /* Product layout around Caps controls; shared controls keep their own finish. */
 [data-app-pane="media"] {

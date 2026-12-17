@@ -1,5 +1,19 @@
 # @fungi.computer/prints
 
+## 0.27.2
+
+### Patch Changes
+
+- Changes since 0.27.1:
+
+  - fix(prints): keep the model name out of the UI-bearing model module
+  - fix(prints): name the real step range and the model's short name
+  - fix(prints): stop gallery tiles gliding across each other
+
+- Updated dependencies
+  - @fungi.computer/caps@0.22.0
+  - @fungi.computer/parakeet@0.22.23
+
 ## 0.27.1
 
 ### Patch Changes

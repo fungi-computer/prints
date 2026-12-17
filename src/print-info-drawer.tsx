@@ -43,9 +43,9 @@ import type { Iteration, PrintLineage } from "./print-iteration.js";
 import {
   isReferenceOnComputer,
   modelFor,
-  modelName,
   type MediaModel,
 } from "./generation-model.js";
+import { modelName } from "./model-name.js";
 import type { GalleryImage } from "./media-gallery.js";
 import { mediaKindLabel } from "./local-images.js";
 import { isAudioPath } from "./audio-media.js";

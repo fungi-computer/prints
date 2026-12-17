@@ -14,7 +14,8 @@ import {
   DropdownMenuTrigger,
 } from "@fungi.computer/caps/components/dropdown-menu";
 import { menuContainerFor } from "./menu-container.js";
-import { modelName, type MediaModel } from "./generation-model.js";
+import { type MediaModel } from "./generation-model.js";
+import { modelName } from "./model-name.js";
 import { GenerationModelTrigger } from "./generation-model-trigger.js";
 import { formatPrintCost } from "./print-cost.js";
 

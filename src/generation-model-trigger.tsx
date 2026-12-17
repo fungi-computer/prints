@@ -2,7 +2,8 @@ import { ComposerModelKey } from "@fungi.computer/parakeet";
 import { KeycapButton } from "@fungi.computer/caps/components/keycap";
 import { ChevronDown, Cpu } from "lucide-react";
 import { forwardRef, type ComponentPropsWithoutRef } from "react";
-import { modelName, type MediaModel } from "./generation-model.js";
+import { type MediaModel } from "./generation-model.js";
+import { modelName } from "./model-name.js";
 
 type TriggerProps = Omit<
   ComponentPropsWithoutRef<"button">,

@@ -2,11 +2,11 @@ import {
   draftForModel,
   isReferenceOnComputer,
   modelFor,
-  modelName,
   sizeForModel,
   type GenerationDraft,
   type MediaModel,
 } from "./generation-model.js";
+import { modelName } from "./model-name.js";
 import {
   relabelReferenceMentions,
   type MediaReference,
