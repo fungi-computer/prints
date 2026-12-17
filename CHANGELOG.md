@@ -1,5 +1,26 @@
 # @fungi.computer/prints
 
+## 0.28.0
+
+### Minor Changes
+
+- Changes since 0.27.3:
+
+  - fix(apps): keep each App's command definitions in a file its own code
+    imports
+  - fix(apps): register Inkcap from one command list and check every App's
+    commands
+  - feat(prints): say what is empty and offer rows, once
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/caps@0.23.0
+  - @fungi.computer/parakeet@0.23.0
+  - @fungi.computer/agar-browser@0.3.28
+  - @fungi.computer/computer-contract@0.6.48
+
 ## 0.27.3
 
 ### Patch Changes

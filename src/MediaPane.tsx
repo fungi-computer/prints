@@ -21,7 +21,12 @@ import {
   ChevronDown,
   ChevronUp,
   Image as ImageIcon,
+  FolderOpen,
+  Heart,
   Maximize2,
+  PenLine,
+  RotateCw,
+  Settings2,
   SlidersHorizontal,
   Upload,
   X,
@@ -33,7 +38,11 @@ import { KeycapButton } from "@fungi.computer/caps/components/keycap";
 import { ScrollArea } from "@fungi.computer/caps/components/scroll-area";
 import { Input } from "@fungi.computer/caps/components/input";
 import { Toaster, toast } from "@fungi.computer/caps/components/toaster";
-import { readFailureMessage, readFailureTitle } from "./read-deadline.js";
+import {
+  ReadDeadlineError,
+  readFailureMessage,
+  readFailureTitle,
+} from "./read-deadline.js";
 import { notifyPrintsError } from "./prints-error-toast.js";
 import { Field } from "@fungi.computer/caps/components/field";
 import { Select } from "@fungi.computer/caps/components/select";
@@ -272,6 +281,10 @@ const PrintInfoDrawer = lazy(async () => {
   const module = await import("./print-info-drawer.js");
   return { default: module.PrintInfoDrawer };
 });
+
+/** Where image setup is explained when the host cannot open it. */
+const setupGuideUrl =
+  "https://github.com/fungi-computer/oyster#deploy-to-cloudflare";
 
 /** Starting points for an empty gallery; choosing one prepares an editable prompt. */
 const promptSuggestions = [
@@ -1432,11 +1445,7 @@ export function MediaPane({
   };
   const setupHint = setupUnavailable ? (
     <>
-      <a
-        href="https://github.com/fungi-computer/oyster#deploy-to-cloudflare"
-        target="_blank"
-        rel="noreferrer"
-      >
+      <a href={setupGuideUrl} target="_blank" rel="noreferrer">
         Open the image setup guide
       </a>
       .
@@ -2643,16 +2652,14 @@ export function MediaPane({
                     folder.pending
                   ) && wallFailure !== null ? (
                   // A failed folder or view read is not an empty library: say why
-                  // and offer the retry in place, never the first-print invitation.
+                  // once, in the pane, with the retry in place.
                   <EmptyState
                     aria-live="polite"
                     data-media-failure
                     role="status"
-                    variant="speech"
-                    className="prints-invitation"
-                    visual="blobs"
+                    variant="list"
                     title={
-                      folder.failure !== null
+                      folder.failure instanceof ReadDeadlineError
                         ? readFailureTitle(folder.failure)
                         : `Couldn't load ${library.title}`
                     }
@@ -2661,56 +2668,69 @@ export function MediaPane({
                         ? readFailureMessage(folder.failure)
                         : failureCause(wallFailure)
                     }
-                    primaryAction={{
-                      label: "Retry",
-                      onSelect:
-                        folder.failure !== null
-                          ? folder.recheck
-                          : gallery.refresh,
-                    }}
-                    actions={
-                      folder.failure !== null && folder.available ? (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            folder.setEditing(true);
-                          }}
-                        >
-                          Choose folder
-                        </Button>
-                      ) : undefined
-                    }
+                    actionList={[
+                      {
+                        label: "Try again",
+                        icon: <RotateCw />,
+                        onSelect:
+                          folder.failure !== null
+                            ? folder.recheck
+                            : gallery.refresh,
+                      },
+                      ...(folder.failure !== null && folder.available
+                        ? [
+                            {
+                              label: "Choose folder",
+                              icon: <FolderOpen />,
+                              onSelect: () => {
+                                folder.setEditing(true);
+                              },
+                            },
+                          ]
+                        : []),
+                    ]}
                   />
                 ) : (favoritesOnly || show !== "all") &&
                   libraryVisible &&
                   !(loading || gallery.loading || folder.pending) ? (
-                  // Favorites, or a Show filter that leaves nothing, say so in place.
-                  <p
+                  <EmptyState
                     aria-live="polite"
                     data-absence
                     data-media-empty
                     data-favorites-empty={favoritesOnly || undefined}
                     role="status"
-                    className="prints-favorites-empty"
-                  >
-                    {favoritesOnly
-                      ? "No favorites yet. Tap the heart on a print to keep it here."
-                      : `No ${show} here. Show All to see everything.`}
-                  </p>
+                    variant="list"
+                    title={
+                      favoritesOnly ? "No favorites yet" : `No ${show} here`
+                    }
+                    description={
+                      favoritesOnly
+                        ? "Favorite a print from the gallery or its viewer and it is kept here."
+                        : "The Show filter leaves nothing to display."
+                    }
+                    actionList={[
+                      {
+                        label: "Show all prints",
+                        icon: <Heart />,
+                        onSelect: () => {
+                          setShow("all");
+                          if (favoritesOnly)
+                            library.history.open({ kind: "all" });
+                        },
+                      },
+                    ]}
+                  />
                 ) : !(loading || gallery.loading || folder.pending) ? (
                   <EmptyState
                     aria-live="polite"
                     data-absence
                     data-media-empty
                     role="status"
-                    variant="speech"
-                    className="prints-invitation"
-                    visual="blobs"
+                    variant="list"
                     title={
                       mediaSetupMissing
-                        ? "Make and collect images"
-                        : (libraryEmpty?.title ?? "Make your first print")
+                        ? "Image generation isn’t set up"
+                        : (libraryEmpty?.title ?? "No prints yet")
                     }
                     description={
                       mediaSetupMissing
@@ -2721,47 +2741,57 @@ export function MediaPane({
                             ? "Your images will appear here."
                             : "Describe something and it lands here, or drop in images from your Computer."
                     }
-                    primaryAction={mediaSetupMissing ? uploadAction : undefined}
-                    actions={
-                      mediaSetupMissing ? (
-                        <div className="prints-image-setup">
-                          <span>{setupHint}</span>
-                          {imageSetupAction}
-                        </div>
-                      ) : (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={!canWrite || mediaDirectory === null}
-                          onClick={() => uploadInput.current?.click()}
-                        >
-                          Upload images
-                        </Button>
-                      )
-                    }
-                    suggestions={
-                      mediaSetupMissing
-                        ? undefined
-                        : promptSuggestions.map((prompt) => ({
-                            label: prompt,
-                            disabled: !startersEnabled,
-                            onSelect: () => {
-                              draft.change({ prompt: prompt });
-                              pane.current
-                                ?.querySelector<HTMLTextAreaElement>(
-                                  "[data-generation-prompt]",
-                                )
-                                ?.focus();
-                            },
-                          }))
-                    }
+                    actionList={[
+                      ...(mediaSetupMissing
+                        ? [
+                            setupUnavailable
+                              ? {
+                                  label: "Read the setup guide",
+                                  icon: <Settings2 />,
+                                  meta: "docs",
+                                  onSelect: () => {
+                                    globalThis.open(
+                                      setupGuideUrl,
+                                      "_blank",
+                                      "noreferrer",
+                                    );
+                                  },
+                                }
+                              : {
+                                  label: "Set up image generation",
+                                  icon: <Settings2 />,
+                                  pending: setupWaiting,
+                                  onSelect: openMediaSetup,
+                                },
+                          ]
+                        : libraryEmpty === null
+                          ? promptSuggestions.slice(0, 2).map((prompt) => ({
+                              label: `Try “${prompt}”`,
+                              icon: <PenLine />,
+                              disabled: !startersEnabled,
+                              onSelect: () => {
+                                draft.change({ prompt: prompt });
+                                pane.current
+                                  ?.querySelector<HTMLTextAreaElement>(
+                                    "[data-generation-prompt]",
+                                  )
+                                  ?.focus();
+                              },
+                            }))
+                          : []),
+                      {
+                        label: uploadAction.label,
+                        icon: <Upload />,
+                        disabled: uploadAction.disabled,
+                        onSelect: uploadAction.onSelect,
+                      },
+                    ]}
                   />
                 ) : (
                   <LoadingState
                     data-media-loading
                     framed={false}
                     message="Loading prints…"
-                    detail="Your library is on its way."
                     variant="wander"
                   />
                 )}

@@ -841,27 +841,25 @@ span.prints-reference-role {
 
 /* Fill the real scroll content, so an empty collection has a deliberate centre.
    Short windows still scroll rather than clipping the invitation's controls. */
-.prints-gallery-scroll:has([data-media-empty], [data-media-loading])
+.prints-gallery-scroll:has(
+    [data-media-empty],
+    [data-media-failure],
+    [data-media-loading]
+  )
   [data-media-scroll]
   > div {
   min-height: 100%;
   display: grid;
 }
-.prints-gallery-content:has([data-media-empty], [data-media-loading]) {
+.prints-gallery-content:has(
+  [data-media-empty],
+  [data-media-failure],
+  [data-media-loading]
+) {
   display: grid;
   align-content: safe center;
   justify-items: center;
   padding: var(--spacing-xl) var(--spacing-lg);
-}
-.prints-invitation {
-  width: 100%;
-  max-width: 46rem;
-}
-.prints-favorites-empty {
-  margin: 0;
-  color: var(--stipe-fg-muted);
-  font-size: var(--text-sm);
-  text-align: center;
 }
 .prints-image-setup {
   display: flex;
@@ -883,9 +881,19 @@ span.prints-reference-role {
   flex-basis: 100%;
 }
 @container (max-width: 40rem) {
-  .prints-gallery-content:has([data-media-empty], [data-media-loading]) {
+  .prints-gallery-content:has(
+    [data-media-empty],
+    [data-media-failure],
+    [data-media-loading]
+  ) {
     padding: var(--spacing-lg) var(--spacing-sm);
   }
+}
+/* The list empty state fills the pane and centres its own column. */
+.prints-gallery-content:has(.empty-state-list) {
+  align-content: stretch;
+  justify-items: stretch;
+  padding: 0;
 }
 
 /* ── Library: rail, bars, folder tiles and tile marks ───────────────────── */
