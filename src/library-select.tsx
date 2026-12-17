@@ -43,8 +43,8 @@ export function LibraryBar({
         className="prints-folders-button"
         density="compact"
         label={null}
-        aria-label="Folders"
-        title="Folders"
+        aria-label="Collections"
+        title="Collections"
         icon={<FolderTree size={16} />}
         onClick={onFolders}
       />
@@ -57,7 +57,7 @@ export function LibraryBar({
         }}
       >
         <TabsList variant="segmented" aria-label="View">
-          <TabsTrigger value="folder">Folder</TabsTrigger>
+          <TabsTrigger value="folder">Collections</TabsTrigger>
           <TabsTrigger value="all">All</TabsTrigger>
           <TabsTrigger value="favorites">Favorites</TabsTrigger>
         </TabsList>
@@ -75,9 +75,9 @@ export function LibraryBar({
 }
 
 const refusalText = {
-  conflict: "a file or folder with that name is already there",
+  conflict: "a file or collection with that name is already there",
   not_found: "it is no longer in the library",
-  invalid: "a folder can't move into itself",
+  invalid: "a collection can't move into itself",
   not_granted: "Prints isn't allowed to change this Computer",
   unavailable: "the Computer didn't answer",
 } satisfies Record<MoveOutcome["failed"][number]["error"], string>;

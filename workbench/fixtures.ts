@@ -15,6 +15,7 @@ import { appsOpen } from "@fungi.computer/agar/apps";
 import { appMethods } from "@fungi.computer/agar/backend";
 import { AppError } from "@fungi.computer/agar/errors";
 import * as Schema from "effect/Schema";
+import { summarizeCollection } from "../backend/collections.js";
 import type { MediaGenerationSelection } from "@fungi.computer/agar";
 import * as z from "zod";
 import {
@@ -31,6 +32,7 @@ import {
   selectFolderInputSchema,
 } from "../src/media-settings.js";
 import { memberMethods } from "../src/member-methods.js";
+import { saveTileSizeInputSchema, type TileSize } from "../src/tile-size.js";
 import {
   BUILT_IN_STYLES,
   deleteStyleInputSchema,
@@ -733,6 +735,35 @@ export function createPrintsFixture(
     });
   const underPath = (path: string) => (name: string) =>
     name === path || name.startsWith(`${path}/`);
+  /** The Computer's directory listing over the fixture's files, as its `list` answers it. */
+  const listFixture = async (path: string, limit: number, offset: number) => {
+    await opt.beforeList?.(path, limit);
+    if (scenario === "gallery-loading" && limit !== 1)
+      return new Promise<{
+        path: string;
+        entries: readonly never[];
+        nextOffset: null;
+      }>(() => undefined);
+    if (!folders.has(path)) return Promise.reject(new Error("Folder missing"));
+    const base = path.replace(/\/$/, "");
+    const direct = new Map<string, "file" | "directory">();
+    for (const name of [...files.keys(), ...folders]) {
+      if (!name.startsWith(`${base}/`)) continue;
+      const rest = name.slice(base.length + 1).split("/");
+      if (rest[0] === "") continue;
+      if (rest.length === 1)
+        direct.set(rest[0], files.has(name) ? "file" : "directory");
+      else direct.set(rest[0], "directory");
+    }
+    const entries = [...direct]
+      .map(([name, type]) => ({ name, type, size: 0, modifiedAt: 0 }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    return Promise.resolve({
+      path,
+      entries: entries.slice(offset, offset + limit),
+      nextOffset: offset + limit < entries.length ? offset + limit : null,
+    });
+  };
   const libraryMethod = (method: string, input: string) => {
     const body: unknown = JSON.parse(input);
     if (method === "describeFiles") {
@@ -767,6 +798,31 @@ export function createPrintsFixture(
           };
         }),
       };
+    }
+    if (method === "listCollections") {
+      const { folder } = z
+        .object({ folder: z.string().optional() })
+        .parse(body);
+      const parent = folder === undefined ? "/media" : `/media/${folder}`;
+      return listFixture(parent, 100, 0).then(async (page) => {
+        const collections = [];
+        for (const entry of page.entries) {
+          if (entry.type !== "directory") continue;
+          const read = await summarizeCollection(
+            (request) =>
+              listFixture(request.path, request.limit, request.offset),
+            `${parent}/${entry.name}`,
+          );
+          if ("refused" in read) return read.refused;
+          collections.push({
+            name: entry.name,
+            folder:
+              folder === undefined ? entry.name : `${folder}/${entry.name}`,
+            ...read.summary,
+          });
+        }
+        return { collections };
+      });
     }
     if (method === "setFavorite") {
       const { paths, favorite } = z
@@ -849,6 +905,8 @@ export function createPrintsFixture(
     }
     return undefined;
   };
+  /** The person's saved thumbnail size, kept for the life of the fixture. */
+  let savedTileSize: TileSize = "m";
   /** The member methods Prints' own window calls, answered from fixture state. */
   const memberMethod = (
     method: string,
@@ -863,6 +921,14 @@ export function createPrintsFixture(
       case memberMethods.dismissNotices: {
         const command = input(dismissNoticesInputSchema);
         return noticeStore(command.computerId, command.keys);
+      }
+      case memberMethods.readTileSize:
+        input(computerInputSchema);
+        return Promise.resolve({ tileSize: savedTileSize });
+      case memberMethods.saveTileSize: {
+        const command = input(saveTileSizeInputSchema);
+        savedTileSize = command.tileSize;
+        return Promise.resolve({ tileSize: savedTileSize });
       }
       case memberMethods.listStyles:
         input(computerInputSchema);
@@ -1069,6 +1135,7 @@ export function createPrintsFixture(
         : scenario === "library" &&
             [
               "describeFiles",
+              "listCollections",
               "setFavorite",
               "listFavorites",
               "moveFiles",
@@ -1115,35 +1182,7 @@ export function createPrintsFixture(
   });
   if (opt.computerSelected !== false) {
     register(computerList, {
-      list: async ({ path, limit, offset }) => {
-        await opt.beforeList?.(path, limit);
-        if (scenario === "gallery-loading" && limit !== 1)
-          return new Promise<{
-            path: string;
-            entries: readonly never[];
-            nextOffset: null;
-          }>(() => undefined);
-        if (!folders.has(path))
-          return Promise.reject(new Error("Folder missing"));
-        const base = path.replace(/\/$/, "");
-        const direct = new Map<string, "file" | "directory">();
-        for (const name of [...files.keys(), ...folders]) {
-          if (!name.startsWith(`${base}/`)) continue;
-          const rest = name.slice(base.length + 1).split("/");
-          if (rest[0] === "") continue;
-          if (rest.length === 1)
-            direct.set(rest[0], files.has(name) ? "file" : "directory");
-          else direct.set(rest[0], "directory");
-        }
-        const entries = [...direct]
-          .map(([name, type]) => ({ name, type, size: 0, modifiedAt: 0 }))
-          .sort((a, b) => a.name.localeCompare(b.name));
-        return Promise.resolve({
-          path,
-          entries: entries.slice(offset, offset + limit),
-          nextOffset: offset + limit < entries.length ? offset + limit : null,
-        });
-      },
+      list: ({ path, limit, offset }) => listFixture(path, limit, offset),
     });
     register(computerReadFile, {
       open: ({ path }) =>

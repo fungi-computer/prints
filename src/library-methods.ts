@@ -54,6 +54,21 @@ const favoritesSchema = z.object({
   paths: z.array(path),
   next: path.nullable(),
 });
+const collectionsSchema = z.object({
+  collections: z.array(
+    z.object({
+      name: z.string(),
+      folder: z.string(),
+      count: z.number().int().nonnegative(),
+      exact: z.boolean(),
+      covers: z.array(path),
+    }),
+  ),
+});
+/** One collection with its print count and the paths of its newest images. */
+export type CollectionSummary = z.output<
+  typeof collectionsSchema
+>["collections"][number];
 export type MoveOutcome = z.output<typeof movedSchema> &
   Readonly<{ computerId: string | null }>;
 export type FileDescription = z.output<typeof describedSchema>["files"][number];
@@ -272,4 +287,21 @@ export function fetchFavorites(
     favoritesSchema,
     computerId,
   );
+}
+
+/** Every collection of one folder with its covers and count, in one call. */
+export async function listCollections(
+  app: AppRoot,
+  folder: string | undefined,
+  computerId: string | null,
+): Promise<readonly CollectionSummary[]> {
+  return (
+    await call(
+      app,
+      "listCollections",
+      { folder },
+      collectionsSchema,
+      computerId,
+    )
+  ).collections;
 }

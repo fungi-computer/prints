@@ -12,8 +12,8 @@ export const MoreButton = forwardRef<
   return (
     <button
       type="button"
-      aria-label="Show folders in this path"
-      title="Show folders in this path"
+      aria-label="Show collections in this path"
+      title="Show collections in this path"
       {...props}
       ref={ref}
     >

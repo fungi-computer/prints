@@ -21,6 +21,9 @@ class PrintsFacet extends DurableObject<PrintsEnv, unknown> {
       "CREATE TABLE IF NOT EXISTS dismissed_notices (id INTEGER PRIMARY KEY AUTOINCREMENT, computer_id TEXT NOT NULL, notice_key TEXT NOT NULL, UNIQUE(computer_id, notice_key)) STRICT",
     );
     ctx.storage.sql.exec(
+      "CREATE TABLE IF NOT EXISTS member_tile_sizes (member_id TEXT PRIMARY KEY, tile_size TEXT NOT NULL CHECK (tile_size IN ('s','m','l'))) STRICT",
+    );
+    ctx.storage.sql.exec(
       "CREATE TABLE IF NOT EXISTS media_library_folders (computer_id TEXT PRIMARY KEY, path TEXT NOT NULL) STRICT",
     );
     ctx.storage.sql.exec(

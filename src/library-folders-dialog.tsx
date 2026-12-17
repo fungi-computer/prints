@@ -7,7 +7,7 @@ import {
 } from "@fungi.computer/caps/components/dialog";
 import { LibraryRail } from "./library-rail.js";
 
-/** The narrow library's folder rail, opened from its Folders key. */
+/** The narrow library's collection rail, opened from its Collections key. */
 export function LibraryFoldersDialog({
   open,
   onOpenChange,
@@ -20,7 +20,7 @@ export function LibraryFoldersDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="prints-folders-dialog">
         <DialogHeader>
-          <DialogTitle>Folders</DialogTitle>
+          <DialogTitle>Collections</DialogTitle>
         </DialogHeader>
         <LibraryRail {...rail} />
       </DialogContent>

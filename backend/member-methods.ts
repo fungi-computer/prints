@@ -39,6 +39,10 @@ import {
 } from "../src/media-settings.js";
 import { memberMethods } from "../src/member-methods.js";
 import {
+  saveTileSizeInputSchema,
+  tileSizeReplySchema,
+} from "../src/tile-size.js";
+import {
   deleteCharacterInputSchema,
   saveCharacterInputSchema,
   keepCharacterVoiceInputSchema,
@@ -117,6 +121,16 @@ const noticeKeys = (sql: Sql, computerId: string) =>
     )
     .toArray()
     .map((row) => row.notice_key);
+
+const tileSizeOf = (sql: Sql, memberId: string): "s" | "m" | "l" => {
+  const stored = sql
+    .exec<{ tile_size: string }>(
+      "SELECT tile_size FROM member_tile_sizes WHERE member_id=?",
+      memberId,
+    )
+    .toArray()[0]?.tile_size;
+  return stored === "s" || stored === "l" ? stored : "m";
+};
 
 const folderPath = (sql: Sql, computerId: string) =>
   sql
@@ -381,6 +395,50 @@ export const memberBackendMethods = {
       const sql = context.ctx.storage.sql;
       deletePromptCharacter(sql, input.id);
       return { characters: listPromptCharacters(sql) };
+    },
+  }),
+  [memberMethods.readTileSize]: defineAppMethod<
+    typeof wire,
+    typeof reply,
+    PrintsMethodContext
+  >({
+    ...hidden,
+    description: "Read the caller's gallery thumbnail size.",
+    effect: "read",
+    input: wire,
+    output: reply,
+    handler: (raw, context, caller) => {
+      const { memberId } = admitted(
+        caller,
+        decode(computerInputSchema, raw).computerId,
+      );
+      return Schema.encodeSync(tileSizeReplySchema)({
+        tileSize: tileSizeOf(context.ctx.storage.sql, memberId),
+      });
+    },
+  }),
+  [memberMethods.saveTileSize]: defineAppMethod<
+    typeof wire,
+    typeof reply,
+    PrintsMethodContext
+  >({
+    ...hidden,
+    description: "Save the caller's gallery thumbnail size.",
+    effect: "write",
+    input: wire,
+    output: reply,
+    handler: (raw, context, caller) => {
+      const input = decode(saveTileSizeInputSchema, raw);
+      const { memberId } = admitted(caller, input.computerId);
+      const sql = context.ctx.storage.sql;
+      sql.exec(
+        "INSERT INTO member_tile_sizes (member_id,tile_size) VALUES (?,?) ON CONFLICT(member_id) DO UPDATE SET tile_size=excluded.tile_size",
+        memberId,
+        input.tileSize,
+      );
+      return Schema.encodeSync(tileSizeReplySchema)({
+        tileSize: tileSizeOf(sql, memberId),
+      });
     },
   }),
   [memberMethods.readFolder]: defineAppMethod<

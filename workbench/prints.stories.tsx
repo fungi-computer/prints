@@ -196,7 +196,7 @@ export const DailyLimit = () => (
 export const DailyMeterUnavailable = () => (
   <Workbench scenario="studio" fail="daily-meter-error" generationDelayMs={0} />
 );
-/** Forty prints for the Library, to page with Load more images. */
+/** Forty prints for the Library, to load as the wall is scrolled. */
 export const LongLibrary = () => (
   <Workbench scenario="studio" imageCount={8} imageCopies={5} />
 );

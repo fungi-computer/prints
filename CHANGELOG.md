@@ -1,5 +1,20 @@
 # @fungi.computer/prints
 
+## 0.27.0
+
+### Minor Changes
+
+- Changes since 0.26.8:
+
+  - perf(prints): remove the generic form runtime from startup
+  - fix(prints): keep the phone action keys a plain 32px last row
+  - feat(prints): show the viewer as a gallery with a panel of actions
+  - perf(prints): load the gallery toolbar and sentinel on demand
+  - feat(prints): load the gallery continuously with a size, sort and show
+    toolbar
+  - perf(prints): load collection stacks on demand
+  - feat(prints): show collections as fanned stacks of covers
+
 ## 0.26.8
 
 ### Patch Changes

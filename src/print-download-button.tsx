@@ -33,10 +33,11 @@ export function PrintDownloadButton({
   source: GallerySource;
   app: AppRoot | null;
   /**
-   * "key" is the Download keycap. "menu" puts Download first in a "More"
-   * menu, followed by `menuItems`; preparation still starts on mount.
+   * "key" is the Download keycap, "icon" the same key without its word.
+   * "menu" puts Download first in a "More" menu, followed by `menuItems`;
+   * preparation still starts on mount.
    */
-  presentation?: "key" | "menu";
+  presentation?: "key" | "icon" | "menu";
   menuItems?: ReactNode;
 }) {
   const active = useRef<AbortController | null>(null);
@@ -167,7 +168,8 @@ export function PrintDownloadButton({
       ) : (
         <KeycapButton
           type="button"
-          label="Download"
+          label={presentation === "icon" ? null : "Download"}
+          aria-label="Download"
           title={title}
           disabled={disabled}
           aria-busy={preparing || download.isPending}

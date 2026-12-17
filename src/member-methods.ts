@@ -18,6 +18,8 @@ export const memberMethods = {
   saveCharacter: "member.saveCharacter",
   keepCharacterVoice: "member.keepCharacterVoice",
   deleteCharacter: "member.deleteCharacter",
+  readTileSize: "member.readTileSize",
+  saveTileSize: "member.saveTileSize",
   readFolder: "member.readFolder",
   selectFolder: "member.selectFolder",
   rememberGeneration: "member.rememberGeneration",

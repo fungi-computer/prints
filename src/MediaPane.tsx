@@ -1,3 +1,7 @@
+import {
+  useGenerationDraft,
+  type GenerationDraftActions,
+} from "./generation-draft.js";
 import { isVideoPath } from "./local-images.js";
 import { usePrintNavigation } from "./print-navigation.js";
 import {
@@ -12,7 +16,6 @@ import {
   APP_NAVIGATION_LABEL_MAX,
   type AppRoot,
 } from "@fungi.computer/agar";
-import { useForm, useSelector } from "@tanstack/react-form";
 import {
   AudioLines,
   ChevronDown,
@@ -71,7 +74,6 @@ import type { UploadQueueProps } from "@fungi.computer/caps/blocks/upload-queue"
 import {
   lazy,
   Suspense,
-  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -118,7 +120,6 @@ import {
   pictureModels,
   type GenerationDraft,
   type MediaModel,
-  defaultGenerationDraft,
   draftForModel,
   generateActionLabel,
   generationPendingLabel,
@@ -143,10 +144,17 @@ import {
 import { registerGenerationCommands } from "./generation-commands.js";
 import { usePromptCommands } from "./prompt-commands.js";
 import { usePromptStyles } from "./use-prompt-styles.js";
-import { animateModelFor, iterationDraft } from "./print-iteration.js";
+import {
+  animateModelFor,
+  iterationDraft,
+  type Iteration,
+  type PrintLineage,
+} from "./print-iteration.js";
 import { PromptStyleSelect } from "./prompt-style-controls.js";
 
 import { DeferredPanel } from "./deferred-panel.js";
+import type { GalleryShow, GallerySort } from "./media-gallery-query.js";
+import type { TileSize } from "./tile-size.js";
 import { messageNotice } from "@fungi.computer/agar/notices";
 
 const AudioModeControl = lazy(async () => {
@@ -240,6 +248,26 @@ const PrintsFolderDialog = lazy(async () => {
   return { default: module.PrintsFolderDialog };
 });
 
+const GallerySentinel = lazy(async () => {
+  const module = await import("./gallery-sentinel.js");
+  return { default: module.GallerySentinel };
+});
+
+const GalleryToolbar = lazy(async () => {
+  const module = await import("./gallery-toolbar.js");
+  return { default: module.GalleryToolbar };
+});
+
+const CollectionStacks = lazy(async () => {
+  const module = await import("./collection-stacks.js");
+  return { default: module.CollectionStacks };
+});
+
+const ViewerPanel = lazy(async () => {
+  const module = await import("./print-viewer-panel.js");
+  return { default: module.ViewerPanel };
+});
+
 const PrintInfoDrawer = lazy(async () => {
   const module = await import("./print-info-drawer.js");
   return { default: module.PrintInfoDrawer };
@@ -260,22 +288,6 @@ function notifyGenerationFailure(message: string) {
     id: "prints-generation-error",
     toasterId: "prints-generation-notices",
   });
-}
-
-function useGenerationForm(submit: { current: GenerationSubmit }) {
-  const accepted = useRef(false);
-  const form = useForm({
-    defaultValues: defaultGenerationDraft(),
-    onSubmit: async ({ value }) => {
-      accepted.current = await submit.current(value);
-    },
-  });
-  const submitCurrent = useCallback(async () => {
-    accepted.current = false;
-    await form.handleSubmit();
-    return accepted.current;
-  }, [form]);
-  return Object.assign(form, { submitCurrent });
 }
 
 /** Menu groups in first-seen order; a model with one kind of size gets a flat list. */
@@ -304,7 +316,8 @@ type ReferenceImage = Readonly<{
  * libraries.
  */
 function GenerationSettings({
-  form,
+  draft,
+  values,
   selected,
   stylePicker,
   sizeChoices,
@@ -314,7 +327,8 @@ function GenerationSettings({
   onEditStyles,
   onEditCharacters,
 }: {
-  form: ReturnType<typeof useGenerationForm>;
+  draft: GenerationDraftActions;
+  values: GenerationDraft;
   selected: MediaModel | undefined;
   stylePicker: ReactNode;
   sizeChoices: readonly SizeChoice[];
@@ -352,8 +366,8 @@ function GenerationSettings({
             onCustomSize(value === "custom");
             const choice = sizeChoices.find((option) => option.value === value);
             if (choice) {
-              form.setFieldValue("width", choice.width);
-              form.setFieldValue("height", choice.height);
+              draft.change({ width: choice.width });
+              draft.change({ height: choice.height });
             }
           }}
           value={providerSized ? "provider" : sizeMode}
@@ -402,140 +416,127 @@ function GenerationSettings({
       </Field>
       {!providerSized && !catalogSized && sizeMode === "custom" ? (
         <div className="prints-custom-size">
-          <form.Field name="width">
-            {(field) => (
-              <Field label="Width" orientation="horizontal">
-                <Input
-                  className="input-sm"
-                  aria-label="Generation width"
-                  data-generation-width
-                  max={4096}
-                  min={1}
-                  onChange={(event) => {
-                    field.handleChange(Number(event.currentTarget.value) || 1);
-                  }}
-                  type="number"
-                  value={field.state.value}
-                />
-              </Field>
-            )}
-          </form.Field>
-          <form.Field name="height">
-            {(field) => (
-              <Field label="Height" orientation="horizontal">
-                <Input
-                  className="input-sm"
-                  aria-label="Generation height"
-                  data-generation-height
-                  max={4096}
-                  min={1}
-                  onChange={(event) => {
-                    field.handleChange(Number(event.currentTarget.value) || 1);
-                  }}
-                  type="number"
-                  value={field.state.value}
-                />
-              </Field>
-            )}
-          </form.Field>
+          <Field label="Width" orientation="horizontal">
+            <Input
+              className="input-sm"
+              aria-label="Generation width"
+              data-generation-width
+              max={4096}
+              min={1}
+              onChange={(event) => {
+                draft.change({ width: Number(event.currentTarget.value) || 1 });
+              }}
+              type="number"
+              value={values.width}
+            />
+          </Field>
+          <Field label="Height" orientation="horizontal">
+            <Input
+              className="input-sm"
+              aria-label="Generation height"
+              data-generation-height
+              max={4096}
+              min={1}
+              onChange={(event) => {
+                draft.change({
+                  height: Number(event.currentTarget.value) || 1,
+                });
+              }}
+              type="number"
+              value={values.height}
+            />
+          </Field>
         </div>
       ) : null}
       {video ? (
-        <form.Field name="durationSeconds">
-          {(field) => (
-            <Field label="Length" orientation="horizontal">
-              <Select
-                aria-label="Video length in seconds"
-                className="select-sm"
-                data-generation-duration
-                onChange={(event) => {
-                  const value = event.currentTarget.value;
-                  field.handleChange(
-                    video.durations.find(
-                      (seconds) => String(seconds) === value,
-                    ),
-                  );
-                }}
-                value={
-                  field.state.value === undefined
-                    ? ""
-                    : String(field.state.value)
-                }
-              >
-                {video.durations.map((seconds) => (
-                  <option key={seconds} value={String(seconds)}>
-                    {seconds} seconds
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          )}
-        </form.Field>
+        <Field label="Length" orientation="horizontal">
+          <Select
+            aria-label="Video length in seconds"
+            className="select-sm"
+            data-generation-duration
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              draft.change({
+                durationSeconds: video.durations.find(
+                  (seconds) => String(seconds) === value,
+                ),
+              });
+            }}
+            value={
+              values.durationSeconds === undefined
+                ? ""
+                : String(values.durationSeconds)
+            }
+          >
+            {video.durations.map((seconds) => (
+              <option key={seconds} value={String(seconds)}>
+                {seconds} seconds
+              </option>
+            ))}
+          </Select>
+        </Field>
       ) : null}
       {video?.supportsAudio ? (
-        <form.Field name="generateAudio">
-          {(field) =>
-            video.defaultGenerateAudio === null ? (
-              <Field label="Sound" orientation="horizontal">
-                <Select
-                  aria-label="Video sound"
-                  className="select-sm"
-                  data-generation-audio
-                  onChange={(event) => {
-                    const value = event.currentTarget.value;
-                    field.handleChange(
-                      value === "" ? undefined : value === "on",
-                    );
-                  }}
-                  value={
-                    field.state.value === undefined
-                      ? ""
-                      : field.state.value
-                        ? "on"
-                        : "off"
-                  }
-                >
-                  <option value="">Model default</option>
-                  <option value="on">On</option>
-                  <option value="off">Off</option>
-                </Select>
-              </Field>
-            ) : (
-              <Field label="Sound" orientation="horizontal">
-                <Switch
-                  aria-label="Video sound"
-                  checked={field.state.value ?? true}
-                  data-generation-audio
-                  onCheckedChange={field.handleChange}
-                />
-              </Field>
-            )
-          }
-        </form.Field>
-      ) : null}
-      {selected && selected.input.steps !== "fixed" ? (
-        <form.Field name="steps">
-          {(field) => (
-            <Field label="Steps" optional orientation="horizontal">
-              <Input
-                aria-label="Generation steps"
-                className="input-sm"
-                data-generation-steps
-                max={selected.input.maxSteps ?? undefined}
-                min={1}
+        <>
+          {video.defaultGenerateAudio === null ? (
+            <Field label="Sound" orientation="horizontal">
+              <Select
+                aria-label="Video sound"
+                className="select-sm"
+                data-generation-audio
                 onChange={(event) => {
-                  field.handleChange(
-                    event.currentTarget.value === ""
-                      ? undefined
-                      : Number(event.currentTarget.value),
-                  );
+                  const value = event.currentTarget.value;
+                  draft.change({
+                    generateAudio: value === "" ? undefined : value === "on",
+                  });
                 }}
-                type="number"
-                value={field.state.value ?? ""}
+                value={
+                  values.generateAudio === undefined
+                    ? ""
+                    : values.generateAudio
+                      ? "on"
+                      : "off"
+                }
+              >
+                <option value="">Model default</option>
+                <option value="on">On</option>
+                <option value="off">Off</option>
+              </Select>
+            </Field>
+          ) : (
+            <Field label="Sound" orientation="horizontal">
+              <Switch
+                aria-label="Video sound"
+                checked={values.generateAudio ?? true}
+                data-generation-audio
+                onCheckedChange={(value) => {
+                  draft.change({ generateAudio: value });
+                }}
               />
             </Field>
           )}
-        </form.Field>
+        </>
+      ) : null}
+      {selected && selected.input.steps !== "fixed" ? (
+        <Field label="Steps" optional orientation="horizontal">
+          <Input
+            aria-label="Generation steps"
+            className="input-sm"
+            data-generation-steps
+            max={selected.input.maxSteps ?? undefined}
+            min={1}
+            onChange={(event) => {
+              draft.change({
+                steps:
+                  event.currentTarget.value === ""
+                    ? undefined
+                    : Number(event.currentTarget.value),
+              });
+            }}
+            type="number"
+            value={values.steps ?? ""}
+          />
+        </Field>
       ) : null}
       <div className="prints-settings-library">
         <Button
@@ -575,7 +576,7 @@ function GenerationComposer({
   actions,
   guidance,
   commandApp,
-  form,
+  draft,
   models,
   modelsLoading,
   mediaCapability,
@@ -608,7 +609,7 @@ function GenerationComposer({
   actions: ReactNode;
   guidance: PrintsNotice | undefined;
   commandApp: AppRoot | undefined;
-  form: ReturnType<typeof useGenerationForm>;
+  draft: GenerationDraftActions;
   models: readonly MediaModel[];
   modelsLoading: boolean;
   mediaCapability: boolean;
@@ -685,7 +686,6 @@ function GenerationComposer({
           referenceImage.width,
           referenceImage.height,
         );
-  const setFormValue = form.setFieldValue;
   const sizeNow = useRef({ width: values.width, height: values.height });
   sizeNow.current = { width: values.width, height: values.height };
   useEffect(() => {
@@ -701,9 +701,9 @@ function GenerationComposer({
       );
       return;
     }
-    setFormValue("width", matched.width);
-    setFormValue("height", matched.height);
-  }, [matchReference, matched?.width, matched?.height, setFormValue]);
+    draft.change({ width: matched.width });
+    draft.change({ height: matched.height });
+  }, [matchReference, matched?.width, matched?.height, draft.change]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   // Catalog-sized models offer only their sizes; others add presets and custom.
   const catalogSized = selected !== undefined && selected.sizes !== null;
@@ -722,22 +722,22 @@ function GenerationComposer({
   const promptCommands = usePromptCommands(
     {
       clear: () => {
-        form.setFieldValue("prompt", "");
+        draft.change({ prompt: "" });
       },
       useSize: (mode) => {
         setCustomSize(false);
         setMatchReference(false);
-        form.setFieldValue("width", SIZE_PRESETS[mode].width);
-        form.setFieldValue("height", SIZE_PRESETS[mode].height);
-        form.setFieldValue("prompt", "");
+        draft.change({ width: SIZE_PRESETS[mode].width });
+        draft.change({ height: SIZE_PRESETS[mode].height });
+        draft.change({ prompt: "" });
       },
       openStyles: () => {
-        form.setFieldValue("prompt", "");
+        draft.change({ prompt: "" });
         setStylesOpen(true);
       },
       clearStyle: () => {
-        form.setFieldValue("style", undefined);
-        form.setFieldValue("prompt", "");
+        draft.change({ style: undefined });
+        draft.change({ prompt: "" });
       },
     },
     commandApp,
@@ -794,7 +794,8 @@ function GenerationComposer({
   ].filter((part) => part !== undefined && part !== null);
   const settings = (
     <GenerationSettings
-      form={form}
+      draft={draft}
+      values={values}
       selected={selected}
       stylePicker={style.picker}
       sizeChoices={sizeChoices}
@@ -818,21 +819,20 @@ function GenerationComposer({
   );
   /** Switch the draft to another model, carrying over only what that model takes. */
   const applyModel = (next: MediaModel) => {
-    const touched = form.store.state.fieldMeta;
     const nextDraft = draftForModel(values, next);
     const size = sizeForModel(values, next, selected);
-    form.setFieldValue("model", next.id);
+    draft.change({ model: next.id });
     if (next.input.dimensions === "none" || next.sizes !== null)
       setCustomSize(false);
-    form.setFieldValue("width", size.width);
-    form.setFieldValue("height", size.height);
-    form.setFieldValue("durationSeconds", nextDraft.durationSeconds);
-    form.setFieldValue("voice", nextDraft.voice);
-    form.setFieldValue("generateAudio", nextDraft.generateAudio);
+    draft.change({ width: size.width });
+    draft.change({ height: size.height });
+    draft.change({ durationSeconds: nextDraft.durationSeconds });
+    draft.change({ voice: nextDraft.voice });
+    draft.change({ generateAudio: nextDraft.generateAudio });
     // Audio takes no references; leaving pictures for it drops them.
-    if (next.kind === "audio") form.setFieldValue("references", []);
-    if (next.input.steps === "fixed" || !touched.steps?.isTouched)
-      form.setFieldValue("steps", nextDraft.steps);
+    if (next.kind === "audio") draft.change({ references: [] });
+    if (next.input.steps === "fixed" || !draft.edited("steps"))
+      draft.change({ steps: nextDraft.steps });
   };
   const isAudio = selected?.kind === "audio";
   const [lightboxKey, setLightboxKey] = useState<string | null>(null);
@@ -895,7 +895,7 @@ function GenerationComposer({
             }
             value={values.voice ?? selected.audio.defaultVoiceId ?? ""}
             onChange={(voice) => {
-              form.setFieldValue("voice", voice);
+              draft.change({ voice: voice });
             }}
           />
         ) : null}
@@ -905,7 +905,7 @@ function GenerationComposer({
             seconds={selected.audio.seconds}
             value={values.durationSeconds ?? selected.audio.seconds.default}
             onChange={(seconds) => {
-              form.setFieldValue("durationSeconds", seconds);
+              draft.change({ durationSeconds: seconds });
             }}
           />
         )}
@@ -1019,12 +1019,11 @@ function GenerationComposer({
                         aria-label={`Reference ${String(index + 1)}: ${REFERENCE_ROLE_LABELS[role]}. Use as ${REFERENCE_ROLE_LABELS[next]}`}
                         title={`Use as ${REFERENCE_ROLE_LABELS[next]}`}
                         onClick={() => {
-                          form.setFieldValue(
-                            "references",
-                            shownReferences.map((item, at) =>
+                          draft.change({
+                            references: shownReferences.map((item, at) =>
                               at === index ? { ...item, role: next } : item,
                             ),
-                          );
+                          });
                         }}
                       >
                         {REFERENCE_ROLE_LABELS[role]}
@@ -1035,10 +1034,11 @@ function GenerationComposer({
                       className="prints-reference-remove"
                       aria-label={`Remove reference ${String(index + 1)}`}
                       onClick={() => {
-                        form.setFieldValue(
-                          "references",
-                          values.references.filter((_item, at) => at !== index),
-                        );
+                        draft.change({
+                          references: values.references.filter(
+                            (_item, at) => at !== index,
+                          ),
+                        });
                       }}
                     />
                   </div>
@@ -1078,111 +1078,105 @@ function GenerationComposer({
               void onSubmit();
             }}
           >
-            <form.Field name="prompt">
-              {(field) => (
-                <div
-                  className="prints-prompt"
-                  data-guidance-placeholder={
-                    placeholderGuidance ? "" : undefined
-                  }
-                  id={regionId}
-                  ref={promptRef}
-                  // Load the "/" and "@" menus before the first key that needs them.
-                  onFocusCapture={() => {
-                    void import("./media-completion-sheets.js");
-                  }}
-                >
-                  {slash.slashOpen ? (
-                    <Suspense fallback={null}>
-                      <MediaSlashSheet
-                        index={slash.slashIndex}
-                        listId={slashListId}
-                        matches={slash.slashMatches}
-                        onHighlight={slash.highlightSlash}
-                        onPick={pickSlash}
-                      />
-                    </Suspense>
-                  ) : null}
-                  {!slash.slashOpen && mentions.matches.length > 0 ? (
-                    <Suspense fallback={null}>
-                      <MediaMentionSheet
-                        images={referenceImages}
-                        index={mentions.index}
-                        listId={mentionListId}
-                        matches={mentions.matches}
-                        onHighlight={mentions.highlight}
-                        onPick={(at) => {
-                          const next = mentions.complete(at);
-                          if (next !== null) field.handleChange(next);
-                        }}
-                      />
-                    </Suspense>
-                  ) : null}
-                  <MediaComposerTextarea
-                    caretRequest={mentions.caretRequest}
-                    layout={layout}
-                    onOver={notifyGenerationFailure}
-                    onOverflow={setOverflowing}
-                    menu={
-                      slash.slashOpen
-                        ? {
-                            open: slash.slashMatches.length > 0,
-                            listId: slashListId,
-                            selected: slash.slashIndex,
-                          }
-                        : {
-                            open: mentions.matches.length > 0,
-                            listId: mentionListId,
-                            selected: mentions.index,
-                          }
-                    }
-                    mentionCount={slash.slashOpen ? 0 : mentions.matches.length}
-                    onCaret={mentions.setCaret}
-                    onMentionDismiss={mentions.dismiss}
-                    onMentionMove={mentions.move}
-                    onMentionPick={() => {
-                      const next = mentions.complete(mentions.index);
-                      if (next !== null) field.handleChange(next);
-                    }}
-                    disabled={composerDisabled || submitting}
-                    maxLength={selected?.maxPromptLength}
-                    addedLength={addedLength}
-                    onChange={(value) => {
-                      field.handleChange(value);
-                    }}
-                    onSend={onSubmit}
-                    onSlashMove={slash.moveSlash}
-                    onSlashPick={() => {
-                      pickSlash(slash.slashIndex);
-                    }}
-                    placeholder={
-                      placeholderGuidance
-                        ? guidanceText(placeholderGuidance)
-                        : selected?.audio?.mode === "speech"
-                          ? "What should it say?"
-                          : selected?.audio?.mode === "music"
-                            ? "Describe the music"
-                            : "What are we making?"
-                    }
-                    slashCount={slash.slashMatches.length}
-                    value={field.state.value}
+            <div
+              className="prints-prompt"
+              data-guidance-placeholder={placeholderGuidance ? "" : undefined}
+              id={regionId}
+              ref={promptRef}
+              // Load the "/" and "@" menus before the first key that needs them.
+              onFocusCapture={() => {
+                void import("./media-completion-sheets.js");
+              }}
+            >
+              {slash.slashOpen ? (
+                <Suspense fallback={null}>
+                  <MediaSlashSheet
+                    index={slash.slashIndex}
+                    listId={slashListId}
+                    matches={slash.slashMatches}
+                    onHighlight={slash.highlightSlash}
+                    onPick={pickSlash}
                   />
-                  {mentioned.length > 0 || mentionedTokens.length > 0 ? (
-                    <div className="prints-composer-notes">
-                      <MediaMentionTokens tokens={mentionedTokens} />
-                      {mentioned.length > 0 ? (
-                        <span
-                          className="prints-reference-count"
-                          data-generation-characters
-                        >
-                          {`Characters: ${mentioned.map((entry) => entry.name).join(", ")}`}
-                        </span>
-                      ) : null}
-                    </div>
+                </Suspense>
+              ) : null}
+              {!slash.slashOpen && mentions.matches.length > 0 ? (
+                <Suspense fallback={null}>
+                  <MediaMentionSheet
+                    images={referenceImages}
+                    index={mentions.index}
+                    listId={mentionListId}
+                    matches={mentions.matches}
+                    onHighlight={mentions.highlight}
+                    onPick={(at) => {
+                      const next = mentions.complete(at);
+                      if (next !== null) draft.change({ prompt: next });
+                    }}
+                  />
+                </Suspense>
+              ) : null}
+              <MediaComposerTextarea
+                caretRequest={mentions.caretRequest}
+                layout={layout}
+                onOver={notifyGenerationFailure}
+                onOverflow={setOverflowing}
+                menu={
+                  slash.slashOpen
+                    ? {
+                        open: slash.slashMatches.length > 0,
+                        listId: slashListId,
+                        selected: slash.slashIndex,
+                      }
+                    : {
+                        open: mentions.matches.length > 0,
+                        listId: mentionListId,
+                        selected: mentions.index,
+                      }
+                }
+                mentionCount={slash.slashOpen ? 0 : mentions.matches.length}
+                onCaret={mentions.setCaret}
+                onMentionDismiss={mentions.dismiss}
+                onMentionMove={mentions.move}
+                onMentionPick={() => {
+                  const next = mentions.complete(mentions.index);
+                  if (next !== null) draft.change({ prompt: next });
+                }}
+                disabled={composerDisabled || submitting}
+                maxLength={selected?.maxPromptLength}
+                addedLength={addedLength}
+                onChange={(value) => {
+                  draft.change({ prompt: value });
+                }}
+                onSend={onSubmit}
+                onSlashMove={slash.moveSlash}
+                onSlashPick={() => {
+                  pickSlash(slash.slashIndex);
+                }}
+                placeholder={
+                  placeholderGuidance
+                    ? guidanceText(placeholderGuidance)
+                    : selected?.audio?.mode === "speech"
+                      ? "What should it say?"
+                      : selected?.audio?.mode === "music"
+                        ? "Describe the music"
+                        : "What are we making?"
+                }
+                slashCount={slash.slashMatches.length}
+                value={values.prompt}
+              />
+              {mentioned.length > 0 || mentionedTokens.length > 0 ? (
+                <div className="prints-composer-notes">
+                  <MediaMentionTokens tokens={mentionedTokens} />
+                  {mentioned.length > 0 ? (
+                    <span
+                      className="prints-reference-count"
+                      data-generation-characters
+                    >
+                      {`Characters: ${mentioned.map((entry) => entry.name).join(", ")}`}
+                    </span>
                   ) : null}
                 </div>
-              )}
-            </form.Field>
+              ) : null}
+            </div>
           </form>
           {guidance && !placeholderGuidance ? (
             <div
@@ -1284,31 +1278,27 @@ function GenerationComposer({
             {isAudio ? (
               audioControls
             ) : (
-              <form.Field name="model">
-                {(field) => (
-                  <GenerationModelKey
-                    // An audio model is among the choices: have its controls ready.
-                    onOpen={() => {
-                      void import("./audio-composer-controls.js");
-                    }}
-                    compact={layout.coarse}
-                    models={pictureModels(models)}
-                    emptyLabel={
-                      computerId === null
-                        ? "Choose a Computer"
-                        : modelsLoading
-                          ? "Loading models…"
-                          : "Models unavailable"
-                    }
-                    disabled={modelsLoading || !mediaCapability}
-                    onChange={(id) => {
-                      const next = modelFor(models, id);
-                      if (next) applyModel(next);
-                    }}
-                    value={field.state.value}
-                  />
-                )}
-              </form.Field>
+              <GenerationModelKey
+                // An audio model is among the choices: have its controls ready.
+                onOpen={() => {
+                  void import("./audio-composer-controls.js");
+                }}
+                compact={layout.coarse}
+                models={pictureModels(models)}
+                emptyLabel={
+                  computerId === null
+                    ? "Choose a Computer"
+                    : modelsLoading
+                      ? "Loading models…"
+                      : "Models unavailable"
+                }
+                disabled={modelsLoading || !mediaCapability}
+                onChange={(id) => {
+                  const next = modelFor(models, id);
+                  if (next) applyModel(next);
+                }}
+                value={values.model}
+              />
             )}
             {computerId && mediaDirectory ? (
               <span
@@ -1470,7 +1460,12 @@ export function MediaPane({
     setViewerFocus(undefined);
   }, [connection, folder.computerId, folder.path]);
   const mediaDirectory = folder.path;
-  const galleryMedia = useGalleryMedia(connection, folder);
+  const [sort, setSort] = useState<GallerySort>("newest");
+  const [show, setShow] = useState<GalleryShow>("all");
+  const arrangement = useMemo(() => ({ sort, show }), [sort, show]);
+  // The toolbar reads and saves the person's size; the wall follows it.
+  const [tileSize, setTileSize] = useState<TileSize>("m");
+  const galleryMedia = useGalleryMedia(connection, folder, arrangement);
   const {
     gallery,
     images,
@@ -1689,22 +1684,27 @@ export function MediaPane({
     if (accepted) setIterationNotice(null);
     return accepted;
   };
-  const form = useGenerationForm(generationSubmit);
-  const loadDraft = (draft: GenerationDraft) => {
-    form.setFieldValue("model", draft.model);
-    form.setFieldValue("width", draft.width);
-    form.setFieldValue("height", draft.height);
-    form.setFieldValue("steps", draft.steps);
-    form.setFieldValue("durationSeconds", draft.durationSeconds);
-    form.setFieldValue("generateAudio", draft.generateAudio);
-    form.setFieldValue("prompt", draft.prompt);
-    form.setFieldValue("references", draft.references);
-    form.setFieldValue("style", draft.style);
-    form.setFieldValue("destination", undefined);
+  const {
+    actions: draft,
+    values,
+    submitting,
+  } = useGenerationDraft(generationSubmit.current);
+  const loadDraft = (next: GenerationDraft) => {
+    draft.change({
+      model: next.model,
+      width: next.width,
+      height: next.height,
+      steps: next.steps,
+      durationSeconds: next.durationSeconds,
+      generateAudio: next.generateAudio,
+      prompt: next.prompt,
+      references: next.references,
+      style: next.style,
+      destination: undefined,
+    });
   };
-  const formRef = useRef(form);
-  formRef.current = form;
-  const values = useSelector(form.store, (state) => state.values);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const referenceLabels = useReferenceLabels(
     values.references,
     values.prompt,
@@ -1726,63 +1726,55 @@ export function MediaPane({
       computerId: folder.computerId,
     }),
   );
-  const submitting = useSelector(form.store, (state) => state.isSubmitting);
   const commandApp = connection?.app;
   useEffect(() => {
     if (!commandApp) return;
     return registerGenerationCommands(commandApp, {
-      readDraft: () => formRef.current.store.state.values,
+      readDraft: () => draftRef.current.read().values,
       readModels: () => modelsRef.current,
       setDraft: (patch) => {
-        const current = formRef.current;
+        const current = draftRef.current;
         if (patch.model !== undefined) {
           const model = modelFor(modelsRef.current, patch.model);
           if (!model)
             throw new Error("Choose a model from the granted registry.");
-          const modelDraft = draftForModel(current.store.state.values, model);
+          const modelDraft = draftForModel(current.read().values, model);
           const previousModel = modelFor(
             modelsRef.current,
-            current.store.state.values.model,
+            current.read().values.model,
           );
           const size = sizeForModel(
-            current.store.state.values,
+            current.read().values,
             model,
             previousModel,
           );
-          current.setFieldValue("model", modelDraft.model);
-          current.setFieldValue("width", size.width);
-          current.setFieldValue("height", size.height);
-          current.setFieldValue("steps", modelDraft.steps);
-          current.setFieldValue("durationSeconds", modelDraft.durationSeconds);
-          current.setFieldValue("generateAudio", modelDraft.generateAudio);
+          current.change({ model: modelDraft.model });
+          current.change({ width: size.width });
+          current.change({ height: size.height });
+          current.change({ steps: modelDraft.steps });
+          current.change({ durationSeconds: modelDraft.durationSeconds });
+          current.change({ generateAudio: modelDraft.generateAudio });
         }
         if (patch.generateAudio !== undefined)
-          current.setFieldValue(
-            "generateAudio",
-            patch.generateAudio ?? undefined,
-          );
+          current.change({ generateAudio: patch.generateAudio ?? undefined });
         if (patch.destination !== undefined)
-          current.setFieldValue("destination", patch.destination ?? undefined);
+          current.change({ destination: patch.destination ?? undefined });
         if (patch.height !== undefined)
-          current.setFieldValue("height", patch.height);
+          current.change({ height: patch.height });
         if (patch.prompt !== undefined)
-          current.setFieldValue("prompt", patch.prompt);
+          current.change({ prompt: patch.prompt });
         if (patch.references !== undefined)
-          current.setFieldValue("references", patch.references);
+          current.change({ references: patch.references });
         if (patch.steps !== undefined)
-          current.setFieldValue("steps", patch.steps ?? undefined);
+          current.change({ steps: patch.steps ?? undefined });
         if (patch.style !== undefined)
-          current.setFieldValue("style", patch.style ?? undefined);
-        if (patch.width !== undefined)
-          current.setFieldValue("width", patch.width);
+          current.change({ style: patch.style ?? undefined });
+        if (patch.width !== undefined) current.change({ width: patch.width });
       },
       submit: () => {
-        if (
-          formRef.current.store.state.isSubmitting ||
-          generationRef.current.atLimit
-        )
+        if (draftRef.current.read().submitting || generationRef.current.atLimit)
           return Promise.resolve(false);
-        return formRef.current.submitCurrent();
+        return draftRef.current.submit();
       },
     });
   }, [commandApp]);
@@ -1795,17 +1787,14 @@ export function MediaPane({
       models.find((model) => model.id === DEFAULT_MODEL_ID) ??
       pictureModels(models).at(0) ??
       models[0];
-    if (!form.store.state.fieldMeta.model?.isTouched) {
-      const next = draftForModel(form.store.state.values, first);
-      form.setFieldValue("model", next.model);
-      if (!form.store.state.fieldMeta.width?.isTouched)
-        form.setFieldValue("width", next.width);
-      if (!form.store.state.fieldMeta.height?.isTouched)
-        form.setFieldValue("height", next.height);
-      if (!form.store.state.fieldMeta.steps?.isTouched)
-        form.setFieldValue("steps", next.steps);
+    if (!draft.edited("model")) {
+      const next = draftForModel(draft.read().values, first);
+      draft.change({ model: next.model });
+      if (!draft.edited("width")) draft.change({ width: next.width });
+      if (!draft.edited("height")) draft.change({ height: next.height });
+      if (!draft.edited("steps")) draft.change({ steps: next.steps });
     }
-  }, [form, modelsError, models]);
+  }, [draft, modelsError, models]);
   const selectedModel = modelFor(models, values.model);
   const references = values.references;
   const referenceLimit = selectedModel?.input.maxReferences ?? 0;
@@ -1860,16 +1849,15 @@ export function MediaPane({
                     isReferenceOnComputer(reference, computerId) &&
                     reference.path === path,
                 );
-                form.setFieldValue(
-                  "references",
-                  referenced
+                draft.change({
+                  references: referenced
                     ? references.filter(
                         (reference) =>
                           !isReferenceOnComputer(reference, computerId) ||
                           reference.path !== path,
                       )
                     : [...references, { path }],
-                );
+                });
               }
             : undefined,
         onInfo: () => {
@@ -1883,7 +1871,7 @@ export function MediaPane({
           setViewerKey(galleryImageKey(image));
         },
       })),
-    [images, references, referenceLimit, form, selectedImageKey],
+    [images, references, referenceLimit, draft, selectedImageKey],
   );
   // Directory rows reserve space immediately. Masonic mounts only visible cells;
   // each mounted placeholder admits its native file query.
@@ -1947,23 +1935,27 @@ export function MediaPane({
       ? folder.view.kind === "all"
         ? {
             title: "No prints yet",
-            description: "Prints in any folder of the library appear here.",
-            openFolders: false,
+            description: "Prints in any collection of the library appear here.",
           }
-        : folder.view.kind === "folder" && gallery.folders.length > 0
-          ? {
-              title: `${library.title} holds ${String(gallery.folders.length)} ${gallery.folders.length === 1 ? "folder" : "folders"}`,
-              description:
-                "No prints are directly in it. Open a folder to go inside, or drop in images to add prints here.",
-              openFolders: true,
-            }
-          : {
-              title: `Nothing in ${library.title} yet`,
-              description:
-                "New prints you make here land in it. You can also drop in images or move prints from another folder.",
-              openFolders: false,
-            }
+        : {
+            title: `Nothing in ${library.title} yet`,
+            description:
+              "New prints you make here land in it. You can also drop in images or move prints from another collection.",
+          }
       : null;
+  // The collections of the open folder show as stacks above its loose prints.
+  const collectionsShown =
+    connection !== null &&
+    libraryVisible &&
+    !library.selecting &&
+    folder.view.kind === "folder" &&
+    gallery.folders.length > 0;
+  // The toolbar stays while a filter leaves nothing, so it can be undone.
+  const toolbarShown =
+    sort !== "newest" ||
+    show !== "all" ||
+    collectionsShown ||
+    gallery.entries.length > 0;
   const activeRuns = [...activeGenerations].sort().join("|");
   const failedSlots = gallerySlots.filter(
     (slot) => slot.error !== undefined,
@@ -2331,6 +2323,60 @@ export function MediaPane({
       onFocus: () => undefined,
     });
   };
+  /** The Library's actions for one open print, when it is in the Library. */
+  const libraryActionsFor = (image: GalleryImage) =>
+    libraryVisible &&
+    image.source.kind === "computer" &&
+    folder.destination !== null &&
+    image.source.path.startsWith(`${folder.destination}/`)
+      ? (() => {
+          const path = image.source.path;
+          const favorite = library.isFavorite(path);
+          return {
+            favorite,
+            onToggleFavorite: () => {
+              library.toggleFavorite([path], !favorite);
+            },
+            onMove: canWrite
+              ? () => {
+                  library.setMoving([path]);
+                }
+              : undefined,
+            onDelete: canWrite
+              ? () => {
+                  library.remove([path]);
+                }
+              : undefined,
+            collection: library.folderOf(folder.destination, path) ?? "Library",
+          };
+        })()
+      : undefined;
+  /** Load a print into the composer to reuse, remix or animate it. */
+  const iteratePrint = (
+    image: GalleryImage,
+    action: Iteration,
+    lineage: PrintLineage,
+  ) => {
+    if (image.source.kind !== "computer") return null;
+    const outcome = iterationDraft(action, {
+      lineage,
+      printComputerId: image.source.computerId,
+      printPath: image.source.path,
+      models,
+      styles: promptStyles.styles.map((entry) => entry.name),
+      current: draft.read().values,
+    });
+    if (outcome.kind === "refused") return outcome.message;
+    loadDraft(outcome.draft);
+    setIterationNotice(
+      outcome.notice === null
+        ? null
+        : { model: outcome.draft.model, message: outcome.notice },
+    );
+    setInfoImage(null);
+    if (viewerKey !== null) closeViewer(galleryImageKey(image));
+    return null;
+  };
   const renderPrintInfo = (
     preview: GalleryImage,
     onClose: () => void,
@@ -2368,49 +2414,8 @@ export function MediaPane({
           },
         }}
         download={download}
-        library={
-          libraryVisible &&
-          image.source.kind === "computer" &&
-          folder.destination !== null &&
-          image.source.path.startsWith(`${folder.destination}/`)
-            ? (() => {
-                const path = image.source.path;
-                const favorite = library.isFavorite(path);
-                return {
-                  favorite,
-                  onToggleFavorite: () => {
-                    library.toggleFavorite([path], !favorite);
-                  },
-                  onMove: canWrite
-                    ? () => {
-                        library.setMoving([path]);
-                      }
-                    : undefined,
-                };
-              })()
-            : undefined
-        }
-        onIterate={(action, lineage) => {
-          if (image.source.kind !== "computer") return null;
-          const outcome = iterationDraft(action, {
-            lineage,
-            printComputerId: image.source.computerId,
-            printPath: image.source.path,
-            models,
-            styles: promptStyles.styles.map((entry) => entry.name),
-            current: form.store.state.values,
-          });
-          if (outcome.kind === "refused") return outcome.message;
-          loadDraft(outcome.draft);
-          setIterationNotice(
-            outcome.notice === null
-              ? null
-              : { model: outcome.draft.model, message: outcome.notice },
-          );
-          setInfoImage(null);
-          if (viewerKey !== null) closeViewer(galleryImageKey(image));
-          return null;
-        }}
+        library={libraryActionsFor(image)}
+        onIterate={(action, lineage) => iteratePrint(image, action, lineage)}
         onClose={onClose}
       />
     );
@@ -2553,6 +2558,26 @@ export function MediaPane({
               ) : null}
             </>
           ) : null}
+          {libraryVisible && !library.selecting && toolbarShown ? (
+            <Suspense fallback={<div className="prints-gallery-toolbar" />}>
+              <GalleryToolbar
+                app={connection.app}
+                computerId={folder.computerId}
+                title={
+                  folder.view.kind === "folder" &&
+                  folder.view.folder === undefined
+                    ? "Collections"
+                    : library.title
+                }
+                tileSize={tileSize}
+                onTileSize={setTileSize}
+                sort={sort}
+                onSort={setSort}
+                show={show}
+                onShow={setShow}
+              />
+            </Suspense>
+          ) : null}
           <div className="prints-gallery-region">
             <ScrollArea
               screen
@@ -2570,8 +2595,26 @@ export function MediaPane({
               }}
             >
               <div className="prints-gallery-content">
+                {collectionsShown ? (
+                  <Suspense fallback={null}>
+                    <CollectionStacks
+                      app={connection.app}
+                      parent={
+                        folder.view.kind === "folder"
+                          ? folder.view.folder
+                          : undefined
+                      }
+                      folders={gallery.folders}
+                      prints={wallItems.length > 0}
+                      onOpen={(next) => {
+                        library.history.open({ kind: "folder", folder: next });
+                      }}
+                    />
+                  </Suspense>
+                ) : null}
                 {wallItems.length > 0 ? (
                   <MediaMosaic
+                    tileSize={tileSize}
                     items={
                       libraryVisible ? wallItems.map(library.enrich) : wallItems
                     }
@@ -2594,8 +2637,11 @@ export function MediaPane({
                             : undefined))
                     }
                   />
-                ) : !(loading || gallery.loading || folder.pending) &&
-                  wallFailure !== null ? (
+                ) : collectionsShown && wallFailure === null ? null : !(
+                    loading ||
+                    gallery.loading ||
+                    folder.pending
+                  ) && wallFailure !== null ? (
                   // A failed folder or view read is not an empty library: say why
                   // and offer the retry in place, never the first-print invitation.
                   <EmptyState
@@ -2636,18 +2682,21 @@ export function MediaPane({
                       ) : undefined
                     }
                   />
-                ) : favoritesOnly &&
+                ) : (favoritesOnly || show !== "all") &&
                   libraryVisible &&
                   !(loading || gallery.loading || folder.pending) ? (
+                  // Favorites, or a Show filter that leaves nothing, say so in place.
                   <p
                     aria-live="polite"
                     data-absence
                     data-media-empty
-                    data-favorites-empty
+                    data-favorites-empty={favoritesOnly || undefined}
                     role="status"
                     className="prints-favorites-empty"
                   >
-                    No favorites yet. Tap the heart on a print to keep it here.
+                    {favoritesOnly
+                      ? "No favorites yet. Tap the heart on a print to keep it here."
+                      : `No ${show} here. Show All to see everything.`}
                   </p>
                 ) : !(loading || gallery.loading || folder.pending) ? (
                   <EmptyState
@@ -2672,18 +2721,7 @@ export function MediaPane({
                             ? "Your images will appear here."
                             : "Describe something and it lands here, or drop in images from your Computer."
                     }
-                    primaryAction={
-                      mediaSetupMissing
-                        ? uploadAction
-                        : libraryEmpty?.openFolders
-                          ? {
-                              label: "Open folders",
-                              onSelect: () => {
-                                setFoldersOpen(true);
-                              },
-                            }
-                          : undefined
-                    }
+                    primaryAction={mediaSetupMissing ? uploadAction : undefined}
                     actions={
                       mediaSetupMissing ? (
                         <div className="prints-image-setup">
@@ -2708,7 +2746,7 @@ export function MediaPane({
                             label: prompt,
                             disabled: !startersEnabled,
                             onSelect: () => {
-                              form.setFieldValue("prompt", prompt);
+                              draft.change({ prompt: prompt });
                               pane.current
                                 ?.querySelector<HTMLTextAreaElement>(
                                   "[data-generation-prompt]",
@@ -2727,17 +2765,15 @@ export function MediaPane({
                     variant="wander"
                   />
                 )}
-                {gallery.hasNextPage && (
-                  <div className="prints-gallery-pagination">
-                    <Button
-                      variant="ghost"
-                      disabled={!gallery.nextPageReady}
-                      onClick={gallery.loadMore}
-                    >
-                      Load more images
-                    </Button>
-                  </div>
-                )}
+                {gallery.hasNextPage ? (
+                  <Suspense fallback={null}>
+                    <GallerySentinel
+                      scrollRef={scrollRef}
+                      loaded={gallery.entries.length}
+                      onNear={gallery.loadMore}
+                    />
+                  </Suspense>
+                ) : null}
               </div>
             </ScrollArea>
             {infoImage &&
@@ -2823,6 +2859,23 @@ export function MediaPane({
             renderInfo={(image, onClose) =>
               renderPrintInfo(image, onClose, null)
             }
+            renderPanel={(image, placement) => (
+              <Suspense fallback={null}>
+                <ViewerPanel
+                  key={image.url}
+                  image={image}
+                  app={connection?.app ?? null}
+                  models={models}
+                  canAnimate={animateModelFor(models) !== undefined}
+                  library={libraryActionsFor(image)}
+                  download={placement.download}
+                  layout={placement.layout}
+                  onIterate={(action, lineage) =>
+                    iteratePrint(image, action, lineage)
+                  }
+                />
+              </Suspense>
+            )}
           />
         </Suspense>
       ) : null}
@@ -2877,7 +2930,7 @@ export function MediaPane({
                   selected={values.style}
                   disabled={!mediaCapability || modelsLoading || submitting}
                   onSelect={(name) => {
-                    form.setFieldValue("style", name);
+                    draft.change({ style: name });
                   }}
                 />
               ),
@@ -2891,7 +2944,7 @@ export function MediaPane({
                     busy={promptStyles.busy}
                     error={promptStyles.error}
                     onSelect={(name) => {
-                      form.setFieldValue("style", name);
+                      draft.change({ style: name });
                     }}
                     onSave={promptStyles.save}
                     onDelete={(style, done) => {
@@ -3003,7 +3056,7 @@ export function MediaPane({
                 onClick={() => uploadInput.current?.click()}
               />
             }
-            form={form}
+            draft={draft}
             mediaCapability={
               mediaCapability &&
               canGenerate &&
@@ -3012,7 +3065,7 @@ export function MediaPane({
             }
             models={models}
             modelsLoading={modelsLoading}
-            onSubmit={form.submitCurrent}
+            onSubmit={draft.submit}
             submitting={submitting}
             generateLimitReason={
               generation.atLimit ? generationLimitReason : undefined

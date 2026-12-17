@@ -7,6 +7,7 @@ import {
 import { appMediaAssemblyResultSchema } from "@fungi.computer/darkroom/app-media-contracts";
 import { mediaAssemblyBindingInputSchema } from "@fungi.computer/darkroom/media-binding";
 import { bindingCall } from "./binding-call.js";
+import { coverCount, summarizeCollection } from "./collections.js";
 import { resultRows } from "@fungi.computer/agar/method-presentation";
 import { formatMoney } from "@fungi.computer/caps/lib/format-money";
 import { mediaCatalogModelSchema } from "@fungi.computer/darkroom/app-media-contracts";
@@ -578,6 +579,72 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
           }))
           .filter((entry) => isRelativeFolder(entry.folder));
         return { folders, next: listing.nextOffset };
+      },
+    }),
+    listCollections: defineAppMethod({
+      description:
+        "List the collections (sub-folders) of one folder in the selected library on the admitted Computer, each with its print count and the paths of its newest images (covers, at most 4). One call replaces a listing per collection. exact is false when a collection is too large to count fully. Dot-folders are skipped. Pass folder (like Characters) for a folder inside the library; omit it for the library folder.",
+      effect: "read",
+      requires: ["computer.list"],
+      input: z.strictObject({ folder: folderArgumentSchema.optional() }),
+      output: z.union([
+        z.strictObject({
+          collections: z
+            .array(
+              z.strictObject({
+                name: z.string().min(1),
+                folder: folderArgumentSchema,
+                count: z.number().int().nonnegative(),
+                exact: z.boolean(),
+                covers: z.array(path).max(coverCount),
+              }),
+            )
+            .max(100),
+        }),
+        methodRefusalSchema,
+      ]),
+      handler: async (input, context, caller) => {
+        const library = libraryOf(context, caller);
+        if ("error" in library) return library;
+        const parent = joinFolder(library.selected, input.folder);
+        const reply = await bindingCall(() =>
+          context.env.COMPUTER.list({ path: parent, limit: 100, offset: 0 }),
+        );
+        const refused = methodRefusalSchema.safeParse(reply);
+        if (refused.success) return presentRefusal(refused.data);
+        const names = listingReply
+          .parse(reply)
+          .entries.filter(
+            (entry) =>
+              entry.type === "directory" && !entry.name.startsWith("."),
+          )
+          .map((entry) => ({
+            name: entry.name,
+            folder:
+              input.folder === undefined
+                ? entry.name
+                : `${input.folder}/${entry.name}`,
+          }))
+          .filter((entry) => isRelativeFolder(entry.folder));
+        const collections = [];
+        for (const entry of names) {
+          const read = await summarizeCollection(
+            (request) => bindingCall(() => context.env.COMPUTER.list(request)),
+            `${parent}/${entry.name}`,
+          );
+          if ("refused" in read) {
+            const failed = methodRefusalSchema.safeParse(read.refused);
+            return failed.success
+              ? presentRefusal(failed.data)
+              : refusal("unavailable");
+          }
+          collections.push({
+            ...entry,
+            ...read.summary,
+            covers: [...read.summary.covers],
+          });
+        }
+        return { collections };
       },
     }),
     moveFiles: defineAppMethod({

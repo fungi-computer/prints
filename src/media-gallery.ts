@@ -19,6 +19,7 @@ import {
   compareLibraryEntries,
   uploadListingRequest,
   useMediaGallery,
+  type GalleryArrangement,
 } from "./media-gallery-query.js";
 import { useComputerUploads } from "./use-computer-uploads.js";
 import { listTakenPaths } from "./upload-path.js";
@@ -85,6 +86,7 @@ export function useFilesEditorInstalled(app: AppRoot | null): boolean {
 export function useGalleryMedia(
   connection: MediaConnection | null,
   folder: ReturnType<typeof useMediaFolder>,
+  arrangement?: GalleryArrangement,
 ) {
   const mediaDirectory = folder.landingPath;
   const computerId = useComputerId(connection?.app);
@@ -95,7 +97,7 @@ export function useGalleryMedia(
   const canBrowse = connection?.app.capabilities.has(computerList) === true;
   const canRead = connection?.app.capabilities.has(computerReadFile) === true;
   const canWrite = connection?.app.capabilities.has(computerWriteFile) === true;
-  const gallery = useMediaGallery(connection, folder.source);
+  const gallery = useMediaGallery(connection, folder.source, arrangement);
   // The catalog owns membership; the preview owner only tracks its read token.
   const beginFileRead = useRef(gallery.beginFileRead);
   beginFileRead.current = gallery.beginFileRead;

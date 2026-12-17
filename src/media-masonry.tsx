@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { usePendingPress } from "./pending-press.js";
 import { TileMenuButton } from "./tile-menu-button.js";
+import type { TileSize } from "./tile-size.js";
 
 let tileMenuModule: Promise<typeof import("./tile-menu.js")> | undefined;
 /** Loads the tile menu code once; called right after first paint and on the first touch of a tile's key. */
@@ -554,14 +555,20 @@ function useMediaRows(
   items: MediaMasonryItem[],
   paneWidth: number,
   paneHeight: number,
+  tileSize: TileSize,
 ) {
   return useMemo(() => {
     const library = items.some((item) => item.select !== undefined);
     const fullWidth = Math.max(1, paneWidth - 2 * MASONRY_GAP);
+    // Small tiles fit two more to a row, Large one fewer.
+    const bias = tileSize === "s" ? 2 : tileSize === "l" ? -1 : 0;
     const columns = Math.min(
       Math.max(
         1,
-        galleryRowCapacity(items.length, paneWidth),
+        Math.min(
+          items.length,
+          galleryRowCapacity(items.length, paneWidth) + bias,
+        ),
         library && items.length >= 2 ? 2 : 1,
       ),
       Math.max(1, Math.floor((fullWidth + MASONRY_GAP) / (MASONRY_GAP + 1))),
@@ -609,7 +616,7 @@ function useMediaRows(
       top += height + MASONRY_GAP;
     }
     return { boxes, intervals, height: Math.max(0, top - MASONRY_GAP), width };
-  }, [items, paneWidth, paneHeight]);
+  }, [items, paneWidth, paneHeight, tileSize]);
 }
 
 /** Each virtual cell preserves the image's aspect ratio. */
@@ -698,10 +705,12 @@ const MediaMasonryWall = memo(function MediaMasonryWall({
   items,
   scrollRef,
   focus,
+  tileSize,
 }: {
   items: MediaMasonryItem[];
   scrollRef: MediaScrollRef;
   focus?: MediaFocus;
+  tileSize: TileSize;
 }): React.JSX.Element {
   const regionBox = useMediaRegionBox(scrollRef, items.length);
   const width = regionBox.width || MASONRY_FALLBACK_WIDTH;
@@ -709,7 +718,7 @@ const MediaMasonryWall = memo(function MediaMasonryWall({
   // aspect. A lone picture is the only wall that is centred and fitted to the
   // window; every other wall starts at the top, newest first.
   const sole = items.length === 1 && regionBox.height > 0;
-  const layout = useMediaRows(items, width, regionBox.height);
+  const layout = useMediaRows(items, width, regionBox.height, tileSize);
   const revealTarget = useRef<number | null>(null);
   const scrollTop = useMediaRegionScroll(scrollRef, revealTarget);
   const knownTiles = useRef(new Set<string>());
@@ -761,13 +770,19 @@ const MediaMasonryWall = memo(function MediaMasonryWall({
       held === null
         ? -1
         : previous.items.findIndex((item) => item.key === held);
+    // The print at the top of the window is the one being looked at: prints
+    // landing above it, or a page appended below, reflow the rows around it
+    // but never move it.
     if (anchor < 0) {
-      previous.layout.boxes.forEach((box, index) => {
+      previous.layout.boxes.some((box, index) => {
         if (
           box.top + offset < position + viewport.clientHeight &&
           box.top + box.height + offset > position
-        )
+        ) {
           anchor = index;
+          return true;
+        }
+        return false;
       });
     }
     const old = previous.layout.boxes.at(anchor);
@@ -921,14 +936,22 @@ export function MediaMosaic({
   items,
   scrollRef,
   focus,
+  tileSize = "m",
 }: {
   items: MediaMasonryItem[];
   scrollRef: MediaScrollRef;
   focus?: MediaFocus;
+  /** The person's thumbnail size: a column bias on the justified rows. */
+  tileSize?: TileSize;
 }): React.JSX.Element {
   return (
     <section data-media-mosaic>
-      <MediaMasonryWall items={items} scrollRef={scrollRef} focus={focus} />
+      <MediaMasonryWall
+        items={items}
+        scrollRef={scrollRef}
+        focus={focus}
+        tileSize={tileSize}
+      />
     </section>
   );
 }

@@ -21,7 +21,6 @@ import {
 import { Screen, Surface } from "@fungi.computer/caps/components/surface";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
 import { KeycapButton } from "@fungi.computer/caps/components/keycap";
-import { DropdownMenuItem } from "@fungi.computer/caps/components/dropdown-menu";
 import { Loader } from "@fungi.computer/caps/components/loader";
 import { FailureLine } from "@fungi.computer/caps/components/failure-line";
 import { GenerationFrame } from "@fungi.computer/caps/components/generation-frame";
@@ -263,19 +262,21 @@ function PrintVisit({
   return image ? <OriginalPrint image={image}>{stage}</OriginalPrint> : stage();
 }
 
-/** Caps' phone breakpoint: the toolbar keeps one row by folding actions into More. */
+/** Caps' phone breakpoint: neighbours peek at the edges and the keys sit last. */
 const phoneQuery = "(max-width: 640px)";
+/** From here the details stand beside the picture, always open. */
+const wideQuery = "(min-width: 1100px)";
 
-function usePhoneToolbar(): boolean {
+function useMediaQuery(query: string): boolean {
   return useSyncExternalStore(
     (notify) => {
-      const query = globalThis.matchMedia(phoneQuery);
-      query.addEventListener("change", notify);
+      const list = globalThis.matchMedia(query);
+      list.addEventListener("change", notify);
       return () => {
-        query.removeEventListener("change", notify);
+        list.removeEventListener("change", notify);
       };
     },
-    () => globalThis.matchMedia(phoneQuery).matches,
+    () => globalThis.matchMedia(query).matches,
     () => false,
   );
 }
@@ -304,48 +305,32 @@ function useInkcapOpen(
   };
 }
 
-/** Image actions: Download and Open in Inkcap as keys, or one More menu on a phone. */
-function ImageActions({
+/** Open the file in Inkcap: a key on a wide window, an icon key on a phone. */
+function InkcapAction({
   source,
-  app,
-  inkcap,
   phone,
 }: {
-  source: GallerySource;
-  app: AppRoot | null;
-  inkcap: boolean;
+  source: Extract<GallerySource, { kind: "computer" }>;
   phone: boolean;
 }) {
-  const computer = source.kind === "computer" && inkcap ? source : null;
-  const opener = useInkcapOpen(computer);
-  return (
-    <>
-      <Suspense fallback={null}>
-        <PrintDownloadButton
-          source={source}
-          app={app}
-          presentation={phone ? "menu" : "key"}
-          menuItems={
-            computer ? (
-              <DropdownMenuItem
-                disabled={opener.pending}
-                onSelect={opener.open}
-              >
-                Open in Inkcap
-              </DropdownMenuItem>
-            ) : undefined
-          }
-        />
-      </Suspense>
-      {computer && !phone ? (
-        <KeycapButton
-          label="Open in Inkcap"
-          icon={<ExternalLink />}
-          disabled={opener.pending}
-          onClick={opener.open}
-        />
-      ) : null}
-    </>
+  const opener = useInkcapOpen(source);
+  return phone ? (
+    <IconButton
+      size="default"
+      iconSize="md"
+      aria-label="Open in Inkcap"
+      title="Open in Inkcap"
+      icon={<ExternalLink />}
+      disabled={opener.pending}
+      onClick={opener.open}
+    />
+  ) : (
+    <KeycapButton
+      label="Open in Inkcap"
+      icon={<ExternalLink />}
+      disabled={opener.pending}
+      onClick={opener.open}
+    />
   );
 }
 
@@ -440,6 +425,207 @@ export function OriginalPrint({
   return children(original);
 }
 
+/** The neighbours either side, so back and forward show where they lead. */
+function Filmstrip({
+  items,
+  sequence,
+  current,
+  reach,
+  onNavigate,
+}: {
+  items: readonly MediaMasonryItem[];
+  sequence: readonly string[];
+  current: string;
+  reach: number;
+  onNavigate: (key: string) => void;
+}) {
+  const index = sequence.indexOf(current);
+  const keys = sequence.slice(Math.max(0, index - reach), index + reach + 1);
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Centre the current frame along the strip only; never scroll the page.
+    const row = strip.current;
+    const frame = row?.querySelector("[aria-current]");
+    if (row && frame instanceof HTMLElement)
+      row.scrollLeft =
+        frame.offsetLeft - (row.clientWidth - frame.offsetWidth) / 2;
+  }, [current]);
+  return (
+    <div
+      className="prints-filmstrip"
+      ref={strip}
+      role="group"
+      aria-label="Nearby prints"
+      data-print-filmstrip
+    >
+      {keys.map((candidate) => {
+        const item = items.find((entry) => entry.key === candidate);
+        const name = item?.path.split("/").at(-1) ?? "";
+        return (
+          <button
+            key={candidate}
+            type="button"
+            className="prints-filmstrip-frame"
+            aria-label={name}
+            title={name}
+            aria-current={candidate === current ? "true" : undefined}
+            onClick={() => {
+              onNavigate(candidate);
+            }}
+          >
+            {item?.url && !isVideoPath(item.path) && !isAudioPath(item.path) ? (
+              <img src={item.url} alt="" draggable={false} />
+            ) : (
+              <span className="prints-filmstrip-kind">
+                {item ? mediaKindLabel(item.path) : ""}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Pointer travel, in px, that turns a drag into a step to the next print. */
+const swipeDistance = 56;
+
+/** One neighbour at the edge of the picture: its image, or an empty frame. */
+function PeekSlide({ item }: { item: MediaMasonryItem | undefined }) {
+  return (
+    <div className="prints-viewer-slide" aria-hidden="true" data-peek-slide>
+      {item?.url && !isVideoPath(item.path) && !isAudioPath(item.path) ? (
+        <img src={item.url} alt="" draggable={false} />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The picture, with the prints either side peeking at the edges on a phone
+ * and a swipe stepping to them. On a wide window it is just the picture.
+ */
+function ViewerTrack({
+  peek,
+  previous,
+  next,
+  onNavigate,
+  children,
+}: {
+  peek: boolean;
+  previous: MediaMasonryItem | undefined;
+  next: MediaMasonryItem | undefined;
+  onNavigate: (key: string) => void;
+  children: ReactNode;
+}) {
+  const start = useRef<number | null>(null);
+  const [drag, setDrag] = useState(0);
+  const finish = (dx: number) => {
+    start.current = null;
+    setDrag(0);
+    if (Math.abs(dx) < swipeDistance) return;
+    const target = dx > 0 ? previous : next;
+    if (target) onNavigate(target.key);
+  };
+  return (
+    <div
+      className="prints-viewer-track-frame"
+      data-peek={peek || undefined}
+      onPointerDown={(event) => {
+        if (
+          !peek ||
+          event.pointerType === "mouse" ||
+          (event.target instanceof HTMLElement &&
+            event.target.closest("video, button"))
+        )
+          return;
+        start.current = event.clientX;
+      }}
+      onPointerMove={(event) => {
+        if (start.current !== null) setDrag(event.clientX - start.current);
+      }}
+      onPointerUp={(event) => {
+        if (start.current !== null) finish(event.clientX - start.current);
+      }}
+      onPointerCancel={() => {
+        finish(0);
+      }}
+    >
+      <div
+        className="prints-viewer-track"
+        data-dragging={drag !== 0 || undefined}
+        // On a phone the track is shifted to centre the current print between
+        // its peeking neighbours, then by the finger's travel.
+        style={
+          peek
+            ? {
+                transform: `translateX(calc(var(--peek) - (100% - 2 * var(--peek)) - var(--gap) + ${String(drag)}px))`,
+              }
+            : undefined
+        }
+      >
+        {peek ? <PeekSlide item={previous} /> : null}
+        <div className="prints-viewer-slide" data-current-slide>
+          {children}
+        </div>
+        {peek ? <PeekSlide item={next} /> : null}
+      </div>
+    </div>
+  );
+}
+
+/** Tall previous and next targets at the edges of the picture. */
+function ViewerEdges({
+  previous,
+  next,
+  onNavigate,
+}: {
+  previous: string | null;
+  next: string | null;
+  onNavigate: (key: string) => void;
+}) {
+  const edge = (
+    side: "previous" | "next",
+    target: string | null,
+    icon: ReactNode,
+    label: string,
+    shortcut: string,
+  ) =>
+    target === null ? null : (
+      <button
+        type="button"
+        className="prints-viewer-edge"
+        data-side={side}
+        aria-label={label}
+        title={`${label} (${shortcut})`}
+        aria-keyshortcuts={shortcut}
+        onClick={() => {
+          onNavigate(target);
+        }}
+      >
+        <span className="prints-viewer-edge-key">{icon}</span>
+      </button>
+    );
+  return (
+    <div className="prints-viewer-edges">
+      {edge(
+        "previous",
+        previous,
+        <ArrowLeft aria-hidden size={18} />,
+        "Previous print",
+        "ArrowLeft",
+      )}
+      {edge(
+        "next",
+        next,
+        <ArrowRight aria-hidden size={18} />,
+        "Next print",
+        "ArrowRight",
+      )}
+    </div>
+  );
+}
+
 /** One full-window dialog over the current wall, never a snapshot of its URLs. */
 export function PrintViewer({
   items,
@@ -449,6 +635,7 @@ export function PrintViewer({
   onNavigate,
   onClose,
   renderInfo,
+  renderPanel,
 }: {
   items: readonly MediaMasonryItem[];
   images: readonly GalleryImage[];
@@ -456,11 +643,18 @@ export function PrintViewer({
   app: AppRoot | null;
   onNavigate: (key: string) => void;
   onClose: (lastKey: string) => void;
+  /** The full details, for More details. */
   renderInfo: (image: GalleryImage, onClose: () => void) => ReactNode;
+  /** The actions, prompt and Info beside (or below) the picture. */
+  renderPanel: (
+    image: GalleryImage,
+    placement: { download: ReactNode; layout: "side" | "stack" },
+  ) => ReactNode;
 }) {
   const popup = useRef<HTMLDivElement>(null);
   const filesEditor = useFilesEditorInstalled(app);
-  const phone = usePhoneToolbar();
+  const phone = useMediaQuery(phoneQuery);
+  const wide = useMediaQuery(wideQuery);
   const sequence = viewerSequence(items);
   const previous = useRef(sequence);
   const key =
@@ -473,12 +667,17 @@ export function PrintViewer({
     if (key === null) onClose(viewerKey);
     else onNavigate(key);
   }, [sequence, key, viewerKey, onClose, onNavigate]);
+  // The filmstrip shows four either side (three on a phone): load them all.
+  const reach = phone ? 3 : 4;
   useEffect(() => {
     if (key === null) return;
     const index = items.findIndex((candidate) => candidate.key === key);
-    for (const candidate of items.slice(Math.max(0, index - 1), index + 2))
+    for (const candidate of items.slice(
+      Math.max(0, index - reach),
+      index + reach + 1,
+    ))
       candidate.onVisible?.();
-  }, [items, key]);
+  }, [items, key, reach]);
   const [infoKey, setInfoKey] = useState<string | null>(null);
   const [actualSizeKey, setActualSizeKey] = useState<string | null>(null);
   useEffect(() => {
@@ -499,6 +698,32 @@ export function PrintViewer({
   const navigate = (target: string | null) => {
     if (target !== null) onNavigate(target);
   };
+  const itemOf = (target: string | null) =>
+    items.find((candidate) => candidate.key === target);
+  const computer =
+    image?.source.kind === "computer" && filesEditor ? image.source : null;
+  const detailsOpen = infoKey === key && image !== undefined;
+  const layout = wide ? "side" : "stack";
+  const panel = image
+    ? renderPanel(image, {
+        layout,
+        download: (
+          <Suspense fallback={null}>
+            <PrintDownloadButton
+              key={`${key}\n${image.url}`}
+              source={image.source}
+              app={app}
+              presentation="icon"
+            />
+          </Suspense>
+        ),
+      })
+    : null;
+  const moreDetails = detailsOpen
+    ? renderInfo(image, () => {
+        setInfoKey(null);
+      })
+    : null;
   return (
     <Dialog
       open
@@ -507,13 +732,13 @@ export function PrintViewer({
       }}
     >
       <DialogPortal>
-        <DialogBackdrop />
+        <DialogBackdrop className="prints-viewer-backdrop" />
         <DialogPopup
           ref={popup}
           size="fill"
           initialFocus={popup}
           finalFocus={false}
-          className="flex min-h-0 flex-col gap-sm"
+          className="prints-viewer-popup flex min-h-0 flex-col gap-sm"
           onKeyDown={(event) => {
             if (
               event.altKey ||
@@ -534,61 +759,64 @@ export function PrintViewer({
             }
           }}
         >
-          <Screen className="prints-viewer-frame">
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-              <div className="prints-viewer-caption" data-print-viewer-caption>
-                <DialogTitle className="prints-viewer-caption-name truncate text-xs font-normal">
-                  {name}
-                </DialogTitle>
-                <span
-                  className="prints-viewer-caption-position"
-                  aria-live="polite"
-                  aria-atomic="true"
-                >
-                  <span className="sr-only">{name}, </span>
-                  {sequence.indexOf(key) + 1} of {sequence.length}
-                </span>
-              </div>
-              <div className="@container relative flex min-h-0 min-w-0 flex-1">
-                <PrintVisit
-                  key={key}
-                  item={item}
-                  image={image}
-                  actualSize={actualSizeKey === key}
-                />
-                {infoKey === key && image
-                  ? renderInfo(image, () => {
-                      setInfoKey(null);
-                    })
-                  : null}
-              </div>
+          <div className="prints-viewer-body" data-layout={layout}>
+            <div className="prints-viewer-main">
+              <Screen className="prints-viewer-frame">
+                <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                  <div
+                    className="prints-viewer-caption"
+                    data-print-viewer-caption
+                  >
+                    <DialogTitle className="prints-viewer-caption-name truncate text-xs font-normal">
+                      {name}
+                    </DialogTitle>
+                    <span
+                      className="prints-viewer-caption-position"
+                      aria-live="polite"
+                      aria-atomic="true"
+                    >
+                      <span className="sr-only">{name}, </span>
+                      {sequence.indexOf(key) + 1} of {sequence.length}
+                    </span>
+                  </div>
+                  <div className="@container relative flex min-h-0 min-w-0 flex-1">
+                    <ViewerTrack
+                      peek={phone}
+                      previous={itemOf(previousKey)}
+                      next={itemOf(nextKey)}
+                      onNavigate={navigate}
+                    >
+                      <PrintVisit
+                        key={key}
+                        item={item}
+                        image={image}
+                        actualSize={actualSizeKey === key}
+                      />
+                    </ViewerTrack>
+                    <ViewerEdges
+                      previous={previousKey}
+                      next={nextKey}
+                      onNavigate={navigate}
+                    />
+                    {detailsOpen && !wide ? moreDetails : null}
+                  </div>
+                </div>
+              </Screen>
+              <Filmstrip
+                items={items}
+                sequence={sequence}
+                current={key}
+                reach={reach}
+                onNavigate={navigate}
+              />
             </div>
-          </Screen>
+            {panel === null ? null : (
+              <div className="prints-viewer-side" data-layout={layout}>
+                {detailsOpen && wide ? moreDetails : panel}
+              </div>
+            )}
+          </div>
           <div className="prints-viewer-actions">
-            <IconButton
-              size="default"
-              iconSize="md"
-              aria-label="Previous print"
-              title="Previous print (Left arrow)"
-              aria-keyshortcuts="ArrowLeft"
-              icon={<ArrowLeft />}
-              disabled={previousKey === null}
-              onClick={() => {
-                navigate(previousKey);
-              }}
-            />
-            <IconButton
-              size="default"
-              iconSize="md"
-              aria-label="Next print"
-              title="Next print (Right arrow)"
-              aria-keyshortcuts="ArrowRight"
-              icon={<ArrowRight />}
-              disabled={nextKey === null}
-              onClick={() => {
-                navigate(nextKey);
-              }}
-            />
             <IconButton
               size="default"
               iconSize="md"
@@ -617,15 +845,14 @@ export function PrintViewer({
                 }}
               />
             ) : null}
-            {image ? (
-              <ImageActions
-                key={`${key}\n${image.url}`}
-                source={image.source}
-                app={app}
-                inkcap={filesEditor}
+            {computer ? (
+              <InkcapAction
+                key={`${key}\n${image?.url ?? ""}`}
+                source={computer}
                 phone={phone}
               />
             ) : null}
+            <span className="prints-viewer-actions-gap" />
             <IconButton
               size="default"
               iconSize="md"

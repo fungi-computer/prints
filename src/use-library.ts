@@ -28,7 +28,7 @@ const DELETE_UNDO_MS = 5_000;
 
 const deleteRefusalText = {
   not_granted: "Prints isn't allowed to delete files on this Computer",
-  invalid: "only files can be deleted, not folders",
+  invalid: "only files can be deleted, not collections",
   unavailable: "the Computer didn't answer",
 } satisfies Record<DeleteFailure["error"], string>;
 
@@ -421,14 +421,14 @@ export function useLibrary({
       if (!isRelativeFolder(trimmed) || trimmed.includes("/"))
         return "Use a single name, without slashes.";
       const folder = parent === undefined ? trimmed : `${parent}/${trimmed}`;
-      if (!isRelativeFolder(folder)) return "That folder name is too long.";
+      if (!isRelativeFolder(folder)) return "That collection name is too long.";
       try {
         await app.capabilities
           .require(computerWriteFile)
           .mkdir({ path: joinFolder(destination, folder) });
       } catch (cause) {
         reportCatchFailure("prints-new-folder", cause);
-        return "Couldn't create the folder. Check Computer write access.";
+        return "Couldn't create the collection. Check Computer write access.";
       }
       refresh();
       history.open({ kind: "folder", folder });

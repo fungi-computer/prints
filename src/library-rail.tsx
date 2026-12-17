@@ -155,7 +155,7 @@ export function LibraryTree({
     itemHeight: rowHeight,
     initialExpansion: 1,
     flattenEmptyDirectories: false,
-    search: mode === "browse",
+    search: false,
     composition: { contextMenu: { enabled: mode === "browse" } },
     onSelectionChange(selected) {
       // The tree following the open folder is not the person choosing one.
@@ -308,7 +308,7 @@ export function LibraryTree({
                           callbacks.current.onNewFolder?.(row.folder);
                         }}
                       >
-                        <FolderPlus aria-hidden="true" /> New folder
+                        <FolderPlus aria-hidden="true" /> New collection
                       </Button>
                     ) : null}
                     <Button
@@ -394,12 +394,12 @@ export function LibraryRail({
         </button>
       </div>
       <div className="prints-rail-head">
-        <span>Folders</span>
+        <span>Collections</span>
         <Button
           size="sm"
           variant="ghost"
-          aria-label="New folder"
-          title="New folder"
+          aria-label="New collection"
+          title="New collection"
           disabled={!canWrite}
           onClick={() => {
             onNewFolder(view.kind === "folder" ? view.folder : undefined);

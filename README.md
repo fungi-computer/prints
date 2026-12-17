@@ -155,20 +155,21 @@ Agents call Prints through Oyster's MCP endpoint, or at
 `POST $OYSTER_URL/apps/prints/methods/<name>` with a key; see
 [Git, keys and MCP](https://github.com/fungi-computer/oyster#git-keys-and-mcp).
 
-| Method           | What it does                                                                                                                                                   |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `listModels`     | Lists the image and video models, with their sizes, settings and how many references each takes.                                                               |
-| `generateImage`  | Generates one image from a prompt and saves it to the gallery folder. Optional `characters` names saved characters to keep consistent.                         |
-| `generateVideo`  | Generates one video. While it works, the method returns `{kind: "pending", retryAfterMs}`; call again with the same inputs after that delay.                   |
-| `listCharacters` | Lists the saved characters: name, description and reference image paths. Use the names as `characters` or `@name`.                                             |
-| `listStyles`     | Lists the saved and built-in styles: name and text. Use a name as `style`.                                                                                     |
-| `listOutputs`    | Lists the prints this App made, newest first. `folder` and `recursive` list one folder or everything under it; each item has its model and a video's duration. |
-| `getOutput`      | Reads one print by file path, from any folder: its prompt, model, characters, style and the reference images it used.                                          |
-| `openOutput`     | Reads up to 128 KiB of one print per call.                                                                                                                     |
-| `listFolders`    | Lists the sub-folders of a folder in the library.                                                                                                              |
-| `moveFiles`      | Moves files or folders into a library folder (`createFolder` makes it). Use it instead of `mv`: prints keep their prompt, references and favorite.             |
-| `describeFiles`  | For up to 24 paths: whether Prints made each file, its model, a video's duration and whether it is a favorite.                                                 |
-| `setFavorite`    | Favorites or unfavorites files for the whole Team. `listFavorites` lists them.                                                                                 |
+| Method            | What it does                                                                                                                                                   |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `listModels`      | Lists the image and video models, with their sizes, settings and how many references each takes.                                                               |
+| `generateImage`   | Generates one image from a prompt and saves it to the gallery folder. Optional `characters` names saved characters to keep consistent.                         |
+| `generateVideo`   | Generates one video. While it works, the method returns `{kind: "pending", retryAfterMs}`; call again with the same inputs after that delay.                   |
+| `listCharacters`  | Lists the saved characters: name, description and reference image paths. Use the names as `characters` or `@name`.                                             |
+| `listStyles`      | Lists the saved and built-in styles: name and text. Use a name as `style`.                                                                                     |
+| `listOutputs`     | Lists the prints this App made, newest first. `folder` and `recursive` list one folder or everything under it; each item has its model and a video's duration. |
+| `getOutput`       | Reads one print by file path, from any folder: its prompt, model, characters, style and the reference images it used.                                          |
+| `openOutput`      | Reads up to 128 KiB of one print per call.                                                                                                                     |
+| `listFolders`     | Lists the sub-folders of a folder in the library.                                                                                                              |
+| `listCollections` | Lists the collections (sub-folders) of a folder, each with its print count and the paths of its newest images, in one call.                                    |
+| `moveFiles`       | Moves files or folders into a library folder (`createFolder` makes it). Use it instead of `mv`: prints keep their prompt, references and favorite.             |
+| `describeFiles`   | For up to 24 paths: whether Prints made each file, its model, a video's duration and whether it is a favorite.                                                 |
+| `setFavorite`     | Favorites or unfavorites files for the whole Team. `listFavorites` lists them.                                                                                 |
 
 `generateImage` and `generateVideo` take an optional `folder`, relative to the
 library folder (`Characters/Mira`), and save there; it is created if missing.

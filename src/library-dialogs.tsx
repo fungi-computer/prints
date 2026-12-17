@@ -91,11 +91,11 @@ export function MoveDialog({
           </Suspense>
         </div>
         <label className="prints-move-new" htmlFor="prints-move-new-folder">
-          <span>New folder inside {folder ?? "the library"}</span>
+          <span>New collection inside {folder ?? "the library"}</span>
           <Input
             id="prints-move-new-folder"
             value={name}
-            placeholder="Folder name"
+            placeholder="Collection name"
             aria-invalid={!nameValid}
             onChange={(event) => {
               setName(event.target.value);
@@ -115,7 +115,7 @@ export function MoveDialog({
             }}
           >
             {inPlace
-              ? "Choose a folder"
+              ? "Choose a collection"
               : `Move to ${target === undefined ? "Library" : (target.split("/").at(-1) ?? "")}`}
           </Button>
         </DialogFooter>
@@ -163,7 +163,7 @@ export function NewFolderDialog({
     >
       <DialogContent className="prints-new-folder-dialog">
         <DialogHeader>
-          <DialogTitle>New folder in {parent ?? "the library"}</DialogTitle>
+          <DialogTitle>New collection in {parent ?? "the library"}</DialogTitle>
         </DialogHeader>
         <form
           id="prints-new-folder-form"

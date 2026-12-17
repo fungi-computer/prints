@@ -14,6 +14,7 @@ import {
 import {
   infiniteQueryOptions,
   useInfiniteQuery,
+  useQuery,
   useQueries,
   useQueryClient,
   type UseQueryResult,
@@ -56,6 +57,22 @@ export const galleryKeys = {
     path,
   ],
   describedAll: (app: AppRoot | null) => [...galleryKeys.all(app), "described"],
+  /** Collections of one folder with their covers; refreshes with the gallery. */
+  collections: (app: AppRoot | null, parent: string | undefined) => [
+    ...galleryKeys.all(app),
+    "collections",
+    parent ?? "",
+  ],
+  /** The Team's favorited paths, read whole to put them first. */
+  favoritePaths: (app: AppRoot | null) => [
+    ...galleryKeys.listings(app),
+    "favorite-paths",
+  ],
+  cover: (app: AppRoot | null, path: string) => [
+    ...galleryKeys.all(app),
+    "cover",
+    path,
+  ],
   described: (app: AppRoot | null, paths: readonly string[]) => [
     ...galleryKeys.describedAll(app),
     ...paths,
@@ -99,6 +116,48 @@ export function orderLibraryEntries(
   for (const page of pages)
     for (const entry of page.entries) byPath.set(entry.path, entry);
   return [...byPath.values()].sort(compareLibraryEntries);
+}
+/** How the wall orders its prints. */
+export type GallerySort = "newest" | "oldest" | "favorites";
+/** Which kinds of print the wall shows. */
+export type GalleryShow = "all" | "images" | "videos";
+export type GalleryArrangement = Readonly<{
+  sort: GallerySort;
+  show: GalleryShow;
+}>;
+const defaultArrangement: GalleryArrangement = {
+  sort: "newest",
+  show: "all",
+};
+/** Most favorites pages read to put them first: a Team's hearts, bounded. */
+const favoriteSetPages = 20;
+const noFavorites: ReadonlySet<string> = new Set();
+
+/**
+ * The listing as the person asked to see it: the kinds they chose, in their
+ * order. Newest is the Library's one order; Oldest is its mirror; Favorites
+ * first keeps Newest within the hearts and within the rest. The wall reveals
+ * this order a page at a time, so every reveal follows the choice.
+ */
+export function arrangeEntries(
+  entries: readonly GalleryEntry[],
+  arrangement: GalleryArrangement,
+  favorites: ReadonlySet<string>,
+): GalleryEntry[] {
+  const shown = entries.filter((entry) =>
+    arrangement.show === "videos"
+      ? isVideoPath(entry.path)
+      : arrangement.show === "images"
+        ? !isVideoPath(entry.path) && !isAudioPath(entry.path)
+        : true,
+  );
+  if (arrangement.sort === "oldest") return shown.reverse();
+  if (arrangement.sort === "favorites")
+    return [
+      ...shown.filter((entry) => favorites.has(entry.path)),
+      ...shown.filter((entry) => !favorites.has(entry.path)),
+    ];
+  return shown;
 }
 const mediaName = /\.(avif|gif|jpe?g|png|svg|webp|mp4|mp3)$/i;
 /** Where a listing stands: folders still to read, the offset into the first, and a favorites cursor. */
@@ -276,6 +335,7 @@ function galleryFileQuery(
 export function useMediaGallery(
   connection: { app: AppRoot } | null,
   source: ListingSource | null,
+  arrangement: GalleryArrangement = defaultArrangement,
 ) {
   const app = connection?.app ?? null;
   const computerId = useComputerId(app);
@@ -300,6 +360,7 @@ export function useMediaGallery(
     },
     [app, client, loadFile],
   );
+  const { sort, show } = arrangement;
   const listingOptions = galleryListingQuery(app, source);
   const listing = useInfiniteQuery(listingOptions);
   // The directory pages by offset in its own order, so a page can hold files
@@ -324,14 +385,51 @@ export function useMediaGallery(
   // Offset pages are not a display order. Keep the last complete catalog while
   // refreshing, then reconcile its revealed identities against the new order.
   const listingWhole = !listing.hasNextPage || listing.error !== null;
+  // Favorites first needs the Team's hearts under the library, read once.
+  const favoriteSet = useQuery({
+    queryKey: galleryKeys.favoritePaths(app),
+    enabled: Boolean(
+      app && computerId && sort === "favorites" && source?.kind !== "favorites",
+    ),
+    queryFn: async () => {
+      if (!app) throw new Error("Prints is disconnected");
+      const { fetchFavorites } = await import("./library-methods.js");
+      const paths = new Set<string>();
+      let after: string | null = null;
+      for (let page = 0; page < favoriteSetPages; page += 1) {
+        const read = await fetchFavorites(
+          app,
+          after,
+          favoritesPageSize,
+          computerId ?? null,
+        );
+        for (const path of read.paths) paths.add(path);
+        after = read.next;
+        if (after === null) break;
+      }
+      return paths;
+    },
+  });
+  const favoritePaths = favoriteSet.data ?? noFavorites;
   const catalog = useMemo(
     () =>
       listingOptions.enabled && listing.data && listingWhole
-        ? orderLibraryEntries(listing.data.pages)
+        ? arrangeEntries(
+            orderLibraryEntries(listing.data.pages),
+            { sort, show },
+            favoritePaths,
+          )
         : null,
-    [listing.data, listingOptions.enabled, listingWhole],
+    [
+      listing.data,
+      listingOptions.enabled,
+      listingWhole,
+      sort,
+      show,
+      favoritePaths,
+    ],
   );
-  const revealKey = `${computerId ?? ""}|${sourceKey(source) ?? ""}`;
+  const revealKey = `${computerId ?? ""}|${sourceKey(source) ?? ""}|${sort}|${show}`;
   const [revealed, setRevealed] = useState<{
     key: string;
     count: number;
