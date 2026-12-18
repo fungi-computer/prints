@@ -1,5 +1,19 @@
 # @fungi.computer/prints
 
+## 0.28.4
+
+### Patch Changes
+
+- Changes since 0.28.3:
+
+  - perf(prints): bound generation checks by dismissal and member hold times
+
+- @fungi.computer/agar@0.45.4
+  - @fungi.computer/darkroom@0.14.9
+  - @fungi.computer/parakeet@0.23.4
+  - @fungi.computer/agar-browser@0.3.31
+  - @fungi.computer/computer-contract@0.6.52
+
 ## 0.28.3
 
 ### Patch Changes

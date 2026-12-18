@@ -17,35 +17,57 @@ class PrintsFacet extends DurableObject<PrintsEnv, unknown> {
   declare public readonly ctx: DurableObjectState;
   constructor(ctx: DurableObjectState, env: PrintsEnv) {
     super(ctx, env);
-    ctx.storage.sql.exec(
+    const sql = ctx.storage.sql;
+    sql.exec(
       "CREATE TABLE IF NOT EXISTS dismissed_notices (id INTEGER PRIMARY KEY AUTOINCREMENT, computer_id TEXT NOT NULL, notice_key TEXT NOT NULL, UNIQUE(computer_id, notice_key)) STRICT",
     );
-    ctx.storage.sql.exec(
+    sql.exec(
       "CREATE TABLE IF NOT EXISTS member_tile_sizes (member_id TEXT PRIMARY KEY, tile_size TEXT NOT NULL CHECK (tile_size IN ('s','m','l'))) STRICT",
     );
-    ctx.storage.sql.exec(
+    sql.exec(
       "CREATE TABLE IF NOT EXISTS media_library_folders (computer_id TEXT PRIMARY KEY, path TEXT NOT NULL) STRICT",
     );
-    ctx.storage.sql.exec(
+    sql.exec(
       "CREATE TABLE IF NOT EXISTS pending_generations (actor_id TEXT NOT NULL, request_id TEXT NOT NULL, computer_id TEXT NOT NULL, record_json TEXT NOT NULL, created_at INTEGER NOT NULL DEFAULT 0, dismissed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(actor_id,request_id)) STRICT",
     );
-    ctx.storage.sql.exec(`UPDATE pending_generations
-      SET record_json=json_remove(json_set(record_json,'$.input.settings.voice',json_extract(record_json,'$.input.settings.voiceId')),'$.input.settings.voiceId')
-      WHERE CASE WHEN json_valid(record_json) THEN json_type(record_json,'$.input.settings.voiceId') IS NOT NULL ELSE 0 END`);
     // Rows remembered before the limit have no start time (0 reads as long
-    // finished) and are not dismissed; their record_json is untouched.
-    const known = ctx.storage.sql
+    // finished) and are not dismissed.
+    const known = sql
       .exec<{ name: string }>("PRAGMA table_info(pending_generations)")
       .toArray()
       .map((column) => column.name);
     for (const column of ["created_at", "dismissed"])
       if (!known.includes(column))
-        ctx.storage.sql.exec(
+        sql.exec(
           `ALTER TABLE pending_generations ADD COLUMN ${column} INTEGER NOT NULL DEFAULT 0`,
         );
-    ensurePrintsIndexTables(ctx.storage.sql);
-    ensurePromptStyleTables(ctx.storage.sql);
-    ensureMethodGenerationTables(ctx.storage.sql);
+    sql.exec(
+      "CREATE INDEX IF NOT EXISTS pending_dismissals ON pending_generations(created_at) WHERE dismissed=1",
+    );
+    sql.exec(
+      "CREATE INDEX IF NOT EXISTS pending_actor_holds ON pending_generations(actor_id,created_at)",
+    );
+    // A current table can still contain older speech requests. Rewrite them
+    // once, committing the marker with the records it covers.
+    sql.exec(
+      "CREATE TABLE IF NOT EXISTS prints_migrations (name TEXT PRIMARY KEY) STRICT",
+    );
+    if (
+      sql
+        .exec("SELECT name FROM prints_migrations WHERE name='pending_voice'")
+        .toArray().length === 0
+    )
+      ctx.storage.transactionSync(() => {
+        sql.exec(`UPDATE pending_generations
+          SET record_json=json_remove(json_set(record_json,'$.input.settings.voice',json_extract(record_json,'$.input.settings.voiceId')),'$.input.settings.voiceId')
+          WHERE CASE WHEN json_valid(record_json) THEN json_type(record_json,'$.input.settings.voiceId') IS NOT NULL ELSE 0 END`);
+        sql.exec(
+          "INSERT INTO prints_migrations(name) VALUES ('pending_voice')",
+        );
+      });
+    ensurePrintsIndexTables(sql);
+    ensurePromptStyleTables(sql);
+    ensureMethodGenerationTables(sql);
   }
 }
 
