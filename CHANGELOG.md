@@ -1,5 +1,30 @@
 # @fungi.computer/prints
 
+## 0.28.1
+
+### Patch Changes
+
+- Changes since 0.28.0:
+
+  - fix(agar): an App copies in its own frame and proves the press behind a save
+  - fix(repository): run and report every nightly proof step
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.3.29
+  - @fungi.computer/agar@0.45.2
+  - @fungi.computer/caps@0.23.1
+  - @fungi.computer/computer-contract@0.6.49
+  - @fungi.computer/gills@0.4.1
+  - @fungi.computer/parakeet@0.23.1
+  - @fungi.computer/sigils@0.3.4
+  - @fungi.computer/darkroom@0.14.7
+
 ## 0.28.0
 
 ### Minor Changes
