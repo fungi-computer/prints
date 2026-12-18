@@ -117,9 +117,9 @@ export function describePrintDownloadRefusal(
         "The host cannot save files right now. Reopen Prints and try again.",
     },
     denied: {
-      title: "Download denied",
+      title: "Not downloaded",
       message:
-        "Your browser did not allow this download. Check its download settings and try again.",
+        "The download was not allowed. Press Download again, or check your browser's download settings.",
     },
     busy: {
       title: "Download busy",

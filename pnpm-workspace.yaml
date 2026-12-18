@@ -38,4 +38,3 @@ allowBuilds:
 patchedDependencies:
   "@earendil-works/pi-ai@1.5.2": patches/@earendil-works__pi-ai@1.5.2.patch
   isomorphic-git@1.42.2: patches/isomorphic-git@1.42.2.patch
-  just-bash@3.4.2: patches/just-bash@3.4.2.patch
