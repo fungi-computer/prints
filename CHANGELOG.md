@@ -1,5 +1,23 @@
 # @fungi.computer/prints
 
+## 0.28.8
+
+### Patch Changes
+
+- Changes since 0.28.7:
+
+  - fix(hub): state refused app method calls instead of sealing them as bugs
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.3.34
+  - @fungi.computer/agar@0.45.7
+  - @fungi.computer/caps@0.23.3
+  - @fungi.computer/parakeet@0.24.0
+  - @fungi.computer/darkroom@0.14.12
+
 ## 0.28.7
 
 ### Patch Changes

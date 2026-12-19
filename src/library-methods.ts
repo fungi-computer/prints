@@ -83,12 +83,8 @@ function refusalCause(refused: z.output<typeof refusal>): string {
     : `Prints refused the request (${refused.error})`;
 }
 
-/** What `readAppFailure` makes of a 4xx answer that states no reason, as it crosses the host transport. */
-const rejectedRequest = z.object({
-  code: z.literal("HOST_FAILURE"),
-  retryable: z.literal(false),
-  reason: z.undefined(),
-});
+/** A request the host's gate refused states this reason, as it crosses the host transport. */
+const rejectedRequest = z.object({ reason: z.literal("invalid_argument") });
 
 /**
  * Prints' own backend answers a refusal as `{error}`; the UI says it as a
@@ -113,8 +109,8 @@ async function call<T>(
       .require(appMethods)
       .call(method, JSON.stringify(input));
   } catch (cause) {
-    // The host words a request its gate refused as an HTTP 400 with no stated
-    // reason; that is the request being rejected, not a broken host.
+    // The host states a request its gate refused as an invalid argument; that
+    // is the request being rejected, not a broken host.
     if (rejectedRequest.safeParse(cause).success)
       throw new Error(`Prints did not accept the ${method} request`, { cause });
     throw cause;
