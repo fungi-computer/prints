@@ -88,8 +88,8 @@ importers:
         specifier: 0.12.0-fungi.1
         version: 0.12.0-fungi.1
       '@fungi.computer/oyster':
-        specifier: 0.87.12
-        version: 0.87.12(@aws-sdk/credential-provider-node@3.973.2)(@cloudflare/workers-types@5.20260828.1)(@smithy/signature-v4@5.7.6)(@types/json-schema@7.0.15)(@types/node@24.13.3)(debug@4.4.3(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)
+        specifier: 0.87.13
+        version: 0.87.13(@aws-sdk/credential-provider-node@3.973.2)(@cloudflare/workers-types@5.20260828.1)(@smithy/signature-v4@5.7.6)(@types/json-schema@7.0.15)(@types/node@24.13.3)(debug@4.4.3(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)
       '@fungi.computer/puffball':
         specifier: 0.26.4
         version: 0.26.4(supports-color@10.2.2)
@@ -970,8 +970,8 @@ packages:
   '@fungi.computer/mycelium@0.6.23':
     resolution: {integrity: sha512-GqS0XSGTAacIODdO9BwIbLFGhrT0YoKueIF8DRJWau+Fyd/7I/l8DBeAW0DrgdFtc/KPXXxPThE/GQaH10DR3g==}
 
-  '@fungi.computer/oyster@0.87.12':
-    resolution: {integrity: sha512-lA/6XP5nJ+Q+3r32dBj/TbxGFwO6WkbE4cy0UTQyZyDoyvXBvneEWJUu9JMHj609tubQakU8Mii9tSRNEoqoxw==}
+  '@fungi.computer/oyster@0.87.13':
+    resolution: {integrity: sha512-iNWKCf4DYpJfsFPd//kcmnaNxx78THXJQZNOk47CX9lwf36OT7O/OfVa4TxQo8utFEL+mH1Bm+TxqL3S0xRncQ==}
     engines: {node: '>=24.2'}
     hasBin: true
     peerDependencies:
@@ -6213,7 +6213,7 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@fungi.computer/oyster@0.87.12(@aws-sdk/credential-provider-node@3.973.2)(@cloudflare/workers-types@5.20260828.1)(@smithy/signature-v4@5.7.6)(@types/json-schema@7.0.15)(@types/node@24.13.3)(debug@4.4.3(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)':
+  '@fungi.computer/oyster@0.87.13(@aws-sdk/credential-provider-node@3.973.2)(@cloudflare/workers-types@5.20260828.1)(@smithy/signature-v4@5.7.6)(@types/json-schema@7.0.15)(@types/node@24.13.3)(debug@4.4.3(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)':
     dependencies:
       '@anthropic-ai/sdk': 0.129.0(zod@4.4.3)
       '@aws-sdk/client-bedrock-runtime': 3.1127.0
