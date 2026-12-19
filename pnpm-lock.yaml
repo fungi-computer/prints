@@ -88,8 +88,8 @@ importers:
         specifier: 0.12.0-fungi.1
         version: 0.12.0-fungi.1
       '@fungi.computer/oyster':
-        specifier: 0.87.5
-        version: 0.87.5(@aws-sdk/credential-provider-node@3.973.2)(@cloudflare/workers-types@5.20260828.1)(@smithy/signature-v4@5.7.6)(@types/json-schema@7.0.15)(@types/node@24.13.3)(debug@4.4.3(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.3)
+        specifier: 0.87.6
+        version: 0.87.6(@aws-sdk/credential-provider-node@3.973.2)(@cloudflare/workers-types@5.20260828.1)(@smithy/signature-v4@5.7.6)(@types/json-schema@7.0.15)(@types/node@24.13.3)(debug@4.4.3(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.3)
       '@fungi.computer/puffball':
         specifier: 0.26.4
         version: 0.26.4(supports-color@10.2.2)
@@ -970,8 +970,8 @@ packages:
   '@fungi.computer/mycelium@0.6.23':
     resolution: {integrity: sha512-GqS0XSGTAacIODdO9BwIbLFGhrT0YoKueIF8DRJWau+Fyd/7I/l8DBeAW0DrgdFtc/KPXXxPThE/GQaH10DR3g==}
 
-  '@fungi.computer/oyster@0.87.5':
-    resolution: {integrity: sha512-PFqoGUdwuSZx++UVx9PB8csI8UI4T4HQ0aVHjyePO+bOtdmtZvjDVDUVn9lywjmtIWZGQbOHgPLuYrmTtl1lEA==}
+  '@fungi.computer/oyster@0.87.6':
+    resolution: {integrity: sha512-f3KucvsBCaS7Qs+mYXLsUBSMXXrL4b72XKtaiBcwvTJuqLuLSxqPk2rUAxnhSyF9iQ2+3O3f15YzJyY9abeORg==}
     engines: {node: '>=24.2'}
     hasBin: true
     peerDependencies:
@@ -1005,27 +1005,27 @@ packages:
     peerDependencies:
       react: ^18.3.1 || ^19.2.0
 
-  '@fungi.computer/spore-native-darwin-arm64@0.30.5':
-    resolution: {integrity: sha512-nLyeUe/LorlY9Q7vuFrRiNYtbjXr6djLUqJPhGbBv746u4RCw1PWCmIA4SMHOLrF9WXcQ4pedsL1qDTnxqoeEw==}
+  '@fungi.computer/spore-native-darwin-arm64@0.30.6':
+    resolution: {integrity: sha512-Lv4yZ0LJwCAhRt054zDd+JKpY+zmh8plf26E2W9c+sFYRRk3x3R06hbuDnA6tjK/6AO1OO9K40ziwVfkyFxS6A==}
     cpu: [arm64]
     os: [darwin]
     hasBin: true
 
-  '@fungi.computer/spore-native-darwin-x64@0.30.5':
-    resolution: {integrity: sha512-ouljSX3C3mDckCrOtrYU4fUpKmtYrVRXEQ6Ex/WzWSA9OUAHDcYmEy8BGMyQSl2qYLgHXWfoh3VWCROxqMffMA==}
+  '@fungi.computer/spore-native-darwin-x64@0.30.6':
+    resolution: {integrity: sha512-owpVeD6TSJL5qX0E8L2xu4BKgYbPW15ydFjnyQPTTI+vXuCiGQt0OyLsdgRNrpGyiBhFJnpc+YQ/7RQJpJV6PQ==}
     cpu: [x64]
     os: [darwin]
     hasBin: true
 
-  '@fungi.computer/spore-native-linux-arm64@0.30.5':
-    resolution: {integrity: sha512-Lx9e8wsLRqJUMeLBBXY2Fikz9DmqCHfzjvNemsA14pCIpoVYcZGaDGGkQLTBa3xd0NclPCKc7x9vborL88CdaA==}
+  '@fungi.computer/spore-native-linux-arm64@0.30.6':
+    resolution: {integrity: sha512-I+JLvltoOoAg8LpjsOC85kRZUnupvkQzdK+++A5n7E8MwyhadlDebHybYjVs2hdiy1QnEGB0pDO9EGMP4Qkmaw==}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
     hasBin: true
 
-  '@fungi.computer/spore-native-linux-x64@0.30.5':
-    resolution: {integrity: sha512-XCKvADTrMKdvU9fbotO6Si6Ww0i3XGU88y/yvZgmexolvuY2xHxIk3TOd73pKmm/7QwV4lA0OHcAMZxSUKHazw==}
+  '@fungi.computer/spore-native-linux-x64@0.30.6':
+    resolution: {integrity: sha512-iBdtxQNvVKKOb8EoWWfmMkqyOvFhjlZIRN2Xqjbk/2TWb+LEpbGxB+bSg12u6m3nlbhuFxzrL8YcGI+/Llz4tw==}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
@@ -6213,7 +6213,7 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@fungi.computer/oyster@0.87.5(@aws-sdk/credential-provider-node@3.973.2)(@cloudflare/workers-types@5.20260828.1)(@smithy/signature-v4@5.7.6)(@types/json-schema@7.0.15)(@types/node@24.13.3)(debug@4.4.3(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.3)':
+  '@fungi.computer/oyster@0.87.6(@aws-sdk/credential-provider-node@3.973.2)(@cloudflare/workers-types@5.20260828.1)(@smithy/signature-v4@5.7.6)(@types/json-schema@7.0.15)(@types/node@24.13.3)(debug@4.4.3(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.3)':
     dependencies:
       '@anthropic-ai/sdk': 0.129.0(zod@4.4.3)
       '@aws-sdk/client-bedrock-runtime': 3.1127.0
@@ -6255,10 +6255,10 @@ snapshots:
       xmlbuilder2: 4.0.3
       zod: 4.4.3
     optionalDependencies:
-      '@fungi.computer/spore-native-darwin-arm64': 0.30.5
-      '@fungi.computer/spore-native-darwin-x64': 0.30.5
-      '@fungi.computer/spore-native-linux-arm64': 0.30.5
-      '@fungi.computer/spore-native-linux-x64': 0.30.5
+      '@fungi.computer/spore-native-darwin-arm64': 0.30.6
+      '@fungi.computer/spore-native-darwin-x64': 0.30.6
+      '@fungi.computer/spore-native-linux-arm64': 0.30.6
+      '@fungi.computer/spore-native-linux-x64': 0.30.6
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-node'
       - '@cloudflare/workers-types'
@@ -6430,16 +6430,16 @@ snapshots:
     dependencies:
       react: 18.3.1
 
-  '@fungi.computer/spore-native-darwin-arm64@0.30.5':
+  '@fungi.computer/spore-native-darwin-arm64@0.30.6':
     optional: true
 
-  '@fungi.computer/spore-native-darwin-x64@0.30.5':
+  '@fungi.computer/spore-native-darwin-x64@0.30.6':
     optional: true
 
-  '@fungi.computer/spore-native-linux-arm64@0.30.5':
+  '@fungi.computer/spore-native-linux-arm64@0.30.6':
     optional: true
 
-  '@fungi.computer/spore-native-linux-x64@0.30.5':
+  '@fungi.computer/spore-native-linux-x64@0.30.6':
     optional: true
 
   '@fungi.computer/sprite-zdog@0.3.4(react@18.3.1)':
