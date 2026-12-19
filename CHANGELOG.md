@@ -1,5 +1,20 @@
 # @fungi.computer/prints
 
+## 0.28.5
+
+### Patch Changes
+
+- Changes since 0.28.4:
+
+  - fix(prints): keep one library navigation per pane
+  - fix(prints): compact the library header into one row
+
+- Updated dependencies
+  - @fungi.computer/agar@0.45.5
+  - @fungi.computer/agar-browser@0.3.32
+  - @fungi.computer/darkroom@0.14.10
+  - @fungi.computer/parakeet@0.23.5
+
 ## 0.28.4
 
 ### Patch Changes

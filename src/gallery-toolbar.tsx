@@ -1,6 +1,16 @@
-import { Grid2x2, Grid3x3, Square } from "lucide-react";
+import { Grid2x2, Grid3x3, SlidersHorizontal, Square } from "lucide-react";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
 import { Select } from "@fungi.computer/caps/components/select";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+} from "@fungi.computer/caps/components/dropdown-menu";
 import type { GalleryShow, GallerySort } from "./media-gallery-query.js";
 import { useEffect } from "react";
 import type { AppRoot } from "@fungi.computer/agar";
@@ -23,11 +33,10 @@ const shows: readonly { value: GalleryShow; label: string }[] = [
   { value: "videos", label: "Videos" },
 ];
 
-/** One 32px row: what the wall is, then its thumbnail size, order and kinds. */
+/** Gallery controls inside the library row; narrow panes share one order/kind menu. */
 export function GalleryToolbar({
   app,
   computerId,
-  title,
   tileSize,
   onTileSize,
   sort,
@@ -37,7 +46,6 @@ export function GalleryToolbar({
 }: Readonly<{
   app: AppRoot | null;
   computerId: string | null;
-  title: string;
   /** The size the wall is laid out in; the toolbar keeps it equal to the saved one. */
   tileSize: TileSize;
   onTileSize: (size: TileSize) => void;
@@ -51,9 +59,16 @@ export function GalleryToolbar({
   useEffect(() => {
     onTileSize(saved);
   }, [saved, onTileSize]);
+  const chooseSort = (value: string) => {
+    const next = sorts.find((entry) => entry.value === value);
+    if (next) onSort(next.value);
+  };
+  const chooseShow = (value: string) => {
+    const next = shows.find((entry) => entry.value === value);
+    if (next) onShow(next.value);
+  };
   return (
     <div className="prints-gallery-toolbar" data-gallery-toolbar>
-      <span className="prints-gallery-toolbar-title">{title}</span>
       <div className="prints-gallery-toolbar-controls">
         <div
           className="prints-size-control"
@@ -81,10 +96,7 @@ export function GalleryToolbar({
           aria-label="Sort"
           value={sort}
           onChange={(event) => {
-            const next = sorts.find(
-              (entry) => entry.value === event.target.value,
-            );
-            if (next) onSort(next.value);
+            chooseSort(event.target.value);
           }}
         >
           {sorts.map((entry) => (
@@ -98,10 +110,7 @@ export function GalleryToolbar({
           aria-label="Show"
           value={show}
           onChange={(event) => {
-            const next = shows.find(
-              (entry) => entry.value === event.target.value,
-            );
-            if (next) onShow(next.value);
+            chooseShow(event.target.value);
           }}
         >
           {shows.map((entry) => (
@@ -110,6 +119,52 @@ export function GalleryToolbar({
             </option>
           ))}
         </Select>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            className="prints-toolbar-menu"
+            render={
+              <IconButton
+                size="sm"
+                iconSize="sm"
+                aria-label="Sort and filter"
+                title="Sort and filter"
+                active={sort !== "newest" || show !== "all"}
+                icon={<SlidersHorizontal />}
+              />
+            }
+          />
+          <DropdownMenuContent>
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Sort</DropdownMenuLabel>
+              <DropdownMenuRadioGroup value={sort} onValueChange={chooseSort}>
+                {sorts.map((entry) => (
+                  <DropdownMenuRadioItem
+                    key={entry.value}
+                    value={entry.value}
+                    closeOnClick
+                  >
+                    {entry.label}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Show</DropdownMenuLabel>
+              <DropdownMenuRadioGroup value={show} onValueChange={chooseShow}>
+                {shows.map((entry) => (
+                  <DropdownMenuRadioItem
+                    key={entry.value}
+                    value={entry.value}
+                    closeOnClick
+                  >
+                    {entry.label}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </div>
   );

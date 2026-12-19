@@ -512,7 +512,7 @@ export function useLibrary({
       ? "All prints"
       : view.kind === "favorites"
         ? "Favorites"
-        : (view.folder?.split("/").at(-1) ?? "Library");
+        : (view.folder?.split("/").at(-1) ?? "Collections");
   const parent =
     view.kind === "folder" && view.folder !== undefined
       ? view.folder.split("/").slice(0, -1).join("/")

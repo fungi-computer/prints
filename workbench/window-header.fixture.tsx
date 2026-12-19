@@ -59,6 +59,7 @@ export function useWorkbenchWindowHeader() {
       return (
         <WindowHeader
           title="Prints"
+          subtitle={current.title}
           popover={document.body}
           actions={
             <WindowActions

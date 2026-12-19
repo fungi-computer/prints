@@ -100,7 +100,12 @@ export function LibraryCrumbs({
       <ol>
         <li className="prints-crumb-root">
           {root.id === current?.id ? (
-            <span aria-current="page">{root.label}</span>
+            <span
+              aria-current="page"
+              className="text-base-content/60 font-normal"
+            >
+              {root.label}
+            </span>
           ) : (
             <button
               type="button"
@@ -126,7 +131,11 @@ export function LibraryCrumbs({
         {current === undefined || current === root ? null : (
           <li className="prints-crumb-current">
             <ChevronRight size={12} aria-hidden="true" />
-            <span aria-current="page" title={current.label}>
+            <span
+              aria-current="page"
+              title={current.label}
+              className="text-base-content/60 font-normal"
+            >
               {current.label}
             </span>
           </li>

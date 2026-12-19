@@ -1,7 +1,8 @@
 import { reportCatchFailure } from "./log-event.js";
 import { failureCause } from "@fungi.computer/agar/errors";
 import type { AppRoot } from "@fungi.computer/agar";
-import { KeycapButton } from "@fungi.computer/caps/components/keycap";
+import { IconButton } from "@fungi.computer/caps/components/icon-button";
+import type { ReactNode } from "react";
 import { toast } from "@fungi.computer/caps/components/toaster";
 import { FolderTree } from "lucide-react";
 import { notifyPrintsError } from "./prints-error-toast.js";
@@ -19,9 +20,8 @@ import { LibraryCrumbs } from "./library-crumbs.js";
 const TOASTER = "prints-generation-notices";
 
 /**
- * The narrow-width row: the folders button, the Folder, All and Favorites
- * views, and in a folder the path to it as breadcrumbs. The rail takes over
- * at wide widths.
+ * One library row: gallery controls, with navigation when the sidebar is hidden.
+ * A narrow pane scrolls the path rather than wrapping the row.
  */
 export function LibraryBar({
   view,
@@ -29,6 +29,9 @@ export function LibraryBar({
   onOpen,
   onFolders,
   crumbs,
+  foldersOpen,
+  railVisible,
+  children,
 }: Readonly<{
   view: LibraryView;
   lastFolder: RelativeFolder | undefined;
@@ -36,40 +39,50 @@ export function LibraryBar({
   onFolders: () => void;
   /** The library root, then each folder down to the open one; shown in a folder view only. */
   crumbs: readonly Crumb[];
+  foldersOpen: boolean;
+  railVisible: boolean;
+  children?: ReactNode;
 }>): React.JSX.Element {
   return (
     <div className="prints-library-bar">
-      <KeycapButton
+      <IconButton
         className="prints-folders-button"
-        density="compact"
-        label={null}
+        size="sm"
+        iconSize="sm"
         aria-label="Collections"
+        aria-expanded={foldersOpen}
         title="Collections"
         icon={<FolderTree size={16} />}
         onClick={onFolders}
       />
-      <Tabs
-        className="prints-view-switch"
-        value={view.kind}
-        onValueChange={(value) => {
-          if (value === "all" || value === "favorites") onOpen({ kind: value });
-          else onOpen({ kind: "folder", folder: lastFolder });
-        }}
-      >
-        <TabsList variant="segmented" aria-label="View">
-          <TabsTrigger value="folder">Collections</TabsTrigger>
-          <TabsTrigger value="all">All</TabsTrigger>
-          <TabsTrigger value="favorites">Favorites</TabsTrigger>
-        </TabsList>
-      </Tabs>
-      {view.kind === "folder" ? (
-        <LibraryCrumbs
-          crumbs={crumbs}
-          onOpen={(folder) => {
-            onOpen({ kind: "folder", folder });
-          }}
-        />
-      ) : null}
+      {railVisible ? null : (
+        <div className="prints-library-navigation">
+          <Tabs
+            className="prints-view-switch"
+            value={view.kind}
+            onValueChange={(value) => {
+              if (value === "all" || value === "favorites")
+                onOpen({ kind: value });
+              else onOpen({ kind: "folder", folder: lastFolder });
+            }}
+          >
+            <TabsList variant="segmented" aria-label="View">
+              <TabsTrigger value="folder">Collections</TabsTrigger>
+              <TabsTrigger value="all">All</TabsTrigger>
+              <TabsTrigger value="favorites">Favorites</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          {view.kind === "folder" && view.folder !== undefined ? (
+            <LibraryCrumbs
+              crumbs={crumbs}
+              onOpen={(folder) => {
+                onOpen({ kind: "folder", folder });
+              }}
+            />
+          ) : null}
+        </div>
+      )}
+      {children}
     </div>
   );
 }

@@ -11,11 +11,7 @@ import {
   type MediaConnection,
 } from "./media-gallery.js";
 import { useMediaGeneration } from "./media-generation.js";
-import {
-  APP_NAVIGATION_CRUMBS_MAX,
-  APP_NAVIGATION_LABEL_MAX,
-  type AppRoot,
-} from "@fungi.computer/agar";
+import { APP_NAVIGATION_TITLE_MAX, type AppRoot } from "@fungi.computer/agar";
 import {
   AudioLines,
   ChevronDown,
@@ -60,7 +56,7 @@ import {
   useComposerLayout,
 } from "./media-composer-size.js";
 import { LibraryBar } from "./library-select.js";
-import { barHiddenFrom, isBareLibrary } from "./library-view.js";
+import { libraryRailFrom, isBareLibrary } from "./library-view.js";
 import { usePaneWidth } from "./use-pane-width.js";
 import { useLibrary } from "./use-library.js";
 import { folderStatusItem } from "./folder-status.js";
@@ -1504,7 +1500,10 @@ export function MediaPane({
     canWrite,
   });
   const [foldersOpen, setFoldersOpen] = useState(false);
+  const [railOpen, setRailOpen] = useState(true);
   const paneWidth = usePaneWidth(pane);
+  const railVisible =
+    libraryVisible && railOpen && paneWidth >= libraryRailFrom;
   // Nothing to select in an empty library; Select lives in the window header.
   const selectable =
     library.selecting ||
@@ -1518,31 +1517,11 @@ export function MediaPane({
     loading: loading || gallery.loading || folder.pending,
     failed: Boolean(gallery.error),
   });
-  // The library bar shows the path in a narrow pane, so the header need not.
-  const barShowsPath =
-    folder.view.kind === "folder" &&
-    !bareLibrary &&
-    !library.selecting &&
-    paneWidth > 0 &&
-    paneWidth < barHiddenFrom;
-  // Host crumb IDs are bounded presentation identities, not Computer paths.
-  const shownCrumbs =
-    library.crumbs.length > APP_NAVIGATION_CRUMBS_MAX
-      ? [
-          library.crumbs[0],
-          ...library.crumbs.slice(1 - APP_NAVIGATION_CRUMBS_MAX),
-        ]
-      : library.crumbs;
-  const hostCrumbPaths = new Map<string, string>();
-  const hostCrumbs = shownCrumbs.map((crumb, index) => {
-    const id = `folder-${String(index)}`;
-    hostCrumbPaths.set(id, crumb.id);
-    return { id, label: crumb.label.slice(0, APP_NAVIGATION_LABEL_MAX) };
-  });
   useHostNavigation(libraryVisible ? connection.app.window.navigation : null, {
     canGoBack: library.history.canGoBack,
     canGoForward: library.history.canGoForward,
-    crumbs: barShowsPath ? [] : hostCrumbs,
+    title: library.title.slice(0, APP_NAVIGATION_TITLE_MAX),
+    crumbs: [],
     primary: selectable
       ? [{ id: "select", label: "Select", variant: "outline" }]
       : [],
@@ -1551,15 +1530,6 @@ export function MediaPane({
     },
     onBack: library.history.back,
     onForward: library.history.forward,
-    onCrumb: (id) => {
-      const path = hostCrumbPaths.get(id);
-      if (path === undefined) return;
-      library.history.open(
-        path === "all" || path === "favorites"
-          ? { kind: path }
-          : { kind: "folder", folder: path === "" ? undefined : path },
-      );
-    },
   });
   const [progressNow, setProgressNow] = useState(Date.now);
   const hasVideoSlot = gallerySlots.some(
@@ -2475,6 +2445,7 @@ export function MediaPane({
       <div
         className="prints-library"
         data-library={libraryVisible || undefined}
+        data-rail-open={railOpen}
       >
         {libraryVisible && folder.destination ? (
           <Suspense
@@ -2516,16 +2487,37 @@ export function MediaPane({
         >
           {libraryVisible ? (
             <>
-              {bareLibrary ? null : (
+              {bareLibrary && !toolbarShown ? null : (
                 <LibraryBar
                   view={folder.view}
                   lastFolder={library.lastFolder}
                   onOpen={library.history.open}
                   onFolders={() => {
-                    setFoldersOpen(true);
+                    if (paneWidth >= libraryRailFrom)
+                      setRailOpen((open) => !open);
+                    else setFoldersOpen(true);
                   }}
+                  foldersOpen={
+                    paneWidth >= libraryRailFrom ? railOpen : foldersOpen
+                  }
+                  railVisible={railVisible}
                   crumbs={library.crumbs}
-                />
+                >
+                  {!library.selecting && toolbarShown ? (
+                    <Suspense fallback={null}>
+                      <GalleryToolbar
+                        app={connection.app}
+                        computerId={folder.computerId}
+                        tileSize={tileSize}
+                        onTileSize={setTileSize}
+                        sort={sort}
+                        onSort={setSort}
+                        show={show}
+                        onShow={setShow}
+                      />
+                    </Suspense>
+                  ) : null}
+                </LibraryBar>
               )}
               {library.selecting ? (
                 <Suspense
@@ -2567,29 +2559,8 @@ export function MediaPane({
               ) : null}
             </>
           ) : null}
-          {libraryVisible && !library.selecting && toolbarShown ? (
-            <Suspense fallback={<div className="prints-gallery-toolbar" />}>
-              <GalleryToolbar
-                app={connection.app}
-                computerId={folder.computerId}
-                title={
-                  folder.view.kind === "folder" &&
-                  folder.view.folder === undefined
-                    ? "Collections"
-                    : library.title
-                }
-                tileSize={tileSize}
-                onTileSize={setTileSize}
-                sort={sort}
-                onSort={setSort}
-                show={show}
-                onShow={setShow}
-              />
-            </Suspense>
-          ) : null}
           <div className="prints-gallery-region">
             <ScrollArea
-              screen
               ref={scrollRef}
               className="prints-gallery-scroll flex-1 min-h-0"
               data-media-scroll
