@@ -1,5 +1,30 @@
 # @fungi.computer/prints
 
+## 0.28.21
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.3.46
+  - @fungi.computer/agar@0.46.3
+  - @fungi.computer/cairn@0.1.2
+  - @fungi.computer/caps@0.24.1
+  - @fungi.computer/computer-contract@0.6.58
+  - @fungi.computer/darkroom@0.14.24
+  - @fungi.computer/gills@0.4.2
+  - @fungi.computer/parakeet@0.25.0
+  - @fungi.computer/sigils@0.4.1
+  - @fungi.computer/whistle@0.5.0
+
 ## 0.28.20
 
 ### Patch Changes
