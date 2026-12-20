@@ -1,0 +1,64 @@
+# One upstream gap left in pi-ai 1.10.0. Remove it with the first pi-ai release that fixes it.
+#
+# The Anthropic and pi-messages SSE readers release their reader without cancelling the body when
+# they stop early: pi-messages returns at its terminal `done` event, Anthropic throws on a bad or
+# error event. Anthropic also returns at message_stop (spore-v1-12). An open transport otherwise
+# holds the socket forever, one per turn
+# (spore-v1-07; runtimes/local/test/model-stream-sockets.bun.test.ts). Each reader now cancels in
+# its `finally`, as pi-ai's own Codex and Mistral readers already do.
+#
+# Dropped at 1.10.0 (upstream now ships them): the openai.json and openai-codex.json catalog
+# entries for gpt-6.2-sol and gpt-6.2-astra. 1.10.0 also adds gpt-6.3-astra.
+diff --git a/dist/api/anthropic-messages.js b/dist/api/anthropic-messages.js
+--- a/dist/api/anthropic-messages.js
++++ b/dist/api/anthropic-messages.js
+@@ -424,7 +424,16 @@
+         yield* sse.end();
+     }
+     finally {
+-        reader.releaseLock();
++        // Stopping early (a terminal event, an error) must cancel the body, or a
++        // server that keeps the stream open holds the socket forever.
++        // An errored body rejects cancellation with its stored transport error.
++        // Release the lock on that path too, without replacing the error.
++        try {
++            await reader.cancel();
++        }
++        finally {
++            reader.releaseLock();
++        }
+     }
+ }
+ async function* iterateAnthropicEvents(response, signal) {
+@@ -449,6 +458,10 @@
+                 sawMessageEnd = true;
+             }
+             yield event;
++            // message_stop ends the reply, even if the gateway keeps HTTP open.
++            if (sawMessageEnd) {
++                return;
++            }
+         }
+         catch (error) {
+             const message = error instanceof Error ? error.message : String(error);
+diff --git a/dist/api/pi-messages.js b/dist/api/pi-messages.js
+--- a/dist/api/pi-messages.js
++++ b/dist/api/pi-messages.js
+@@ -209,7 +209,16 @@
+         }
+     }
+     finally {
+-        reader.releaseLock();
++        // Stopping early (a terminal event, an error) must cancel the body, or a
++        // server that keeps the stream open holds the socket forever.
++        // An errored body rejects cancellation with its stored transport error.
++        // Release the lock on that path too, without replacing the error.
++        try {
++            await reader.cancel();
++        }
++        finally {
++            reader.releaseLock();
++        }
+     }
+ }
+ function createErrorEvent(model, error, aborted) {
