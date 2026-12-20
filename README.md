@@ -39,8 +39,9 @@ npx oyster install-apps
 ```
 
 Sign in at `$OYSTER_URL/login` with the owner key and open Prints from the
-Tourtois desktop. To look around first, run the real UI with sample data from a
-Fungi monorepo checkout with dependencies installed:
+Tourtois desktop. Prints waits for its host connection before rendering the
+gallery when it opens or reloads. To look around first, run the real UI with
+sample data from a Fungi monorepo checkout with dependencies installed:
 
 ```sh
 pnpm workbench:prepare

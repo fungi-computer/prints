@@ -1,3 +1,4 @@
+import { referenceKey } from "./reference-mentions.js";
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
   defaultGenerationDraft,
@@ -44,9 +45,24 @@ export function useGenerationDraft(
   const change = useCallback(
     (patch: Partial<GenerationDraft>) => {
       const previous = current.current;
+      const referencesChanged =
+        patch.references !== undefined &&
+        (patch.references.length !== previous.values.references.length ||
+          patch.references.some((reference, at) => {
+            const before = previous.values.references[at];
+            return referenceKey(reference, null) !== referenceKey(before, null);
+          }));
       publish({
         ...previous,
-        values: { ...previous.values, ...patch },
+        values: {
+          ...previous.values,
+          ...patch,
+          // A new upload starts with its own provenance/default, not the last image's choice.
+          ...(referencesChanged &&
+            patch.useVirtualAvatar === undefined && {
+              useVirtualAvatar: undefined,
+            }),
+        },
         edited: new Set([...previous.edited, ...Object.keys(patch)]),
       });
     },

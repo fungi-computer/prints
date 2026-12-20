@@ -136,6 +136,8 @@ export type Scenario =
 export type CaptureOptions = {
   /** Long, unbroken image facts for inspector layout proofs. */
   longInfo?: boolean;
+  /** Existing provenance facts returned by getOutput for the reference proof. */
+  referenceSource?: "recorded" | "file";
   /** Studio shows this many sample pictures (default: the first six). */
   imageCount?: number;
   onRead?: (path: string) => void;
@@ -1152,7 +1154,17 @@ export function createPrintsFixture(
             ? Promise.resolve(
                 (() => {
                   const { path } = outputPathRequest.parse(JSON.parse(input));
-                  const output = fixtureOutput(path, edits.get(path));
+                  const recorded = fixtureOutput(path, edits.get(path));
+                  const output =
+                    opt.referenceSource === undefined
+                      ? recorded
+                      : {
+                          ...recorded,
+                          print: {
+                            ...recorded.print,
+                            source: opt.referenceSource,
+                          },
+                        };
                   return opt.longInfo
                     ? {
                         ...output,
@@ -1360,7 +1372,7 @@ export function createPrintsFixture(
               provider: {
                 category: "Error" as const,
                 code: 7003,
-                reason: "reference_refused" as const,
+                reason: "reference_has_real_person" as const,
               },
               retryable: false,
             },

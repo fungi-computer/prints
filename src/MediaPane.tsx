@@ -1,3 +1,4 @@
+import { useGeneratedReferenceDefault } from "./print-output-details.js";
 import {
   useGenerationDraft,
   type GenerationDraftActions,
@@ -333,6 +334,7 @@ function GenerationSettings({
   sizeMode,
   onCustomSize,
   match,
+  aiCharacter,
   onEditStyles,
   onEditCharacters,
 }: {
@@ -349,6 +351,7 @@ function GenerationSettings({
     size: PixelSize | undefined;
     onChange: (on: boolean) => void;
   }>;
+  aiCharacter: Readonly<{ offered: boolean; checked: boolean }>;
   onEditStyles: () => void;
   onEditCharacters: () => void;
 }): React.JSX.Element {
@@ -526,6 +529,17 @@ function GenerationSettings({
           )}
         </>
       ) : null}
+      {aiCharacter.offered ? (
+        <Field label="AI character" orientation="horizontal">
+          <Switch
+            aria-label="AI character"
+            checked={aiCharacter.checked}
+            onCheckedChange={(checked) => {
+              draft.change({ useVirtualAvatar: checked });
+            }}
+          />
+        </Field>
+      ) : null}
       {selected && selected.input.steps !== "fixed" ? (
         <Field label="Steps" optional orientation="horizontal">
           <Input
@@ -602,9 +616,13 @@ function GenerationComposer({
   onSubmit,
   styleControls,
   addedLength,
+  aiCharacterDefault,
+  hasAICharacterReferences,
 }: {
   /** Characters the picked style and expanded `@characters` add to the prompt. */
   addedLength: number;
+  aiCharacterDefault: boolean;
+  hasAICharacterReferences: boolean;
   /** The style picker for the settings tray, and the style library dialog. */
   styleControls: (dialog: {
     open: boolean;
@@ -656,6 +674,10 @@ function GenerationComposer({
     typedLength + addedLength > selected.maxPromptLength;
   const roles = referenceRolesFor(selected);
   const video = selected?.video ?? null;
+  const aiCharacter = {
+    offered: video?.provider === "seedance" && hasAICharacterReferences,
+    checked: values.useVirtualAvatar ?? aiCharacterDefault,
+  };
   const namesReferences = mentionedReferenceNumbers(values.prompt).length > 0;
   const shownReferences = resolveReferenceRoles(
     values.references,
@@ -800,11 +822,13 @@ function GenerationComposer({
     video?.supportsAudio && values.generateAudio === false
       ? "silent"
       : undefined,
+    aiCharacter.offered && aiCharacter.checked ? "AI character" : undefined,
   ].filter((part) => part !== undefined && part !== null);
   const settings = (
     <GenerationSettings
       draft={draft}
       values={values}
+      aiCharacter={aiCharacter}
       selected={selected}
       stylePicker={style.picker}
       sizeChoices={sizeChoices}
@@ -837,7 +861,10 @@ function GenerationComposer({
     draft.change({ height: size.height });
     draft.change({ durationSeconds: nextDraft.durationSeconds });
     draft.change({ voice: nextDraft.voice });
-    draft.change({ generateAudio: nextDraft.generateAudio });
+    draft.change({
+      generateAudio: nextDraft.generateAudio,
+      useVirtualAvatar: nextDraft.useVirtualAvatar,
+    });
     // Audio takes no references; leaving pictures for it drops them.
     if (next.kind === "audio") draft.change({ references: [] });
     if (next.input.steps === "fixed" || !draft.edited("steps"))
@@ -1676,6 +1703,7 @@ export function MediaPane({
       steps: next.steps,
       durationSeconds: next.durationSeconds,
       generateAudio: next.generateAudio,
+      useVirtualAvatar: next.useVirtualAvatar,
       prompt: next.prompt,
       references: next.references,
       style: next.style,
@@ -1691,19 +1719,26 @@ export function MediaPane({
   );
   referenceLabelsRef.current = referenceLabels;
   // What the host would charge for this draft, asked while the form settles.
-  const price = useGenerationQuote(
-    generation.session,
-    quoteSettingsFor({
-      draft: values,
-      model: modelFor(generation.models, values.model),
-      styleText: promptStyles.styles.find(
-        (entry) => entry.name === values.style,
-      )?.text,
-      characters: promptCharacters.characters,
-      charactersReady: promptCharacters.ready,
-      labels: referenceLabels,
-      computerId: folder.computerId,
-    }),
+  const selectedModel = modelFor(models, values.model);
+  const quoteSettings = quoteSettingsFor({
+    draft: values,
+    model: selectedModel,
+    styleText: promptStyles.styles.find((entry) => entry.name === values.style)
+      ?.text,
+    characters: promptCharacters.characters,
+    charactersReady: promptCharacters.ready,
+    labels: referenceLabels,
+    computerId: folder.computerId,
+  });
+  const price = useGenerationQuote(generation.session, quoteSettings);
+  const aiCharacterReferences =
+    selectedModel?.video?.provider === "seedance"
+      ? (quoteSettings?.references ?? values.references)
+      : [];
+  const aiCharacterDefault = useGeneratedReferenceDefault(
+    connection?.app ?? null,
+    folder.computerId,
+    aiCharacterReferences,
   );
   const commandApp = connection?.app;
   useEffect(() => {
@@ -1732,7 +1767,10 @@ export function MediaPane({
           current.change({ height: size.height });
           current.change({ steps: modelDraft.steps });
           current.change({ durationSeconds: modelDraft.durationSeconds });
-          current.change({ generateAudio: modelDraft.generateAudio });
+          current.change({
+            generateAudio: modelDraft.generateAudio,
+            useVirtualAvatar: modelDraft.useVirtualAvatar,
+          });
         }
         if (patch.generateAudio !== undefined)
           current.change({ generateAudio: patch.generateAudio ?? undefined });
@@ -1774,7 +1812,7 @@ export function MediaPane({
       if (!draft.edited("steps")) draft.change({ steps: next.steps });
     }
   }, [draft, modelsError, models]);
-  const selectedModel = modelFor(models, values.model);
+
   const references = values.references;
   const referenceLimit = selectedModel?.input.maxReferences ?? 0;
   // Keep gallery data stable while the composer changes. Actions still use
@@ -3076,6 +3114,8 @@ export function MediaPane({
             mediaDirectory={mediaDirectory}
             referenceImages={composerImages}
             referenceLabels={referenceLabels}
+            aiCharacterDefault={aiCharacterDefault}
+            hasAICharacterReferences={aiCharacterReferences.length > 0}
             price={price}
           />
         )}
