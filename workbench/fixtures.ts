@@ -164,6 +164,7 @@ export type CaptureOptions = {
     | "provider-timeout"
     | "provider-unreported"
     | "video-interrupted"
+    | "reference-refused"
     | "timeout"
     | "refused"
     | "daily-limit"
@@ -1346,6 +1347,21 @@ export function createPrintsFixture(
                   reason: "timeout" as const,
                 },
               }),
+              retryable: false,
+            },
+          };
+        if (opt.fail === "reference-refused")
+          return {
+            kind: "failed" as const,
+            failure: {
+              code: "MEDIA_PROVIDER_FAILURE_UNCHARGED" as const,
+              message: "The model couldn't complete this generation.",
+              stage: "provider" as const,
+              provider: {
+                category: "Error" as const,
+                code: 7003,
+                reason: "reference_refused" as const,
+              },
               retryable: false,
             },
           };

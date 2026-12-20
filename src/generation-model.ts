@@ -235,6 +235,14 @@ function providerCause(
         next: "Reword the prompt, then retry.",
         retryable: false,
       };
+    case "reference_refused":
+      return {
+        tile: "Reference image refused",
+        cause:
+          "Seedance refused the reference image (it blocks realistic faces)",
+        next: "Try without it, or use a cartoon/plush character.",
+        retryable: false,
+      };
     case "invalid_input":
       return {
         cause:
@@ -403,6 +411,7 @@ const closedProviderFacts: readonly MediaGenerationError["provider"][] = [
     [
       "credits_exhausted",
       "content_refused",
+      "reference_refused",
       "invalid_input",
       "rate_limited",
       "provider_unavailable",
