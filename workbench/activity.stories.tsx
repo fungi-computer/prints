@@ -102,7 +102,9 @@ export const GenerateRefused = () => (
   <ActivityWorkbench opt={{ fail: "refused" }} />
 );
 export const GenerateReferenceRefused = () => (
-  <ActivityWorkbench opt={{ fail: "reference-refused" }} />
+  <ActivityWorkbench
+    opt={{ fail: "reference-refused", referenceSource: "file" }}
+  />
 );
 export const GenerateVideoInterrupted = () => (
   <ActivityWorkbench opt={{ fail: "video-interrupted" }} />

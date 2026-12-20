@@ -9,8 +9,13 @@ import { MediaPane } from "./MediaPane.js";
 const root = document.getElementById("media-root");
 if (!root) throw new Error("Media root is missing");
 const queryClient = createQueryClient();
-const unmount = mountApp(root, { name: "Prints", queryClient }, ({ app }) =>
-  createElement(MediaPane, { connection: app ? { app } : null }),
+const unmount = mountApp(
+  root,
+  { name: "Prints", queryClient },
+  ({ app, status }) =>
+    status === "connecting"
+      ? null
+      : createElement(MediaPane, { connection: app ? { app } : null }),
 );
 import.meta.hot?.dispose(() => {
   unmount();

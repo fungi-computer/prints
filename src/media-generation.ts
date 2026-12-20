@@ -1,3 +1,4 @@
+import { generatedReferenceDefault } from "./print-output-details.js";
 import { AppError, mediaGeneration } from "@fungi.computer/agar";
 import { readFailureMessage } from "./read-deadline.js";
 import {
@@ -748,9 +749,23 @@ export function useMediaGeneration({
     };
     if (speech?.kind === "ready" && speech.voice)
       resolved.voice = speech.voice.voice;
-    const input = generationInputFor(resolved, model);
+    let input = generationInputFor(resolved, model);
     let reference: MediaGenerationReference;
     try {
+      if (
+        model.video?.provider === "seedance" &&
+        resolved.useVirtualAvatar === undefined &&
+        resolved.references.length > 0 &&
+        (await generatedReferenceDefault(
+          client,
+          captured.app,
+          session.computerId,
+          resolved.references,
+        ))
+      ) {
+        resolved.useVirtualAvatar = true;
+        input = generationInputFor(resolved, model);
+      }
       const folderError = await folder.ensureCreated();
       if (folderError) {
         refuseAdmission({

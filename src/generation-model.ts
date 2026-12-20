@@ -58,6 +58,8 @@ export type GenerationDraft = {
   voice?: string;
   /** Video models only: audio on or off; absent leaves the provider's default. */
   generateAudio?: boolean;
+  /** Seedance only; omission lets recorded reference provenance choose the default. */
+  useVirtualAvatar?: boolean;
   width: number;
 };
 
@@ -233,6 +235,13 @@ function providerCause(
         tile: "Prompt refused",
         cause: "the provider refused the prompt (content policy)",
         next: "Reword the prompt, then retry.",
+        retryable: false,
+      };
+    case "reference_has_real_person":
+      return {
+        tile: "Reference looks like a person",
+        cause: "Seedance blocks reference images that look like a real person",
+        next: "Mark it as an AI character, or use a different image.",
         retryable: false,
       };
     case "reference_refused":
@@ -412,6 +421,7 @@ const closedProviderFacts: readonly MediaGenerationError["provider"][] = [
       "credits_exhausted",
       "content_refused",
       "reference_refused",
+      "reference_has_real_person",
       "invalid_input",
       "rate_limited",
       "provider_unavailable",
@@ -448,6 +458,24 @@ function readStoredFailure(failure: GenerationFailure): StoredFailureReading {
     return { tile: "Gateway out of credits", retryable: false };
   if (failure.message.includes("couldn’t be downloaded"))
     return { tile: "Download failed", retryable: true };
+  // Pre-PR1 saved failures used this complete, model-specific sentence for
+  // the media team's observed 7003s. Read it without rewriting the record.
+  // Current bare input errors omit the empty vendor label, so this historical
+  // display mapping cannot classify a new 7003 as a reference refusal.
+  if (
+    (failure.reason === "MEDIA_PROVIDER_FAILURE" ||
+      failure.reason === "MEDIA_PROVIDER_FAILURE_UNCHARGED") &&
+    /^Seedance (?:2\.0(?: Mini)?|2\.5) stopped: the provider rejected the input \(User Input Error\)\.(?: You weren’t charged\.)? Change the prompt, length, size or reference image, then retry\.$/u.test(
+      failure.message,
+    )
+  ) {
+    const named = providerCause({
+      category: "Error",
+      code: 7003,
+      reason: "reference_has_real_person",
+    });
+    return { tile: named.tile, retryable: named.retryable };
+  }
   for (const facts of closedProviderFacts) {
     const named = providerCause(facts);
     if (failure.message.includes(named.cause))
@@ -1030,6 +1058,8 @@ export function draftForModel(
       model.video?.defaultSeconds ?? model.audio?.seconds?.default,
     voice: model.audio?.defaultVoiceId ?? undefined,
     generateAudio: model.video?.defaultGenerateAudio ?? undefined,
+    useVirtualAvatar:
+      model.video?.provider === "seedance" ? draft.useVirtualAvatar : undefined,
     width: model.input.defaultWidth,
   };
 }
@@ -1193,6 +1223,11 @@ export function generationInputFor(
     settings.references = resolveReferenceRoles(draft.references, model);
   if (model.video?.supportsAudio === true && draft.generateAudio !== undefined)
     settings.generateAudio = draft.generateAudio;
+  if (
+    model.video?.provider === "seedance" &&
+    draft.useVirtualAvatar !== undefined
+  )
+    settings.useVirtualAvatar = draft.useVirtualAvatar;
   return {
     destination: {
       path: draft.destination?.trim() ?? "",

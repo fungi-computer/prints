@@ -1,5 +1,23 @@
 # @fungi.computer/prints
 
+## 0.28.20
+
+### Patch Changes
+
+- Changes since 0.28.19:
+
+  - fix(darkroom): defer provider diagnostics until dispatch fails
+  - fix(prints): read saved Seedance refusals without guessing new failures
+  - fix(prints): identify AI characters and keep Seedance on the gateway
+  - fix(prints): keep connection bootstrap free of false empty states
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.46.2
+  - @fungi.computer/darkroom@0.14.23
+  - @fungi.computer/agar-browser@0.3.45
+  - @fungi.computer/parakeet@0.24.12
+
 ## 0.28.19
 
 ### Patch Changes
