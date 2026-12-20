@@ -118,8 +118,8 @@ importers:
         specifier: 0.12.0-fungi.2
         version: 0.12.0-fungi.2
       '@fungi.computer/oyster':
-        specifier: 0.88.1
-        version: 0.88.1(@aws-sdk/client-bedrock-runtime@3.1194.0)(@cloudflare/workers-types@5.20260828.1)(@fungi.computer/cairn@0.1.2)(@fungi.computer/capnweb@0.12.0-fungi.2)(@fungi.computer/mycelium@0.6.27(@smithy/signature-v4@5.7.6)(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4))(@fungi.computer/puffball@0.26.7(supports-color@10.2.2))(@modelcontextprotocol/client@2.6.0)(@modelcontextprotocol/server@2.6.0)(@octokit/webhooks-methods@6.0.0)(@smithy/node-http-handler@4.14.2)(@types/node@24.13.3)(debug@4.4.3(supports-color@10.2.2))(effect@4.0.2)(hono@4.13.27)(http-proxy-agent@9.1.0(supports-color@10.2.2))(https-proxy-agent@9.1.0(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(unicorn-magic@0.3.0)(zod@4.4.3)
+        specifier: 0.88.2
+        version: 0.88.2(@aws-sdk/client-bedrock-runtime@3.1194.0)(@cloudflare/workers-types@5.20260828.1)(@fungi.computer/cairn@0.1.2)(@fungi.computer/capnweb@0.12.0-fungi.2)(@fungi.computer/mycelium@0.6.27(@smithy/signature-v4@5.7.6)(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4))(@fungi.computer/puffball@0.26.7(supports-color@10.2.2))(@modelcontextprotocol/client@2.6.0)(@modelcontextprotocol/server@2.6.0)(@octokit/webhooks-methods@6.0.0)(@smithy/node-http-handler@4.14.2)(@types/node@24.13.3)(debug@4.4.3(supports-color@10.2.2))(effect@4.0.2)(hono@4.13.27)(http-proxy-agent@9.1.0(supports-color@10.2.2))(https-proxy-agent@9.1.0(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(unicorn-magic@0.3.0)(zod@4.4.3)
       '@fungi.computer/puffball':
         specifier: 0.26.7
         version: 0.26.7(supports-color@10.2.2)
@@ -1008,8 +1008,8 @@ packages:
   '@fungi.computer/mycelium@0.6.27':
     resolution: {integrity: sha512-5kd7sxWOndIcMpiBQ1ghH2xkoHyUaGTJpxWSxW7oyxlXBCexujIBinG1vlQRKrx0dLcglkLEEJF3PBBKhggFJA==}
 
-  '@fungi.computer/oyster@0.88.1':
-    resolution: {integrity: sha512-OkCO7D64xu2khEbSNduI/vBUXbBl3gvFIz3jYALURJ+kcfzeOgcbcPLSgkeHozu9R4wE23PoFqBohEexy1Ln8A==}
+  '@fungi.computer/oyster@0.88.2':
+    resolution: {integrity: sha512-OjtWn2MLCyJtyR6mfPfu4Itz13xAoMms/rJsZ4ya/wsymdpYqsR+OeKK8lkhaKjqljy+JfeYm8tYYrDuYyeXfw==}
     engines: {node: '>=24.2'}
     hasBin: true
     peerDependencies:
@@ -6359,7 +6359,7 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@fungi.computer/oyster@0.88.1(@aws-sdk/client-bedrock-runtime@3.1194.0)(@cloudflare/workers-types@5.20260828.1)(@fungi.computer/cairn@0.1.2)(@fungi.computer/capnweb@0.12.0-fungi.2)(@fungi.computer/mycelium@0.6.27(@smithy/signature-v4@5.7.6)(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4))(@fungi.computer/puffball@0.26.7(supports-color@10.2.2))(@modelcontextprotocol/client@2.6.0)(@modelcontextprotocol/server@2.6.0)(@octokit/webhooks-methods@6.0.0)(@smithy/node-http-handler@4.14.2)(@types/node@24.13.3)(debug@4.4.3(supports-color@10.2.2))(effect@4.0.2)(hono@4.13.27)(http-proxy-agent@9.1.0(supports-color@10.2.2))(https-proxy-agent@9.1.0(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(unicorn-magic@0.3.0)(zod@4.4.3)':
+  '@fungi.computer/oyster@0.88.2(@aws-sdk/client-bedrock-runtime@3.1194.0)(@cloudflare/workers-types@5.20260828.1)(@fungi.computer/cairn@0.1.2)(@fungi.computer/capnweb@0.12.0-fungi.2)(@fungi.computer/mycelium@0.6.27(@smithy/signature-v4@5.7.6)(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4))(@fungi.computer/puffball@0.26.7(supports-color@10.2.2))(@modelcontextprotocol/client@2.6.0)(@modelcontextprotocol/server@2.6.0)(@octokit/webhooks-methods@6.0.0)(@smithy/node-http-handler@4.14.2)(@types/node@24.13.3)(debug@4.4.3(supports-color@10.2.2))(effect@4.0.2)(hono@4.13.27)(http-proxy-agent@9.1.0(supports-color@10.2.2))(https-proxy-agent@9.1.0(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(unicorn-magic@0.3.0)(zod@4.4.3)':
     dependencies:
       '@cfworker/json-schema': 4.1.1
       '@fungi.computer/cordyceps': 0.5.3
