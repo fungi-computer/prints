@@ -101,6 +101,9 @@ export const GenerateUnreported = () => (
 export const GenerateRefused = () => (
   <ActivityWorkbench opt={{ fail: "refused" }} />
 );
+export const GenerateReferenceRefused = () => (
+  <ActivityWorkbench opt={{ fail: "reference-refused" }} />
+);
 export const GenerateVideoInterrupted = () => (
   <ActivityWorkbench opt={{ fail: "video-interrupted" }} />
 );

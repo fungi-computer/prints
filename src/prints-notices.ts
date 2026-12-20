@@ -4,7 +4,11 @@ import type { GallerySlot } from "./gallery-slots.js";
 import type { useComputerUploads } from "./use-computer-uploads.js";
 import type { PrintsNotice } from "./prints-activity.js";
 import { generationLimitReason } from "./generation-limit.js";
-import { modelFor, type MediaModel } from "./generation-model.js";
+import {
+  modelFor,
+  storedFailureRetryable,
+  type MediaModel,
+} from "./generation-model.js";
 
 export type NoticeState = {
   connected: boolean;
@@ -225,7 +229,8 @@ export function noticesFor({
           ? `${record.typed.prompt} · select the original Computer to retry`
           : record.typed.prompt,
       actions: [
-        ...(record.reference.computerId === computerId
+        ...(record.reference.computerId === computerId &&
+        (record.failure === undefined || storedFailureRetryable(record.failure))
           ? [
               {
                 label: "Retry",

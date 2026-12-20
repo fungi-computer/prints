@@ -1,5 +1,22 @@
 # @fungi.computer/prints
 
+## 0.28.17
+
+### Patch Changes
+
+- Changes since 0.28.16:
+
+  - fix(prints): honor saved refusal Retry policy in Activity
+  - fix(prints): retain failed videos and explain reference refusals
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.45.15
+  - @fungi.computer/darkroom@0.14.20
+  - @fungi.computer/agar-browser@0.3.42
+  - @fungi.computer/parakeet@0.24.9
+  - @fungi.computer/computer-contract@0.6.56
+
 ## 0.28.16
 
 ### Patch Changes

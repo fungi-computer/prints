@@ -597,6 +597,7 @@ export function useMediaGeneration({
     for (const record of records) {
       const id = record.reference.requestId;
       if (
+        record.failure !== undefined ||
         autoResumed.current.has(id) ||
         record.reference.computerId !== computerId ||
         modelFor(session.models, record.input.settings.model)?.kind !== "video"
