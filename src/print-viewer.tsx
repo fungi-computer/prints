@@ -20,7 +20,6 @@ import {
 } from "@fungi.computer/caps/components/dialog";
 import { Screen, Surface } from "@fungi.computer/caps/components/surface";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
-import { KeycapButton } from "@fungi.computer/caps/components/keycap";
 import { Loader } from "@fungi.computer/caps/components/loader";
 import { FailureLine } from "@fungi.computer/caps/components/failure-line";
 import { GenerationFrame } from "@fungi.computer/caps/components/generation-frame";
@@ -31,8 +30,11 @@ import {
   ExternalLink,
   Info,
   Maximize,
+  Minimize,
+  Scan,
   X,
 } from "lucide-react";
+import { ViewerActions, type ViewerLibrary } from "./print-viewer-actions.js";
 import { isGalleryReservation } from "./gallery-slots.js";
 import type { MediaMasonryItem } from "./media-masonry.js";
 import {
@@ -61,6 +63,63 @@ const PrintDownloadButton = lazy(async () => {
   const module = await import("./print-download-button.js");
   return { default: module.PrintDownloadButton };
 });
+
+function notifyFullscreenFailure(cause: unknown) {
+  notifyPrintsError(
+    `Could not change fullscreen: ${cause instanceof Error ? cause.message : describeAppError(cause).message}`,
+    "prints-fullscreen",
+  );
+}
+
+/** Fullscreen includes the App's other dialog portals, and ends with this visit. */
+function useViewerFullscreen() {
+  const [active, setActive] = useState(false);
+  const owned = useRef(false);
+  const retired = useRef(false);
+  useEffect(() => {
+    retired.current = false;
+    const changed = () => {
+      setActive(document.fullscreenElement === document.documentElement);
+    };
+    changed();
+    document.addEventListener("fullscreenchange", changed);
+    return () => {
+      retired.current = true;
+      document.removeEventListener("fullscreenchange", changed);
+      if (
+        owned.current &&
+        document.fullscreenElement === document.documentElement
+      )
+        void document.exitFullscreen().catch((cause: unknown) => {
+          reportCatchFailure("fullscreen-print", cause);
+          notifyFullscreenFailure(cause);
+        });
+    };
+  }, []);
+  return {
+    active,
+    toggle: async () => {
+      try {
+        if (document.fullscreenElement === document.documentElement) {
+          await document.exitFullscreen();
+          owned.current = false;
+        } else {
+          owned.current = true;
+          await document.documentElement.requestFullscreen();
+          if (
+            retired.current &&
+            document.fullscreenElement === document.documentElement
+          )
+            await document.exitFullscreen();
+        }
+      } catch (cause) {
+        owned.current = false;
+        reportCatchFailure("fullscreen-print", cause);
+        notifyFullscreenFailure(cause);
+      }
+    },
+  };
+}
 
 function ViewerVideo({
   url,
@@ -264,8 +323,6 @@ function PrintVisit({
 
 /** Caps' phone breakpoint: neighbours peek at the edges and the keys sit last. */
 const phoneQuery = "(max-width: 640px)";
-/** From here the details stand beside the picture, always open. */
-const wideQuery = "(min-width: 1100px)";
 
 function useMediaQuery(query: string): boolean {
   return useSyncExternalStore(
@@ -305,28 +362,19 @@ function useInkcapOpen(
   };
 }
 
-/** Open the file in Inkcap: a key on a wide window, an icon key on a phone. */
+/** The existing file-open command stays an icon at every window width. */
 function InkcapAction({
   source,
-  phone,
 }: {
   source: Extract<GallerySource, { kind: "computer" }>;
-  phone: boolean;
 }) {
   const opener = useInkcapOpen(source);
-  return phone ? (
+  return (
     <IconButton
-      size="default"
-      iconSize="md"
+      size="xs"
+      iconSize="sm"
       aria-label="Open in Inkcap"
       title="Open in Inkcap"
-      icon={<ExternalLink />}
-      disabled={opener.pending}
-      onClick={opener.open}
-    />
-  ) : (
-    <KeycapButton
-      label="Open in Inkcap"
       icon={<ExternalLink />}
       disabled={opener.pending}
       onClick={opener.open}
@@ -635,7 +683,7 @@ export function PrintViewer({
   onNavigate,
   onClose,
   renderInfo,
-  renderPanel,
+  libraryFor,
 }: {
   items: readonly MediaMasonryItem[];
   images: readonly GalleryImage[];
@@ -643,18 +691,13 @@ export function PrintViewer({
   app: AppRoot | null;
   onNavigate: (key: string) => void;
   onClose: (lastKey: string) => void;
-  /** The full details, for More details. */
+  /** The one information owner, mounted only when requested. */
   renderInfo: (image: GalleryImage, onClose: () => void) => ReactNode;
-  /** The actions, prompt and Info beside (or below) the picture. */
-  renderPanel: (
-    image: GalleryImage,
-    placement: { download: ReactNode; layout: "side" | "stack" },
-  ) => ReactNode;
+  libraryFor?: (image: GalleryImage) => ViewerLibrary | undefined;
 }) {
   const popup = useRef<HTMLDivElement>(null);
   const filesEditor = useFilesEditorInstalled(app);
   const phone = useMediaQuery(phoneQuery);
-  const wide = useMediaQuery(wideQuery);
   const sequence = viewerSequence(items);
   const previous = useRef(sequence);
   const key =
@@ -678,6 +721,7 @@ export function PrintViewer({
     ))
       candidate.onVisible?.();
   }, [items, key, reach]);
+  const fullscreen = useViewerFullscreen();
   const [infoKey, setInfoKey] = useState<string | null>(null);
   const [actualSizeKey, setActualSizeKey] = useState<string | null>(null);
   useEffect(() => {
@@ -703,22 +747,16 @@ export function PrintViewer({
   const computer =
     image?.source.kind === "computer" && filesEditor ? image.source : null;
   const detailsOpen = infoKey === key && image !== undefined;
-  const layout = wide ? "side" : "stack";
-  const panel = image
-    ? renderPanel(image, {
-        layout,
-        download: (
-          <Suspense fallback={null}>
-            <PrintDownloadButton
-              key={`${key}\n${image.url}`}
-              source={image.source}
-              app={app}
-              presentation="icon"
-            />
-          </Suspense>
-        ),
-      })
-    : null;
+  const download = image ? (
+    <Suspense fallback={null}>
+      <PrintDownloadButton
+        key={`${key}\n${image.url}`}
+        source={image.source}
+        app={app}
+        presentation="icon"
+      />
+    </Suspense>
+  ) : null;
   const moreDetails = detailsOpen
     ? renderInfo(image, () => {
         setInfoKey(null);
@@ -732,13 +770,13 @@ export function PrintViewer({
       }}
     >
       <DialogPortal>
-        <DialogBackdrop className="prints-viewer-backdrop" />
+        <DialogBackdrop />
         <DialogPopup
           ref={popup}
           size="fill"
           initialFocus={popup}
           finalFocus={false}
-          className="prints-viewer-popup flex min-h-0 flex-col gap-sm"
+          className="prints-viewer-popup"
           onKeyDown={(event) => {
             if (
               event.altKey ||
@@ -759,47 +797,111 @@ export function PrintViewer({
             }
           }}
         >
-          <div className="prints-viewer-body" data-layout={layout}>
+          <div
+            className="prints-viewer-caption"
+            data-print-viewer-caption
+            role="toolbar"
+            aria-label="Print viewer"
+          >
+            <DialogTitle
+              className="prints-viewer-caption-name truncate text-xs font-normal"
+              title={name}
+            >
+              {name}
+            </DialogTitle>
+            <span
+              className="prints-viewer-caption-position"
+              aria-live="polite"
+              aria-atomic="true"
+            >
+              <span className="sr-only">{name}, </span>
+              {sequence.indexOf(key) + 1} of {sequence.length}
+            </span>
+            <div className="prints-viewer-actions">
+              <ViewerActions
+                library={image ? libraryFor?.(image) : undefined}
+                download={download}
+              />
+              <IconButton
+                size="xs"
+                iconSize="sm"
+                aria-label={`${mediaKindLabel(item.path)} info`}
+                title={`${mediaKindLabel(item.path)} info (I)`}
+                aria-keyshortcuts="i"
+                aria-expanded={detailsOpen}
+                active={detailsOpen}
+                icon={<Info />}
+                disabled={!image}
+                onClick={() => {
+                  setInfoKey(infoKey === key ? null : key);
+                }}
+              />
+              {!isVideoPath(item.path) && !isAudioPath(item.path) ? (
+                <IconButton
+                  size="xs"
+                  iconSize="sm"
+                  aria-label="Actual size"
+                  title="Actual size"
+                  aria-pressed={actualSizeKey === key}
+                  active={actualSizeKey === key}
+                  icon={<Scan />}
+                  disabled={!item.url || Boolean(item.error)}
+                  onClick={() => {
+                    setActualSizeKey(actualSizeKey === key ? null : key);
+                  }}
+                />
+              ) : null}
+              <IconButton
+                size="xs"
+                iconSize="sm"
+                aria-label={
+                  fullscreen.active ? "Exit fullscreen" : "Fullscreen"
+                }
+                title={fullscreen.active ? "Exit fullscreen" : "Fullscreen"}
+                aria-pressed={fullscreen.active}
+                icon={fullscreen.active ? <Minimize /> : <Maximize />}
+                onClick={() => {
+                  void fullscreen.toggle();
+                }}
+              />
+              {computer ? (
+                <InkcapAction
+                  key={`${key}\n${image?.url ?? ""}`}
+                  source={computer}
+                />
+              ) : null}
+              <IconButton
+                size="xs"
+                iconSize="sm"
+                aria-label="Close viewer"
+                title="Close viewer (Escape)"
+                icon={<X />}
+                onClick={close}
+              />
+            </div>
+          </div>
+          <div className="prints-viewer-body">
             <div className="prints-viewer-main">
               <Screen className="prints-viewer-frame">
-                <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-                  <div
-                    className="prints-viewer-caption"
-                    data-print-viewer-caption
+                <div className="@container relative flex min-h-0 min-w-0 flex-1">
+                  <ViewerTrack
+                    peek={phone}
+                    previous={itemOf(previousKey)}
+                    next={itemOf(nextKey)}
+                    onNavigate={navigate}
                   >
-                    <DialogTitle className="prints-viewer-caption-name truncate text-xs font-normal">
-                      {name}
-                    </DialogTitle>
-                    <span
-                      className="prints-viewer-caption-position"
-                      aria-live="polite"
-                      aria-atomic="true"
-                    >
-                      <span className="sr-only">{name}, </span>
-                      {sequence.indexOf(key) + 1} of {sequence.length}
-                    </span>
-                  </div>
-                  <div className="@container relative flex min-h-0 min-w-0 flex-1">
-                    <ViewerTrack
-                      peek={phone}
-                      previous={itemOf(previousKey)}
-                      next={itemOf(nextKey)}
-                      onNavigate={navigate}
-                    >
-                      <PrintVisit
-                        key={key}
-                        item={item}
-                        image={image}
-                        actualSize={actualSizeKey === key}
-                      />
-                    </ViewerTrack>
-                    <ViewerEdges
-                      previous={previousKey}
-                      next={nextKey}
-                      onNavigate={navigate}
+                    <PrintVisit
+                      key={key}
+                      item={item}
+                      image={image}
+                      actualSize={actualSizeKey === key}
                     />
-                    {detailsOpen && !wide ? moreDetails : null}
-                  </div>
+                  </ViewerTrack>
+                  <ViewerEdges
+                    previous={previousKey}
+                    next={nextKey}
+                    onNavigate={navigate}
+                  />
                 </div>
               </Screen>
               <Filmstrip
@@ -810,57 +912,11 @@ export function PrintViewer({
                 onNavigate={navigate}
               />
             </div>
-            {panel === null ? null : (
-              <div className="prints-viewer-side" data-layout={layout}>
-                {detailsOpen && wide ? moreDetails : panel}
+            {detailsOpen ? (
+              <div className="prints-viewer-details" data-viewer-details>
+                {moreDetails}
               </div>
-            )}
-          </div>
-          <div className="prints-viewer-actions">
-            <IconButton
-              size="default"
-              iconSize="md"
-              aria-label={`${mediaKindLabel(item.path)} info`}
-              title={`${mediaKindLabel(item.path)} info (I)`}
-              aria-keyshortcuts="i"
-              aria-expanded={infoKey === key}
-              icon={<Info />}
-              disabled={!image}
-              onClick={() => {
-                setInfoKey(infoKey === key ? null : key);
-              }}
-            />
-            {!isVideoPath(item.path) && !isAudioPath(item.path) ? (
-              <IconButton
-                size="default"
-                iconSize="md"
-                aria-label="Actual size"
-                title="Actual size"
-                aria-pressed={actualSizeKey === key}
-                active={actualSizeKey === key}
-                icon={<Maximize />}
-                disabled={!item.url || Boolean(item.error)}
-                onClick={() => {
-                  setActualSizeKey(actualSizeKey === key ? null : key);
-                }}
-              />
             ) : null}
-            {computer ? (
-              <InkcapAction
-                key={`${key}\n${image?.url ?? ""}`}
-                source={computer}
-                phone={phone}
-              />
-            ) : null}
-            <span className="prints-viewer-actions-gap" />
-            <IconButton
-              size="default"
-              iconSize="md"
-              aria-label="Close viewer"
-              title="Close viewer (Escape)"
-              icon={<X />}
-              onClick={close}
-            />
           </div>
         </DialogPopup>
       </DialogPortal>

@@ -78,9 +78,11 @@ function refusalCause(refused: z.output<typeof refusal>): string {
   if (refused.message !== undefined) return refused.message;
   if (refused.error === "unavailable") return "The Computer didn't answer";
   const code = appComputerRefusalCodeSchema.safeParse(refused.error);
-  return code.success
-    ? computerRefusalMessage(code.data)
-    : `Prints refused the request (${refused.error})`;
+  if (code.success) return computerRefusalMessage(code.data);
+  throw new AppError("Prints returned an unrecognized library refusal", {
+    code: "PROTOCOL",
+    retryable: false,
+  });
 }
 
 /** A request the host's gate refused states this reason, as it crosses the host transport. */

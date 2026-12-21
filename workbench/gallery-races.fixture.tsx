@@ -77,10 +77,10 @@ export function GalleryRaceControls({
       data-completions={completions}
       data-saved={saved}
       style={{
-        position: "fixed",
-        zIndex: 1000,
-        top: 2,
-        right: 80,
+        flex: "none",
+        order: -1,
+        display: "flex",
+        flexWrap: "wrap",
         fontSize: 10,
       }}
     >

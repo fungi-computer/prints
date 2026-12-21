@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { AppRoot } from "@fungi.computer/agar";
 import { Button } from "@fungi.computer/caps/components/button";
 import {
@@ -71,7 +71,9 @@ export function MoveDialog({
         }
       }}
     >
-      <DialogContent className="prints-move-dialog">
+      {/* A viewer may open after the last Move. Its modal hides existing portals;
+          mount this one on open so the next Move is accessible too. */}
+      <DialogContent className="prints-move-dialog" keepMounted={false}>
         <DialogHeader>
           <DialogTitle>
             Move {String(count)} {count === 1 ? "item" : "items"} to…
@@ -136,22 +138,48 @@ export function NewFolderDialog({
   onClose: () => void;
   onCreate: (name: string) => Promise<string | null>;
 }>): React.JSX.Element {
+  const nameInput = useRef<HTMLInputElement>(null);
+  const submission = useRef<object | null>(null);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!open) setBusy(false);
+    return () => {
+      submission.current = null;
+      toast.dismiss("prints-new-folder");
+    };
+  }, [open]);
   const close = () => {
+    submission.current = null;
+    setBusy(false);
     setName("");
     setError(null);
+    toast.dismiss("prints-new-folder");
     onClose();
   };
   const submit = async () => {
+    const ticket = {};
+    submission.current = ticket;
+    const field = nameInput.current;
     setBusy(true);
     const failure = await onCreate(name);
+    if (submission.current !== ticket) return;
     setBusy(false);
     if (failure === null) close();
     else {
       setError(failure);
-      toast.error(failure, { toasterId: TOASTER, id: "prints-new-folder" });
+      toast.error(failure, {
+        toasterId: TOASTER,
+        id: "prints-new-folder",
+        action: {
+          label: "Review collection",
+          onClick: () => {
+            if (submission.current === ticket && field?.isConnected)
+              field.focus();
+          },
+        },
+      });
     }
   };
   return (
@@ -174,6 +202,7 @@ export function NewFolderDialog({
         >
           <label htmlFor="prints-new-folder-name">Name</label>
           <Input
+            ref={nameInput}
             id="prints-new-folder-name"
             autoFocus
             value={name}

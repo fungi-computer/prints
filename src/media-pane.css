@@ -570,15 +570,18 @@ span.prints-reference-role {
   min-width: 0;
   flex: 1;
   overflow: hidden;
-  border: var(--border) solid var(--stipe-linework);
-  border-radius: var(--radius-field);
+  border: 0;
+  border-radius: 0;
 }
 .prints-viewer-caption {
   display: flex;
-  align-items: baseline;
-  gap: var(--spacing-sm);
+  align-items: center;
+  flex: 0 0 32px;
+  height: 32px;
+  gap: 4px;
   min-width: 0;
-  padding: var(--spacing-2xs) var(--spacing-sm) 0;
+  padding: 0 4px;
+  box-sizing: border-box;
   font-family: var(--font-sans);
   font-size: var(--text-xs);
   color: var(--caps-control-dim);
@@ -596,25 +599,20 @@ span.prints-reference-role {
 .prints-viewer-caption-position {
   flex: none;
 }
-.prints-viewer-actions {
+.prints-viewer-actions,
+.prints-viewer-library-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex: none;
   align-items: center;
-  gap: var(--spacing-sm);
-  --caps-keycap-width: auto;
-  --caps-keycap-justify: center;
+  gap: 0;
 }
-@media (max-width: 640px) {
-  /* Phone toolbar: six icon keys on one row, each at the Caps touch minimum. */
-  .prints-viewer-actions .caps-icon-button {
-    min-width: var(--caps-touch-target, 2.75rem);
-    min-height: var(--caps-touch-target, 2.75rem);
-  }
-}
-.prints-viewer-actions > [role="alert"] {
-  flex-basis: 100%;
-  min-width: 0;
-  overflow-wrap: anywhere;
+.prints-viewer-actions .caps-icon-button {
+  width: 26px;
+  min-width: 26px;
+  height: 28px;
+  min-height: 28px;
+  flex: none;
+  padding: 0;
 }
 /* A narrow pane keeps the picture in view: the panel is a bottom sheet over
    the wall's lower part, never the whole of it. */
@@ -1537,19 +1535,13 @@ span.prints-reference-role {
   height: 1px;
 }
 
-/* The viewer: the picture with its neighbours, and everything about it beside
-   it on a wide window, below it on a phone. */
+/* The image fills the window; details use one optional side panel or sheet. */
 .prints-viewer-body {
   display: flex;
-  flex-direction: column;
   flex: 1;
+  position: relative;
   min-height: 0;
   min-width: 0;
-  gap: var(--spacing-sm);
-  overflow-y: auto;
-}
-.prints-viewer-body[data-layout="side"] {
-  flex-direction: row;
   overflow: hidden;
 }
 .prints-viewer-main {
@@ -1558,32 +1550,38 @@ span.prints-reference-role {
   flex: 1;
   min-width: 0;
   min-height: 0;
-  gap: var(--spacing-xs);
 }
-.prints-viewer-body[data-layout="stack"] .prints-viewer-main {
-  flex: none;
-  height: min(30rem, 62dvh);
-}
-.prints-viewer-side {
-  min-width: 0;
-}
-/* The folded details and action rows keep their room while code and data load. */
-.prints-viewer-side[data-layout="stack"] {
-  min-block-size: 24rem;
-  flex-shrink: 0;
-}
-.prints-viewer-side[data-layout="side"] {
-  flex: 0 0 min(23rem, 30%);
-  min-height: 0;
-  overflow-y: auto;
+.prints-viewer-details {
   display: flex;
   flex-direction: column;
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 5;
+  max-height: 72%;
+  min-height: 0;
+  min-width: 0;
 }
-.prints-viewer-side[data-layout="side"] > .prints-info-drawer {
+.prints-viewer-details > .prints-info-drawer {
+  position: static;
   flex: 1;
+  max-height: 100%;
+  width: 100%;
 }
-.prints-viewer-actions-gap {
-  flex: 1;
+.prints-viewer-details .prints-info-subtitle {
+  display: none;
+}
+.prints-viewer-details .prints-info-title h2 {
+  font-size: var(--text-sm);
+}
+.prints-viewer-details .prints-info-actions {
+  --caps-keycap-height: 2rem;
+}
+@container prints-viewer (min-width: 800px) {
+  .prints-viewer-details {
+    position: static;
+    flex: 0 0 min(22rem, 32%);
+    max-height: none;
+  }
 }
 /* The picture and the prints either side of it. */
 .prints-viewer-track-frame {
@@ -1687,7 +1685,11 @@ span.prints-reference-role {
 .prints-filmstrip {
   display: flex;
   gap: 6px;
-  min-height: 3.25rem;
+  flex: 0 0 48px;
+  height: 48px;
+  min-height: 0;
+  align-items: center;
+  box-sizing: border-box;
   padding: 2px var(--spacing-xs);
   overflow-x: auto;
   scrollbar-width: none;
@@ -1700,8 +1702,8 @@ span.prints-reference-role {
 .prints-filmstrip-frame {
   flex: none;
   position: relative;
-  width: 4.5rem;
-  height: 3rem;
+  width: 4rem;
+  height: 44px;
   padding: 0;
   border: 0;
   border-radius: var(--radius-field);
@@ -1735,107 +1737,9 @@ span.prints-reference-role {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
-@media (max-width: 640px) {
-  .prints-filmstrip-frame {
-    width: 3.5rem;
-    height: 2.5rem;
-  }
-}
-/* The panel: keys, prompt, info. */
-.prints-viewer-panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-sm);
-  min-width: 0;
-  padding: var(--spacing-xs);
-  --caps-keycap-face: var(--color-base-100);
-  --caps-keycap-justify: center;
-}
-/* Folded prompt, actions and four info rows reserve their loading slots. */
-.prints-viewer-panel[data-layout="stack"]
-  .prints-panel-card[aria-labelledby="prints-panel-prompt"] {
-  min-block-size: 12rem;
-}
-.prints-viewer-panel[data-layout="stack"]
-  .prints-panel-card[aria-labelledby="prints-panel-info"] {
-  min-block-size: 8rem;
-}
-.prints-panel-keys {
-  display: flex;
-  gap: var(--spacing-xs);
-  --caps-keycap-height: 2.25rem;
-}
-.prints-panel-keys > * {
-  flex: 1;
-  min-width: 0;
-}
-.prints-panel-share {
-  padding: var(--spacing-xs) var(--spacing-sm);
-  border-radius: var(--radius-field);
-  background: var(--color-base-200);
-}
-.prints-panel-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-xs);
-  padding: var(--spacing-sm) var(--spacing-md);
-  border-radius: var(--radius-box);
-  background: var(--color-base-200);
-  box-shadow: 0 0 0 1px var(--stipe-hairline);
-}
-.prints-panel-heading {
-  margin: 0;
-  color: var(--stipe-fg-muted);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.prints-panel-prompt {
-  margin: 0;
-  font-size: 0.875rem;
-  line-height: 1.4;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.prints-panel-prompt[data-folded] {
-  display: -webkit-box;
-  -webkit-line-clamp: 5;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.prints-panel-muted {
-  margin: 0;
-  color: var(--stipe-fg-muted);
-  font-size: 0.8125rem;
-}
-.prints-panel-prompt-keys {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-xs);
-  --caps-keycap-height: 2rem;
-  --caps-keycap-font-size: var(--text-sm);
-}
-.prints-panel-info {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--spacing-2xs) var(--spacing-md);
-  margin: 0;
-  font-size: 0.8125rem;
-}
-.prints-panel-info dt {
-  color: var(--stipe-fg-muted);
-}
-.prints-panel-info dd {
-  margin: 0;
-  text-align: end;
-  overflow-wrap: anywhere;
-}
-@media (max-width: 640px), (max-height: 520px) {
-  /* The keys are the phone's last row, one 32px row: they follow the cards. */
-  .prints-viewer-panel[data-layout="stack"] .prints-panel-keys {
-    order: 3;
-    --caps-keycap-height: 2rem;
+@container prints-viewer (max-height: 480px) {
+  .prints-filmstrip {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1845,11 +1749,14 @@ span.prints-reference-role {
   }
 }
 
-/* The viewer covers the window whole: its header's keys (a disabled arrow, at
-   z-index 1) must never show through the file name. */
-.prints-viewer-backdrop {
-  z-index: 19;
-}
 .prints-viewer-popup {
-  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 0;
+  container: prints-viewer / size;
+  --caps-touch-target: 2rem;
 }
