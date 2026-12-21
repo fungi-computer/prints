@@ -1,3 +1,4 @@
+import { CollectionStacks } from "./collection-stacks.js";
 import { useGeneratedReferenceDefault } from "./print-output-details.js";
 import {
   useGenerationDraft,
@@ -45,7 +46,6 @@ import { Field } from "@fungi.computer/caps/components/field";
 import { Select } from "@fungi.computer/caps/components/select";
 import { Switch } from "@fungi.computer/caps/components/switch";
 import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
-import { LoadingState } from "@fungi.computer/caps/blocks/loading-state";
 import {
   useAppContext,
   useHostNavigation,
@@ -90,6 +90,7 @@ import {
 } from "react";
 import {
   MediaMosaic,
+  MediaGalleryLoading,
   type MediaFocus,
   type MediaMasonryItem,
 } from "./media-masonry.js";
@@ -262,11 +263,6 @@ const GallerySentinel = lazy(async () => {
 const GalleryToolbar = lazy(async () => {
   const module = await import("./gallery-toolbar.js");
   return { default: module.GalleryToolbar };
-});
-
-const CollectionStacks = lazy(async () => {
-  const module = await import("./collection-stacks.js");
-  return { default: module.CollectionStacks };
 });
 
 const ViewerPanel = lazy(async () => {
@@ -2614,21 +2610,19 @@ export function MediaPane({
             >
               <div className="prints-gallery-content">
                 {collectionsShown ? (
-                  <Suspense fallback={null}>
-                    <CollectionStacks
-                      app={connection.app}
-                      parent={
-                        folder.view.kind === "folder"
-                          ? folder.view.folder
-                          : undefined
-                      }
-                      folders={gallery.folders}
-                      prints={wallItems.length > 0}
-                      onOpen={(next) => {
-                        library.history.open({ kind: "folder", folder: next });
-                      }}
-                    />
-                  </Suspense>
+                  <CollectionStacks
+                    app={connection.app}
+                    parent={
+                      folder.view.kind === "folder"
+                        ? folder.view.folder
+                        : undefined
+                    }
+                    folders={gallery.folders}
+                    prints={wallItems.length > 0}
+                    onOpen={(next) => {
+                      library.history.open({ kind: "folder", folder: next });
+                    }}
+                  />
                 ) : null}
                 {wallItems.length > 0 ? (
                   <MediaMosaic
@@ -2797,12 +2791,7 @@ export function MediaPane({
                     ]}
                   />
                 ) : (
-                  <LoadingState
-                    data-media-loading
-                    framed={false}
-                    message="Loading prints…"
-                    variant="wander"
-                  />
+                  <MediaGalleryLoading tileSize={tileSize} />
                 )}
                 {gallery.hasNextPage ? (
                   <Suspense fallback={null}>

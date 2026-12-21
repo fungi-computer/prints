@@ -834,21 +834,13 @@ span.prints-reference-role {
 
 /* Fill the real scroll content, so an empty collection has a deliberate centre.
    Short windows still scroll rather than clipping the invitation's controls. */
-.prints-gallery-scroll:has(
-    [data-media-empty],
-    [data-media-failure],
-    [data-media-loading]
-  )
+.prints-gallery-scroll:has([data-media-empty], [data-media-failure])
   [data-media-scroll]
   > div {
   min-height: 100%;
   display: grid;
 }
-.prints-gallery-content:has(
-  [data-media-empty],
-  [data-media-failure],
-  [data-media-loading]
-) {
+.prints-gallery-content:has([data-media-empty], [data-media-failure]) {
   display: grid;
   align-content: safe center;
   justify-items: center;
@@ -874,11 +866,7 @@ span.prints-reference-role {
   flex-basis: 100%;
 }
 @container (max-width: 40rem) {
-  .prints-gallery-content:has(
-    [data-media-empty],
-    [data-media-failure],
-    [data-media-loading]
-  ) {
+  .prints-gallery-content:has([data-media-empty], [data-media-failure]) {
     padding: var(--spacing-lg) var(--spacing-sm);
   }
 }
@@ -1773,6 +1761,11 @@ span.prints-reference-role {
 .prints-viewer-side {
   min-width: 0;
 }
+/* The folded details and action rows keep their room while code and data load. */
+.prints-viewer-side[data-layout="stack"] {
+  min-block-size: 24rem;
+  flex-shrink: 0;
+}
 .prints-viewer-side[data-layout="side"] {
   flex: 0 0 min(23rem, 30%);
   min-height: 0;
@@ -1951,6 +1944,15 @@ span.prints-reference-role {
   padding: var(--spacing-xs);
   --caps-keycap-face: var(--color-base-100);
   --caps-keycap-justify: center;
+}
+/* Folded prompt, actions and four info rows reserve their loading slots. */
+.prints-viewer-panel[data-layout="stack"]
+  .prints-panel-card[aria-labelledby="prints-panel-prompt"] {
+  min-block-size: 12rem;
+}
+.prints-viewer-panel[data-layout="stack"]
+  .prints-panel-card[aria-labelledby="prints-panel-info"] {
+  min-block-size: 8rem;
 }
 .prints-panel-keys {
   display: flex;

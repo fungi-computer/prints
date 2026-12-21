@@ -1,6 +1,6 @@
 {
   "name": "@fungi.computer/prints",
-  "version": "0.28.29",
+  "version": "0.28.30",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p backend/tsconfig.json --noEmit",
     "lint": "eslint src backend test workbench .ladle --max-warnings=0",
@@ -10,12 +10,11 @@
   "dependencies": {
     "@fungi.computer/agar": "0.46.7",
     "@fungi.computer/cairn": "0.1.2",
-    "@fungi.computer/caps": "0.25.1",
+    "@fungi.computer/caps": "0.25.2",
     "@fungi.computer/computer-contract": "0.6.61",
-    "@fungi.computer/parakeet": "0.25.8",
+    "@fungi.computer/parakeet": "0.25.9",
     "@fungi.computer/sigils": "0.4.1",
     "@fungi.computer/whistle": "0.5.0",
-    "animejs": "4.5.0",
     "effect": "4.0.2",
     "lucide-react": "0.460.0",
     "masonic": "3.7.0",
@@ -27,16 +26,16 @@
     "@fungi.computer/gills": "0.4.2",
     "@pierre/trees": "1.0.0-beta.6",
     "@fungi.computer/agar-browser": "0.3.50",
-    "hono": "^4.13.5",
-    "unicorn-magic": "^0.3.0",
-    "http-proxy-agent": "^9.1.0",
-    "https-proxy-agent": "^9.1.0",
+    "@aws-sdk/client-bedrock-runtime": "^3.1127.0",
     "@fungi.computer/mycelium": "0.6.30",
-    "@octokit/webhooks-methods": "^6.0.0",
-    "@smithy/node-http-handler": "^4.12.1",
     "@modelcontextprotocol/client": "^2.0.0",
     "@modelcontextprotocol/server": "^2.0.0",
-    "@aws-sdk/client-bedrock-runtime": "^3.1127.0"
+    "@octokit/webhooks-methods": "^6.0.0",
+    "@smithy/node-http-handler": "^4.12.1",
+    "hono": "^4.13.5",
+    "http-proxy-agent": "^9.1.0",
+    "https-proxy-agent": "^9.1.0",
+    "unicorn-magic": "^0.3.0"
   },
   "devDependencies": {
     "@fungi.computer/puffball": "0.26.10",
@@ -54,7 +53,7 @@
     "vite": "8.2.2",
     "vite-plugin-singlefile": "2.3.3",
     "@cloudflare/workers-types": "5.20260828.1",
-    "@fungi.computer/oyster": "0.88.14",
+    "@fungi.computer/oyster": "0.88.15",
     "eslint": "10.9.1",
     "jsdom": "29.0.1",
     "@types/node": "24.13.3"
