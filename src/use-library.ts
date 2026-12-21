@@ -11,7 +11,7 @@ import type { LibraryView } from "./media-folder.js";
 import { galleryKeys, type GalleryEntry } from "./media-gallery-query.js";
 import type { DeleteFailure, FileDescription } from "./library-methods.js";
 import { notifyPrintsError } from "./prints-error-toast.js";
-import { reportMove } from "./library-select.js";
+import { reportMove } from "./library-move-report.js";
 import {
   folderCrumbs,
   folderOf,

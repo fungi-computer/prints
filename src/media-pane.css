@@ -20,7 +20,7 @@ body,
   font-family: var(--font-sans);
   background: var(--color-base-200);
   color: var(--color-base-content);
-  padding: var(--spacing-xs);
+  padding: 0 var(--spacing-xs) var(--spacing-xs);
   gap: var(--spacing-xs);
 }
 /* The dock is as tall as its content: the textarea's own cap (the person's
@@ -968,63 +968,15 @@ span.prints-reference-role {
 .prints-tree-view {
   height: 100%;
 }
-.prints-library-bar {
-  --caps-touch-target: var(--spacing-2xl);
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  padding-inline: var(--spacing-xs);
-  min-width: 0;
-  flex: none;
-}
-.prints-library-navigation {
-  display: flex;
-  align-items: center;
-  flex: 1;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-/* Rows stay at 32px: the library bar and the selection bar that replaces it. */
-.prints-library-bar,
 .prints-select-bar {
   min-height: 2rem;
   flex-wrap: nowrap;
 }
-.prints-library-bar {
-  max-height: 2rem;
-}
-/* The views sit flat in the row: no well, the selected one shows by its fill. */
-.prints-library-bar .prints-view-switch [role="tablist"] {
-  padding: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.prints-library-bar .prints-view-switch [role="tab"] {
-  min-height: 1.75rem;
-  padding-inline: var(--spacing-sm);
-  font-size: 0.8125rem;
-  box-shadow: none;
-}
-.prints-library-bar .prints-folders-button {
-  min-height: 1.75rem;
-  padding-block: 0;
-}
-.prints-view-switch.prints-view-switch,
-.prints-view-switch [role="tablist"] {
-  flex: none;
-  width: auto;
-}
-/* Selecting replaces the library bar in its own slot, so the wall never moves. */
+/* Selection actions precede the gallery in wide windows. */
 .prints-library-main[data-selecting] > .prints-select-bar {
   order: -1;
 }
-@container (min-width: 641px) {
-  .prints-library-main[data-selecting] > .prints-library-bar {
-    display: none;
-  }
-}
-/* Narrow: the library bar stays, and the selection bar sits above the composer. */
+/* Narrow: selection actions sit above the composer. */
 @container (max-width: 640px) {
   .prints-library-main[data-selecting] > .prints-select-bar {
     order: 99;
@@ -1055,73 +1007,6 @@ span.prints-reference-role {
 }
 .prints-select-spacer {
   flex: 1;
-}
-/* Breadcrumbs: the root and the open folder always show; a deep path puts the
-   middle behind the ellipsis menu, and the parent shows when the row has room. */
-.prints-crumbs {
-  flex: 1 1 0;
-  min-width: 0;
-  margin-inline-start: var(--spacing-xs);
-  font-size: 0.8125rem;
-}
-.prints-crumbs ol {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.prints-crumbs li {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  color: var(--stipe-fg-muted);
-}
-.prints-crumb-root,
-.prints-crumb-more,
-.prints-crumbs li > svg {
-  flex: none;
-}
-.prints-crumb-parent,
-.prints-crumb-middle {
-  flex: 0 1 auto;
-  min-width: 3rem;
-}
-.prints-crumb-current {
-  flex: 0 1 auto;
-  min-width: 2.5rem;
-}
-.prints-crumbs button,
-.prints-crumbs li > span {
-  min-width: 0;
-  max-width: 12rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.prints-crumbs button {
-  display: inline-flex;
-  align-items: center;
-  min-height: 1.75rem;
-  padding: 0 var(--spacing-xs);
-  border: 0;
-  border-radius: var(--radius-field);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-.prints-crumbs button:hover {
-  background: var(--color-base-200);
-  color: var(--color-base-content);
-}
-.prints-crumbs button:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
-}
-.prints-crumbs [aria-current="page"] {
-  padding: 0 var(--spacing-xs);
 }
 .prints-tile-mark {
   position: absolute;
@@ -1322,34 +1207,6 @@ span.prints-reference-role {
   }
 }
 
-/* Narrow: one 32px row holds Folders, the views and the path to the open folder. */
-@container (max-width: 640px) {
-  .prints-library-bar {
-    gap: var(--spacing-xs);
-    padding-inline: var(--spacing-xs);
-  }
-  /* Tabs size to their words, so the breadcrumbs keep the rest of the row. */
-  .prints-library-bar .prints-view-switch [role="tablist"] {
-    display: flex;
-  }
-  .prints-library-bar .prints-view-switch [role="tab"] {
-    flex: none;
-    min-width: 2rem;
-    padding-inline: var(--spacing-sm);
-  }
-  .prints-library-bar {
-    padding-inline-end: var(--spacing-sm);
-  }
-  .prints-library-bar .prints-folders-button {
-    flex: none;
-    min-width: 2rem;
-  }
-  .prints-library-bar .prints-crumbs {
-    min-width: 6rem;
-    margin-inline-start: 0;
-  }
-}
-
 /* Reference labels and the inline mention tokens that name them in a prompt. */
 .prints-reference-label {
   align-self: center;
@@ -1409,21 +1266,10 @@ span.prints-reference-role {
 /* Touch targets grow outside the compact library row, which supplies its own
    32px target token. */
 @media (pointer: coarse) {
-  .prints-library-bar,
   .prints-select-bar {
     min-height: var(--caps-touch-target, 2.75rem);
     max-height: none;
   }
-  .prints-crumbs button {
-    min-width: var(--caps-touch-target, 2.75rem);
-    min-height: var(--caps-touch-target, 2.75rem);
-    justify-content: center;
-  }
-  .prints-library-bar .prints-folders-button {
-    min-width: var(--caps-touch-target, 2.75rem);
-    min-height: var(--caps-touch-target, 2.75rem);
-  }
-  .prints-library-bar .prints-view-switch [role="tab"],
   .prints-select-bar .caps-button,
   .prints-select-bar .prints-select-done {
     min-width: var(--caps-touch-target, 2.75rem);
@@ -1687,46 +1533,6 @@ span.prints-reference-role {
   }
 }
 
-/* Controls share the library row; Caps owns their presentation and focus. */
-.prints-gallery-toolbar {
-  margin-inline-start: auto;
-  display: flex;
-  align-items: center;
-  flex: none;
-  min-height: 2rem;
-  max-height: 2rem;
-}
-.prints-gallery-toolbar-controls {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-}
-.prints-size-control {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-.prints-gallery-toolbar .prints-toolbar-select {
-  height: 1.5rem;
-  min-height: 1.5rem;
-  padding-block: 0;
-  font-size: 0.75rem;
-}
-.prints-gallery-toolbar .caps-select-shell {
-  width: auto;
-}
-.prints-gallery-toolbar .prints-toolbar-menu {
-  display: none;
-}
-@container (max-width: 640px) {
-  .prints-gallery-toolbar .caps-select-shell {
-    display: none;
-  }
-  .prints-gallery-toolbar .prints-toolbar-menu {
-    display: inline-flex;
-  }
-}
 [data-media-sentinel] {
   height: 1px;
 }

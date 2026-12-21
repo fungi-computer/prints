@@ -13,7 +13,11 @@ import {
   type MediaConnection,
 } from "./media-gallery.js";
 import { useMediaGeneration } from "./media-generation.js";
-import { APP_NAVIGATION_TITLE_MAX, type AppRoot } from "@fungi.computer/agar";
+import {
+  APP_NAVIGATION_CRUMBS_MAX,
+  APP_NAVIGATION_LABEL_MAX,
+  type AppRoot,
+} from "@fungi.computer/agar";
 import {
   AudioLines,
   ChevronDown,
@@ -56,8 +60,8 @@ import {
   ComposerResizeHandle,
   useComposerLayout,
 } from "./media-composer-size.js";
-import { LibraryBar } from "./library-select.js";
-import { libraryRailFrom, isBareLibrary } from "./library-view.js";
+import { useGalleryControls } from "./gallery-controls.js";
+import { libraryRailFrom } from "./library-view.js";
 import { usePaneWidth } from "./use-pane-width.js";
 import { useLibrary } from "./use-library.js";
 import { folderStatusItem } from "./folder-status.js";
@@ -258,11 +262,6 @@ const PrintsFolderDialog = lazy(async () => {
 const GallerySentinel = lazy(async () => {
   const module = await import("./gallery-sentinel.js");
   return { default: module.GallerySentinel };
-});
-
-const GalleryToolbar = lazy(async () => {
-  const module = await import("./gallery-toolbar.js");
-  return { default: module.GalleryToolbar };
 });
 
 const ViewerPanel = lazy(async () => {
@@ -1525,31 +1524,73 @@ export function MediaPane({
   const [foldersOpen, setFoldersOpen] = useState(false);
   const [railOpen, setRailOpen] = useState(true);
   const paneWidth = usePaneWidth(pane);
-  const railVisible =
-    libraryVisible && railOpen && paneWidth >= libraryRailFrom;
   // Nothing to select in an empty library; Select lives in the window header.
   const selectable =
     library.selecting ||
     gallery.entries.length > 0 ||
     galleryMedia.gallery.folders.length > 0;
-  // A library with no prints and no folders has nothing to switch between or
-  // open: the bar would only push the invitation down.
-  const bareLibrary = isBareLibrary({
-    selectable,
-    atFolderRoot: folder.view.kind === "folder" && !library.up,
-    loading: loading || gallery.loading || folder.pending,
-    failed: Boolean(gallery.error),
-  });
+  // The host owns the only view row. Keep folder paths in its bounded trail;
+  // every ancestor remains reachable through the Collections tree.
+  const path =
+    folder.view.kind === "folder" && folder.view.folder !== undefined
+      ? library.crumbs
+      : [];
+  const headerPath =
+    path.length > APP_NAVIGATION_CRUMBS_MAX
+      ? [path[0], ...path.slice(1 - APP_NAVIGATION_CRUMBS_MAX)]
+      : path;
   useHostNavigation(libraryVisible ? connection.app.window.navigation : null, {
     canGoBack: library.history.canGoBack,
     canGoForward: library.history.canGoForward,
-    title: library.title.slice(0, APP_NAVIGATION_TITLE_MAX),
-    crumbs: [],
-    primary: selectable
-      ? [{ id: "select", label: "Select", variant: "outline" }]
-      : [],
+    views: [
+      { id: "folder", label: "Collections" },
+      { id: "all", label: "All" },
+      { id: "favorites", label: "Favorites" },
+    ],
+    view: folder.view.kind,
+    onView: (id) => {
+      if (id === "all" || id === "favorites")
+        library.history.open({ kind: id });
+      else if (id === "folder")
+        library.history.open({ kind: "folder", folder: library.lastFolder });
+    },
+    crumbs: headerPath.map((crumb, index) => ({
+      id: `folder-${String(index)}`,
+      label: crumb.label.slice(0, APP_NAVIGATION_LABEL_MAX),
+    })),
+    onCrumb: (id) => {
+      const crumb = headerPath.find(
+        (_crumb, index) => `folder-${String(index)}` === id,
+      );
+      if (crumb)
+        library.history.open({
+          kind: "folder",
+          folder: crumb.id === "" ? undefined : crumb.id,
+        });
+    },
+    primary: [
+      {
+        id: "collections",
+        label: "Collections",
+        icon: "folder",
+        variant: "ghost",
+        hint:
+          paneWidth >= libraryRailFrom
+            ? railOpen
+              ? "Hide collections"
+              : "Show collections"
+            : "Open collections",
+      },
+      ...(selectable
+        ? [{ id: "select", label: "Select", variant: "outline" as const }]
+        : []),
+    ],
     onAction: (id) => {
       if (id === "select") library.setSelecting(!library.selecting);
+      else if (id === "collections") {
+        if (paneWidth >= libraryRailFrom) setRailOpen((open) => !open);
+        else setFoldersOpen(true);
+      }
     },
     onBack: library.history.back,
     onForward: library.history.forward,
@@ -2261,6 +2302,18 @@ export function MediaPane({
           : image.file.name,
       ),
   ]).size;
+  const galleryControls = useGalleryControls({
+    app: connection?.app ?? null,
+    computerId: folder.computerId,
+    tileSize,
+    onTileSize: setTileSize,
+    sort,
+    onSort: setSort,
+    show,
+    onShow: setShow,
+  });
+  const galleryControlsShown =
+    libraryVisible && !library.selecting && toolbarShown;
   const activityItem = activityStatusItem(
     visibleNotices,
     activity,
@@ -2278,6 +2331,7 @@ export function MediaPane({
           ]
         : []),
       ...(activityItem === null ? [] : [activityItem]),
+      ...(galleryControlsShown ? galleryControls.items : []),
       ...(canBrowse
         ? [
             {
@@ -2289,6 +2343,7 @@ export function MediaPane({
         : []),
     ],
     (action) => {
+      if (galleryControlsShown && galleryControls.activate(action)) return true;
       if (action.itemId === "activity") {
         // The tray opens above the key the person used in the window's bar.
         setActivityInset(action.anchor?.start);
@@ -2521,38 +2576,6 @@ export function MediaPane({
         >
           {libraryVisible ? (
             <>
-              {bareLibrary && !toolbarShown ? null : (
-                <LibraryBar
-                  view={folder.view}
-                  lastFolder={library.lastFolder}
-                  onOpen={library.history.open}
-                  onFolders={() => {
-                    if (paneWidth >= libraryRailFrom)
-                      setRailOpen((open) => !open);
-                    else setFoldersOpen(true);
-                  }}
-                  foldersOpen={
-                    paneWidth >= libraryRailFrom ? railOpen : foldersOpen
-                  }
-                  railVisible={railVisible}
-                  crumbs={library.crumbs}
-                >
-                  {!library.selecting && toolbarShown ? (
-                    <Suspense fallback={null}>
-                      <GalleryToolbar
-                        app={connection.app}
-                        computerId={folder.computerId}
-                        tileSize={tileSize}
-                        onTileSize={setTileSize}
-                        sort={sort}
-                        onSort={setSort}
-                        show={show}
-                        onShow={setShow}
-                      />
-                    </Suspense>
-                  ) : null}
-                </LibraryBar>
-              )}
               {library.selecting ? (
                 <Suspense
                   fallback={
