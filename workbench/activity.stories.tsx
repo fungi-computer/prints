@@ -6,6 +6,7 @@ import { MediaPane } from "../src/MediaPane.js";
 import { createPrintsFixture, type CaptureOptions } from "./fixtures.js";
 import { fixtureNotices } from "./notice-store.js";
 import { useWorkbenchStatusBar } from "./status-bar.fixture.js";
+import { useWorkbenchWindowHeader } from "./window-header.fixture.js";
 import "../src/media.css";
 import "./workbench.css";
 export default { title: "Activity" } satisfies StoryDefault;
@@ -18,6 +19,7 @@ function ActivityWorkbench({
 }) {
   const [billingOpen, setBillingOpen] = useState(false);
   const [setupOpens, setSetupOpens] = useState(0);
+  const header = useWorkbenchWindowHeader();
   const statusBar = useWorkbenchStatusBar();
   const [client] = useState(createQueryClient);
   useEffect(
@@ -31,6 +33,7 @@ function ActivityWorkbench({
       ...opt,
       noticeStore: fixtureNotices,
       status: statusBar.status,
+      navigation: header.navigation,
       openSetup:
         opt.openSetup ??
         (() => {
@@ -53,6 +56,7 @@ function ActivityWorkbench({
       {billingOpen ? (
         <output aria-label="Workbench host action">Billing opened</output>
       ) : null}
+      <header.Header />
       <div className="prints-study-surface">
         <QueryClientProvider client={client}>
           <MediaPane connection={connection} />

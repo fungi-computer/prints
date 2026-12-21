@@ -1,91 +1,12 @@
 import { reportCatchFailure } from "./log-event.js";
 import { failureCause } from "@fungi.computer/agar/errors";
 import type { AppRoot } from "@fungi.computer/agar";
-import { IconButton } from "@fungi.computer/caps/components/icon-button";
-import type { ReactNode } from "react";
 import { toast } from "@fungi.computer/caps/components/toaster";
-import { FolderTree } from "lucide-react";
 import { notifyPrintsError } from "./prints-error-toast.js";
-import {
-  Tabs,
-  TabsList,
-  TabsTrigger,
-} from "@fungi.computer/caps/components/tabs";
-import type { LibraryView } from "./media-folder.js";
 import type { MoveOutcome } from "./library-methods.js";
-import { folderOf, type RelativeFolder } from "./library-view.js";
-import type { Crumb } from "./library-crumb-parts.js";
-import { LibraryCrumbs } from "./library-crumbs.js";
+import { folderOf } from "./library-view.js";
 
 const TOASTER = "prints-generation-notices";
-
-/**
- * One library row: gallery controls, with navigation when the sidebar is hidden.
- * A narrow pane scrolls the path rather than wrapping the row.
- */
-export function LibraryBar({
-  view,
-  lastFolder,
-  onOpen,
-  onFolders,
-  crumbs,
-  foldersOpen,
-  railVisible,
-  children,
-}: Readonly<{
-  view: LibraryView;
-  lastFolder: RelativeFolder | undefined;
-  onOpen: (view: LibraryView) => void;
-  onFolders: () => void;
-  /** The library root, then each folder down to the open one; shown in a folder view only. */
-  crumbs: readonly Crumb[];
-  foldersOpen: boolean;
-  railVisible: boolean;
-  children?: ReactNode;
-}>): React.JSX.Element {
-  return (
-    <div className="prints-library-bar">
-      <IconButton
-        className="prints-folders-button"
-        size="sm"
-        iconSize="sm"
-        aria-label="Collections"
-        aria-expanded={foldersOpen}
-        title="Collections"
-        icon={<FolderTree size={16} />}
-        onClick={onFolders}
-      />
-      {railVisible ? null : (
-        <div className="prints-library-navigation">
-          <Tabs
-            className="prints-view-switch"
-            value={view.kind}
-            onValueChange={(value) => {
-              if (value === "all" || value === "favorites")
-                onOpen({ kind: value });
-              else onOpen({ kind: "folder", folder: lastFolder });
-            }}
-          >
-            <TabsList variant="segmented" aria-label="View">
-              <TabsTrigger value="folder">Collections</TabsTrigger>
-              <TabsTrigger value="all">All</TabsTrigger>
-              <TabsTrigger value="favorites">Favorites</TabsTrigger>
-            </TabsList>
-          </Tabs>
-          {view.kind === "folder" && view.folder !== undefined ? (
-            <LibraryCrumbs
-              crumbs={crumbs}
-              onOpen={(folder) => {
-                onOpen({ kind: "folder", folder });
-              }}
-            />
-          ) : null}
-        </div>
-      )}
-      {children}
-    </div>
-  );
-}
 
 const refusalText = {
   conflict: "a file or collection with that name is already there",

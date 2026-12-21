@@ -93,6 +93,15 @@ export function useWorkbenchWindowHeader() {
                 },
               }
             : {})}
+          {...(current.views === undefined || current.view === undefined
+            ? {}
+            : {
+                views: current.views,
+                view: current.view,
+                onView: (viewId: string) => {
+                  void activate?.({ kind: "view", viewId });
+                },
+              })}
           onCrumb={(crumbId, siblingId) => {
             void activate?.(
               siblingId === undefined

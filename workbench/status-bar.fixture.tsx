@@ -5,16 +5,13 @@ import type {
 } from "@fungi.computer/agar";
 import {
   AppStatusBar,
-  AppStatusItem as StatusReadout,
+  AppStatusControl,
 } from "@fungi.computer/caps/blocks/app-status-bar";
-import { Button } from "@fungi.computer/caps/components/button";
-import { CountBadge } from "@fungi.computer/caps/components/count-badge";
-import { Status } from "@fungi.computer/caps/components/status";
 import { useState, type ReactNode } from "react";
 
 /**
  * A stand-in for the shell's window status bar in standalone stories: it
- * draws the App's declared text and button items and returns their clicks.
+ * draws the App's declared footer items and returns their clicks.
  */
 export function useWorkbenchStatusBar(note?: ReactNode) {
   const [items, setItems] = useState<readonly AppStatusItem[]>([]);
@@ -32,42 +29,24 @@ export function useWorkbenchStatusBar(note?: ReactNode) {
         };
       },
     };
-    return { status, act: (itemId: string) => handler?.({ itemId }) };
+    return {
+      status,
+      act: (itemId: string, optionId?: string) =>
+        handler?.(optionId === undefined ? { itemId } : { itemId, optionId }),
+    };
   });
   const bar = (
     <AppStatusBar aria-label="Workbench window status">
-      {items.map((item) =>
-        item.kind === "button" ? (
-          <Button
-            key={item.id}
-            size="xs"
-            variant="ghost"
-            title={item.title}
-            data-status-item={item.id}
-            {...(item.expanded === undefined
-              ? {}
-              : { "aria-expanded": item.expanded })}
-            onClick={() => {
-              void channel.act(item.id);
-            }}
-          >
-            {item.tone !== undefined || item.busy === true ? (
-              <Status
-                size="compact"
-                aria-hidden="true"
-                tone={item.tone ?? "accent"}
-                motion={item.busy === true ? "pulse" : "none"}
-              />
-            ) : null}
-            {item.text}
-            {item.count !== undefined && item.count > 0 ? (
-              <CountBadge count={item.count} />
-            ) : null}
-          </Button>
-        ) : (
-          <StatusReadout key={item.id}>{item.text}</StatusReadout>
-        ),
-      )}
+      {items.map((item) => (
+        <AppStatusControl
+          key={item.id}
+          item={item}
+          container={document.body}
+          onUse={(_key, optionId) => {
+            void channel.act(item.id, optionId);
+          }}
+        />
+      ))}
       {note}
     </AppStatusBar>
   );

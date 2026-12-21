@@ -1,5 +1,27 @@
 # @fungi.computer/prints
 
+## 0.28.33
+
+### Patch Changes
+
+- Changes since 0.28.32:
+
+  - fix(caps): preserve touch targets in compact headers
+  - fix(prints): move library controls into window chrome
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.4.0
+  - @fungi.computer/agar@0.47.0
+  - @fungi.computer/caps@0.26.0
+  - @fungi.computer/parakeet@0.25.12
+  - @fungi.computer/whistle@0.6.0
+  - @fungi.computer/darkroom@0.14.31
+  - @fungi.computer/computer-contract@0.6.63
+
 ## 0.28.32
 
 ### Patch Changes
