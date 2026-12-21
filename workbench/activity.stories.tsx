@@ -96,22 +96,31 @@ export const ModelsError = () => (
 export const GenerateError = () => (
   <ActivityWorkbench opt={{ fail: "error" }} />
 );
+// Failure evidence needs the settled response; loading stories own the delay.
 export const GenerateProviderTimeout = () => (
-  <ActivityWorkbench opt={{ fail: "provider-timeout" }} />
+  <ActivityWorkbench opt={{ fail: "provider-timeout", generationDelayMs: 0 }} />
 );
 export const GenerateUnreported = () => (
-  <ActivityWorkbench opt={{ fail: "provider-unreported" }} />
+  <ActivityWorkbench
+    opt={{ fail: "provider-unreported", generationDelayMs: 0 }}
+  />
 );
 export const GenerateRefused = () => (
-  <ActivityWorkbench opt={{ fail: "refused" }} />
+  <ActivityWorkbench opt={{ fail: "refused", generationDelayMs: 0 }} />
 );
 export const GenerateReferenceRefused = () => (
   <ActivityWorkbench
-    opt={{ fail: "reference-refused", referenceSource: "file" }}
+    opt={{
+      fail: "reference-refused",
+      referenceSource: "file",
+      generationDelayMs: 0,
+    }}
   />
 );
 export const GenerateVideoInterrupted = () => (
-  <ActivityWorkbench opt={{ fail: "video-interrupted" }} />
+  <ActivityWorkbench
+    opt={{ fail: "video-interrupted", generationDelayMs: 0 }}
+  />
 );
 export const GenerateTimeout = () => (
   <ActivityWorkbench opt={{ fail: "timeout" }} />

@@ -33,7 +33,7 @@ export function PrintDownloadButton({
   source: GallerySource;
   app: AppRoot | null;
   /**
-   * "key" is the Download keycap, "icon" the same key without its word.
+   * "key" is the Download keycap, "icon" a compact toolbar button.
    * "menu" puts Download first in a "More" menu, followed by `menuItems`;
    * preparation still starts on mount.
    */
@@ -165,10 +165,21 @@ export function PrintDownloadButton({
             {menuItems}
           </DropdownMenuContent>
         </DropdownMenu>
+      ) : presentation === "icon" ? (
+        <IconButton
+          size="xs"
+          iconSize="sm"
+          aria-label="Download"
+          title={title}
+          disabled={disabled}
+          aria-busy={preparing || download.isPending}
+          icon={<Download />}
+          onClick={startDownload}
+        />
       ) : (
         <KeycapButton
           type="button"
-          label={presentation === "icon" ? null : "Download"}
+          label="Download"
           aria-label="Download"
           title={title}
           disabled={disabled}

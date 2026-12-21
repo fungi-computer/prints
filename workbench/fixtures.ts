@@ -1135,7 +1135,7 @@ export function createPrintsFixture(
     call: (method, input) =>
       isMemberMethod(method)
         ? memberMethod(method, input)
-        : scenario === "library" &&
+        : (scenario === "library" || scenario === "viewer-images") &&
             [
               "describeFiles",
               "listCollections",

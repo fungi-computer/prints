@@ -1,4 +1,6 @@
 .prints-study {
+  /* A real App iframe isolates its host header from document-body portals. */
+  isolation: isolate;
   height: 100dvh;
   min-height: 360px;
   display: flex;

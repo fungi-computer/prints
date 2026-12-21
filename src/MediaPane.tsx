@@ -4,7 +4,7 @@ import {
   useGenerationDraft,
   type GenerationDraftActions,
 } from "./generation-draft.js";
-import { isVideoPath } from "./local-images.js";
+import { isVideoPath, mediaKindLabel } from "./local-images.js";
 import { usePrintNavigation } from "./print-navigation.js";
 import {
   galleryImageKey,
@@ -34,6 +34,7 @@ import {
   X,
 } from "lucide-react";
 
+import { Loader } from "@fungi.computer/caps/components/loader";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
 import { Button } from "@fungi.computer/caps/components/button";
 import { KeycapButton } from "@fungi.computer/caps/components/keycap";
@@ -262,11 +263,6 @@ const PrintsFolderDialog = lazy(async () => {
 const GallerySentinel = lazy(async () => {
   const module = await import("./gallery-sentinel.js");
   return { default: module.GallerySentinel };
-});
-
-const ViewerPanel = lazy(async () => {
-  const module = await import("./print-viewer-panel.js");
-  return { default: module.ViewerPanel };
 });
 
 const PrintInfoDrawer = lazy(async () => {
@@ -2448,7 +2444,7 @@ export function MediaPane({
   const renderPrintInfo = (
     preview: GalleryImage,
     onClose: () => void,
-    download?: ReactNode,
+    surface: "gallery" | "viewer",
   ) => {
     const renderOriginal = (image: GalleryImage) => (
       <PrintInfoDrawer
@@ -2481,14 +2477,33 @@ export function MediaPane({
             if (viewerKey !== null) closeViewer(galleryImageKey(image));
           },
         }}
-        download={download}
-        library={libraryActionsFor(image)}
+        download={surface === "viewer" ? null : undefined}
+        library={surface === "gallery" ? libraryActionsFor(image) : undefined}
+        collection={libraryActionsFor(image)?.collection}
         onIterate={(action, lineage) => iteratePrint(image, action, lineage)}
         onClose={onClose}
       />
     );
     return (
-      <Suspense fallback={null}>
+      <Suspense
+        fallback={
+          <div className="prints-info-drawer">
+            <div
+              className="prints-info-scroll"
+              role="region"
+              aria-label={`${mediaKindLabel(preview.file.name)} information`}
+            >
+              <IconButton
+                aria-label="Close image information"
+                title="Close image information"
+                icon={<X />}
+                onClick={onClose}
+              />
+              <Loader label="Loading print details" variant="bloom" />
+            </div>
+          </div>
+        }
+      >
         <OriginalPrint key={preview.url} image={preview} onClose={onClose}>
           {renderOriginal}
         </OriginalPrint>
@@ -2831,9 +2846,13 @@ export function MediaPane({
             (infoImage.source.kind === "local" ||
               (infoImage.source.connection === connection &&
                 infoImage.source.computerId === folder.computerId))
-              ? renderPrintInfo(infoImage, () => {
-                  setInfoImage(null);
-                })
+              ? renderPrintInfo(
+                  infoImage,
+                  () => {
+                    setInfoImage(null);
+                  },
+                  "gallery",
+                )
               : null}
           </div>
         </div>
@@ -2908,25 +2927,9 @@ export function MediaPane({
             onNavigate={setViewerKey}
             onClose={closeViewer}
             renderInfo={(image, onClose) =>
-              renderPrintInfo(image, onClose, null)
+              renderPrintInfo(image, onClose, "viewer")
             }
-            renderPanel={(image, placement) => (
-              <Suspense fallback={null}>
-                <ViewerPanel
-                  key={image.url}
-                  image={image}
-                  app={connection?.app ?? null}
-                  models={models}
-                  canAnimate={animateModelFor(models) !== undefined}
-                  library={libraryActionsFor(image)}
-                  download={placement.download}
-                  layout={placement.layout}
-                  onIterate={(action, lineage) =>
-                    iteratePrint(image, action, lineage)
-                  }
-                />
-              </Suspense>
-            )}
+            libraryFor={libraryActionsFor}
           />
         </Suspense>
       ) : null}

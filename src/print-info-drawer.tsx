@@ -7,12 +7,20 @@ import {
   type ReactNode,
 } from "react";
 import type { AppRoot } from "@fungi.computer/agar";
+import {
+  appFailureToError,
+  reportFailureAt,
+} from "@fungi.computer/agar/failure";
+import { typedFailureMessage } from "@fungi.computer/agar/errors";
 import { useQuery } from "@tanstack/react-query";
 import { lineageOf, useOutputDetails } from "./print-output-details.js";
 import { printStyleQuery } from "./media-queries.js";
 import { reportCatchFailure } from "./log-event.js";
 import { notifyPrintsError } from "./prints-error-toast.js";
+import { toast } from "@fungi.computer/caps/components/toaster";
 import { KeycapButton } from "@fungi.computer/caps/components/keycap";
+import { Skeleton } from "@fungi.computer/caps/components/skeleton";
+import { readFailureMessage } from "./read-deadline.js";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
 import { Surface } from "@fungi.computer/caps/components/surface";
 import { DataList, DataRow } from "@fungi.computer/caps/components/data-list";
@@ -127,16 +135,69 @@ function PromptText({
 }) {
   const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
+  const copyButton = useRef<HTMLButtonElement>(null);
+  const copyReset = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  const copyAttempt = useRef<object | null>(null);
+  const currentPrompt = useRef(prompt);
+  currentPrompt.current = prompt;
+  useEffect(
+    () => () => {
+      copyAttempt.current = null;
+      clearTimeout(copyReset.current);
+      toast.dismiss("prints-copy-prompt");
+    },
+    [],
+  );
   const long = prompt.length > promptFoldCharacters;
   const copy = async () => {
+    const button = copyButton.current;
+    if (!button?.isConnected || currentPrompt.current !== prompt) return;
+    const attempt = {};
+    copyAttempt.current = attempt;
+    clearTimeout(copyReset.current);
+    const isCurrent = () =>
+      copyAttempt.current === attempt &&
+      button.isConnected &&
+      currentPrompt.current === prompt;
+    const pageNavigator: Partial<Navigator> = navigator;
+    const clipboard = pageNavigator.clipboard;
     try {
-      await navigator.clipboard.writeText(prompt);
+      if (!clipboard)
+        throw new DOMException("Clipboard unavailable", "NotSupportedError");
+      await clipboard.writeText(prompt);
+      if (!isCurrent()) return;
+      toast.dismiss("prints-copy-prompt");
       setCopied(true);
-      setTimeout(() => {
+      clearTimeout(copyReset.current);
+      copyReset.current = setTimeout(() => {
         setCopied(false);
       }, 1_500);
     } catch (cause) {
-      reportCatchFailure("copy-print-prompt", cause);
+      if (!isCurrent()) return;
+      const knownMessage =
+        cause instanceof DOMException && cause.name === "NotAllowedError"
+          ? "The browser did not allow clipboard access. Check this site's clipboard permission."
+          : cause instanceof DOMException && cause.name === "SecurityError"
+            ? "The browser blocked clipboard access on this page."
+            : clipboard === undefined
+              ? "This browser does not offer clipboard access on this page."
+              : null;
+      const message =
+        knownMessage ??
+        typedFailureMessage(
+          "The browser could not copy the prompt",
+          appFailureToError(reportFailureAt(null, cause, "prints.clipboard")),
+        );
+      if (knownMessage !== null) reportCatchFailure("copy-print-prompt", cause);
+      if (!isCurrent()) return;
+      notifyPrintsError(message, "prints-copy-prompt", {
+        label: "Retry",
+        onClick: () => {
+          if (isCurrent()) void copy();
+        },
+      });
     }
   };
   return (
@@ -152,6 +213,7 @@ function PromptText({
       <span className="prints-info-prompt-tools">
         <button
           type="button"
+          ref={copyButton}
           className="prints-info-link"
           onClick={() => {
             void copy();
@@ -201,6 +263,7 @@ export function PrintInfoDrawer({
   onIterate,
   operations,
   library,
+  collection,
   onClose,
 }: {
   image: GalleryImage;
@@ -223,6 +286,7 @@ export function PrintInfoDrawer({
     onToggleFavorite: () => void;
     onMove: (() => void) | undefined;
   }>;
+  collection?: string;
   onClose: () => void;
 }) {
   const refuse = (refusal: string | null) => {
@@ -235,7 +299,15 @@ export function PrintInfoDrawer({
       image.source.kind === "computer" ? image.source.path : null,
     ),
   );
-  const details = useOutputDetails(image, app).data;
+  const detailsRead = useOutputDetails(image, app);
+  const details = detailsRead.data;
+  useEffect(() => {
+    if (detailsRead.error)
+      notifyPrintsError(
+        readFailureMessage(detailsRead.error),
+        `prints-details:${image.url}`,
+      );
+  }, [detailsRead.error, image.url]);
   const lineage = details
     ? lineageOf(
         details,
@@ -401,6 +473,27 @@ export function PrintInfoDrawer({
                   }),
                 )}
               />
+            </Fact>
+          ) : null}
+          {!details ? (
+            <Fact icon={MessageSquareText} label="Prompt">
+              {detailsRead.isLoading ? (
+                <span
+                  className="flex flex-col gap-xs"
+                  role="status"
+                  aria-label="Loading print details"
+                >
+                  <Skeleton className="block h-4 w-full motion-reduce:animate-none" />
+                  <Skeleton className="block h-4 w-3/4 motion-reduce:animate-none" />
+                </span>
+              ) : (
+                <span>No recorded prompt is available for this file.</span>
+              )}
+            </Fact>
+          ) : null}
+          {collection ? (
+            <Fact icon={FolderInput} label="Collection">
+              {collection}
             </Fact>
           ) : null}
           {details ? (

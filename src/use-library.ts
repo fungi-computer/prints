@@ -1,4 +1,5 @@
-import { failureCause } from "@fungi.computer/agar/errors";
+import { failureCause, typedFailureMessage } from "@fungi.computer/agar/errors";
+import { appErrorData, appFailureToError } from "@fungi.computer/agar/failure";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import type { AppRoot } from "@fungi.computer/agar";
@@ -130,9 +131,20 @@ export function useLibrary({
     >(),
   );
   const nextDelete = useRef(0);
-  const [newFolder, setNewFolder] = useState<{
+  const [newFolder, updateNewFolder] = useState<{
     parent: RelativeFolder | undefined;
   } | null>(null);
+  const folderDecision = useRef<object>({});
+  const setNewFolder = useCallback((next: typeof newFolder) => {
+    folderDecision.current = {};
+    updateNewFolder(next);
+  }, []);
+  useEffect(
+    () => () => {
+      folderDecision.current = {};
+    },
+    [app, destination],
+  );
   const [favorites, setFavorites] = useState<
     ReadonlyMap<string, { favorite: boolean; request: number }>
   >(new Map());
@@ -422,14 +434,22 @@ export function useLibrary({
         return "Use a single name, without slashes.";
       const folder = parent === undefined ? trimmed : `${parent}/${trimmed}`;
       if (!isRelativeFolder(folder)) return "That collection name is too long.";
+      const decision = folderDecision.current;
+      const computerId = app.context.get().computerId;
+      const isCurrent = () =>
+        folderDecision.current === decision &&
+        app.context.get().computerId === computerId;
       try {
         await app.capabilities
           .require(computerWriteFile)
           .mkdir({ path: joinFolder(destination, folder) });
       } catch (cause) {
-        reportCatchFailure("prints-new-folder", cause);
-        return "Couldn't create the collection. Check Computer write access.";
+        return typedFailureMessage(
+          "The collection could not be created",
+          appFailureToError(appErrorData(cause)),
+        );
       }
+      if (!isCurrent()) return null;
       refresh();
       history.open({ kind: "folder", folder });
       return null;

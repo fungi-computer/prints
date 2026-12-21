@@ -1,5 +1,28 @@
 # @fungi.computer/prints
 
+## 0.28.34
+
+### Patch Changes
+
+- Changes since 0.28.33:
+
+  - fix(prints): run journey proofs with separate deadlines
+  - fix(prints): report fullscreen failures at the catch boundary
+  - fix(prints): give images more room in the viewer
+  - fix(prints): report collection defects once
+  - fix(prints): explain collection and clipboard failures
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.48.0
+  - @fungi.computer/caps@0.27.0
+  - @fungi.computer/whistle@0.6.1
+  - @fungi.computer/agar-browser@0.4.1
+  - @fungi.computer/darkroom@0.14.32
+  - @fungi.computer/parakeet@0.25.13
+  - @fungi.computer/computer-contract@0.6.64
+
 ## 0.28.33
 
 ### Patch Changes
