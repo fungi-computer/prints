@@ -27,16 +27,16 @@
     "@fungi.computer/gills": "0.4.2",
     "@pierre/trees": "1.0.0-beta.6",
     "@fungi.computer/agar-browser": "0.3.50",
-    "hono": "^4.13.5",
-    "unicorn-magic": "^0.3.0",
-    "http-proxy-agent": "^9.1.0",
-    "https-proxy-agent": "^9.1.0",
+    "@aws-sdk/client-bedrock-runtime": "^3.1127.0",
     "@fungi.computer/mycelium": "0.6.30",
-    "@octokit/webhooks-methods": "^6.0.0",
-    "@smithy/node-http-handler": "^4.12.1",
     "@modelcontextprotocol/client": "^2.0.0",
     "@modelcontextprotocol/server": "^2.0.0",
-    "@aws-sdk/client-bedrock-runtime": "^3.1127.0"
+    "@octokit/webhooks-methods": "^6.0.0",
+    "@smithy/node-http-handler": "^4.12.1",
+    "hono": "^4.13.5",
+    "http-proxy-agent": "^9.1.0",
+    "https-proxy-agent": "^9.1.0",
+    "unicorn-magic": "^0.3.0"
   },
   "devDependencies": {
     "@fungi.computer/puffball": "0.26.10",
@@ -54,7 +54,7 @@
     "vite": "8.2.2",
     "vite-plugin-singlefile": "2.3.3",
     "@cloudflare/workers-types": "5.20260828.1",
-    "@fungi.computer/oyster": "0.88.10",
+    "@fungi.computer/oyster": "0.88.11",
     "eslint": "10.9.1",
     "jsdom": "29.0.1",
     "@types/node": "24.13.3"
