@@ -38,11 +38,23 @@ export type GallerySource =
 
 export type GalleryImage = LocalImage & { source: GallerySource };
 
+function sourceKey(source: GallerySource): string {
+  return source.kind === "computer"
+    ? `${source.computerId}:${source.path}`
+    : source.file.name;
+}
+function sameSource(a: GallerySource, b: GallerySource): boolean {
+  return (
+    sourceKey(a) === sourceKey(b) &&
+    a.kind === b.kind &&
+    (a.kind === "local" ||
+      (b.kind === "computer" && a.connection === b.connection))
+  );
+}
+
 /** Gallery identity survives replacement of the file bytes and blob URL. */
 export function galleryImageKey(image: GalleryImage): string {
-  return image.source.kind === "computer"
-    ? `${image.source.computerId}:${image.source.path}`
-    : image.file.name;
+  return sourceKey(image.source);
 }
 
 /** Editing is an explicit viewer action, not a side effect of selecting a tile. */
@@ -182,6 +194,24 @@ export function useGalleryMedia(
     canRead,
     canBrowse,
   ]);
+  // Decoded bytes may finish later than a navigation. Publish only this view's
+  // identities immediately, while same-view refreshes keep their current image.
+  const sourcesByKey = useMemo(
+    () => new Map(galleryFiles.map((source) => [sourceKey(source), source])),
+    [galleryFiles],
+  );
+  const currentImages = useMemo(
+    () =>
+      images.filter((image) => {
+        const source = sourcesByKey.get(sourceKey(image.source));
+        return source !== undefined && sameSource(source, image.source);
+      }),
+    [images, sourcesByKey],
+  );
+  const lastImages = useRef(new Map<string, GalleryImage>());
+  lastImages.current = new Map(
+    currentImages.map((image) => [sourceKey(image.source), image]),
+  );
   const invalidateReads = useCallback(() => {
     readGeneration.current += 1;
     for (const reader of reads.current) reader.abort();
@@ -357,6 +387,11 @@ export function useGalleryMedia(
         ownedUrls.current.add(url);
         return { source, file: source.file, url };
       });
+    selected.forEach(({ source }, index) => {
+      const previous = lastImages.current.get(sourceKey(source));
+      if (previous && sameSource(previous.source, source))
+        decoded.set(index, previous);
+    });
     let pending = selected.length;
     setFailed(galleryReadFailures);
     setLoading(pending > 0);
@@ -526,7 +561,7 @@ export function useGalleryMedia(
     uploads.add(selected, mediaDirectory, captured.app, taken);
   };
   return {
-    images,
+    images: currentImages,
     failed,
     loading,
     gallery,

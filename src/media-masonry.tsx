@@ -1,3 +1,4 @@
+import { canAnimate } from "@fungi.computer/caps/lib/motion";
 // Retained from Botanical 73713b32490253a1cc9f160e74f232830a7d3683.
 import { createIntervalTree } from "masonic";
 import {
@@ -14,6 +15,7 @@ import { FailureLine } from "@fungi.computer/caps/components/failure-line";
 import { GenerationFrame } from "@fungi.computer/caps/components/generation-frame";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
 import { Loader } from "@fungi.computer/caps/components/loader";
+import { Skeleton } from "@fungi.computer/caps/components/skeleton";
 import { isGalleryReservation } from "./gallery-slots.js";
 import { isAudioPath } from "./audio-media.js";
 import { AudioTileFace, AudioTilePlay, AudioTileScope } from "./audio-tile.js";
@@ -157,40 +159,20 @@ const TileBody = memo(function TileBody({
   if (reservation && !reserved) setReserved(true);
   useLayoutEffect(() => {
     const element = surface.current;
-    if (!element || item.pending || reserved) return;
+    if (!element || item.pending || reserved || !canAnimate(element)) return;
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (preference.matches) return;
-    let active = true;
-    let finish: (() => void) | undefined;
-    let revert: (() => void) | undefined;
-    const finishOnPreferenceChange = () => finish?.();
-    void import("animejs").then(({ animate, spring }) => {
-      if (!active) return;
-      const motion = animate(element, {
-        opacity: { from: 0, to: 1, duration: 160, ease: "outQuad" },
-        translateY: {
-          from: 6,
-          to: 0,
-          ease: spring({ bounce: 0.16, duration: 320 }),
-        },
-        scale: {
-          from: 0.985,
-          to: 1,
-          ease: spring({ bounce: 0.16, duration: 320 }),
-        },
-      });
-      finish = () => {
-        void motion.complete();
-      };
-      revert = () => {
-        motion.revert();
-      };
+    const motion = element.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 160,
+      easing: "ease-out",
     });
+    const finishOnPreferenceChange = () => {
+      motion.finish();
+    };
     preference.addEventListener("change", finishOnPreferenceChange);
     return () => {
-      active = false;
       preference.removeEventListener("change", finishOnPreferenceChange);
-      revert?.();
+      motion.cancel();
     };
   }, [item.key, item.pending, reserved]);
   return (
@@ -476,12 +458,12 @@ export type MediaScrollRef = {
 };
 
 function useMediaRegionBox(
-  scrollRef: MediaScrollRef,
+  regionRef: { current: HTMLElement | null },
   itemCount: number,
 ): { height: number; width: number } {
   const [regionBox, setRegionBox] = useState({ height: 0, width: 0 });
-  useEffect(() => {
-    const element = scrollRef.current;
+  useLayoutEffect(() => {
+    const element = regionRef.current;
     if (!element) return;
     const measure = () => {
       setRegionBox((previous) => {
@@ -502,7 +484,7 @@ function useMediaRegionBox(
       observer.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [scrollRef, itemCount]);
+  }, [regionRef, itemCount]);
   return regionBox;
 }
 
@@ -543,7 +525,9 @@ function useMediaRegionScroll(
   return scrollTop;
 }
 
-function mediaAspect(item: MediaMasonryItem): number {
+type LayoutItem = Pick<MediaMasonryItem, "width" | "height" | "select">;
+
+function mediaAspect(item: LayoutItem): number {
   const aspect = item.width / item.height;
   return Number.isFinite(aspect) && aspect > 0 ? aspect : 1;
 }
@@ -552,7 +536,7 @@ function mediaAspect(item: MediaMasonryItem): number {
  * Geometry and viewport lookup have one owner; media and its visit state stay
  * keyed by the original item, independent of row boundaries. */
 function useMediaRows(
-  items: MediaMasonryItem[],
+  items: LayoutItem[],
   paneWidth: number,
   paneHeight: number,
   tileSize: TileSize,
@@ -930,6 +914,48 @@ const MediaMasonryWall = memo(function MediaMasonryWall({
     </div>
   );
 });
+
+const loadingTiles: LayoutItem[] = Array.from({ length: 6 }, () => ({
+  width: 4,
+  height: 3,
+}));
+
+/** First-load placeholders use the wall's own row and viewport geometry. */
+export function MediaGalleryLoading({
+  tileSize,
+}: {
+  tileSize: TileSize;
+}): React.JSX.Element {
+  const regionRef = useRef<HTMLElement>(null);
+  const region = useMediaRegionBox(regionRef, loadingTiles.length);
+  const layout = useMediaRows(
+    loadingTiles,
+    region.width || MASONRY_FALLBACK_WIDTH,
+    region.height,
+    tileSize,
+  );
+  return (
+    <section
+      ref={regionRef}
+      data-media-loading
+      aria-busy="true"
+      role="status"
+      aria-label="Loading prints"
+      style={{ padding: MASONRY_GAP }}
+    >
+      <span className="sr-only">Loading prints…</span>
+      <div style={{ position: "relative", height: layout.height }}>
+        {layout.boxes.map((box, index) => (
+          <Skeleton
+            key={index}
+            className="block rounded-box motion-reduce:animate-none"
+            style={{ position: "absolute", ...box }}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
 
 /** The caller owns file access, references, and URL lifetime. */
 export function MediaMosaic({

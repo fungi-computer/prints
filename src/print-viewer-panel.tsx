@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { Skeleton } from "@fungi.computer/caps/components/skeleton";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { AppRoot } from "@fungi.computer/agar";
 import { mediaShare } from "@fungi.computer/agar/media";
@@ -17,12 +18,12 @@ import type { GalleryImage } from "./media-gallery.js";
 import { isAudioPath } from "./audio-media.js";
 import { modelFor, type MediaModel } from "./generation-model.js";
 import { modelName } from "./model-name.js";
-import { mediaKindLabel } from "./local-images.js";
 import { printStyleQuery } from "./media-queries.js";
 import type { Iteration, PrintLineage } from "./print-iteration.js";
 import { lineageOf, useOutputDetails } from "./print-output-details.js";
 import { PrintShareRows } from "./print-share.js";
 import { notifyPrintsError } from "./prints-error-toast.js";
+import { readFailureMessage } from "./read-deadline.js";
 
 /** The Library's actions for the open print; absent outside a Library. */
 export type PanelLibrary = Readonly<{
@@ -68,7 +69,15 @@ export function ViewerPanel({
   onIterate: (action: Iteration, lineage: PrintLineage) => string | null;
 }>): React.JSX.Element {
   const source = image.source;
-  const details = useOutputDetails(image, app).data;
+  const detailsRead = useOutputDetails(image, app);
+  const details = detailsRead.data;
+  useEffect(() => {
+    if (detailsRead.error)
+      notifyPrintsError(
+        readFailureMessage(detailsRead.error),
+        `prints-details:${image.url}`,
+      );
+  }, [detailsRead.error, image.url]);
   const style = useQuery(
     printStyleQuery(app, source.kind === "computer" ? source.path : null),
   );
@@ -162,11 +171,20 @@ export function ViewerPanel({
           Prompt
         </h3>
         {prompt === null ? (
-          <p className="prints-panel-muted">
-            {details === undefined
-              ? "Reading its prompt…"
-              : `Prints did not make this ${mediaKindLabel(image.file.name).toLowerCase()}, so it has no prompt.`}
-          </p>
+          detailsRead.isLoading ? (
+            <div
+              className="flex flex-col gap-xs"
+              role="status"
+              aria-label="Loading print details"
+            >
+              <Skeleton className="block h-4 w-full motion-reduce:animate-none" />
+              <Skeleton className="block h-4 w-3/4 motion-reduce:animate-none" />
+            </div>
+          ) : (
+            <p className="prints-panel-muted">
+              No recorded prompt is available for this file.
+            </p>
+          )
         ) : (
           <>
             <p

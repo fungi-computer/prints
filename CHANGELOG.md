@@ -1,5 +1,20 @@
 # @fungi.computer/prints
 
+## 0.28.30
+
+### Patch Changes
+
+- Changes since 0.28.29:
+
+  - fix(prints): measure the mounted loading region before paint
+  - fix(prints): reserve first-load geometry and settle metadata states
+  - fix(prints): keep navigation in a steady destination layout
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/caps@0.25.2
+  - @fungi.computer/parakeet@0.25.9
+
 ## 0.28.29
 
 ### Patch Changes
