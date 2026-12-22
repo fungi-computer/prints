@@ -1524,6 +1524,7 @@ export function MediaPane({
   const [foldersOpen, setFoldersOpen] = useState(false);
   const [railOpen, setRailOpen] = useState(true);
   const paneWidth = usePaneWidth(pane);
+  const railVisible = paneWidth >= libraryRailFrom && railOpen;
   // Nothing to select in an empty library; Select lives in the window header.
   const selectable =
     library.selecting ||
@@ -1542,11 +1543,13 @@ export function MediaPane({
   useHostNavigation(libraryVisible ? connection.app.window.navigation : null, {
     canGoBack: library.history.canGoBack,
     canGoForward: library.history.canGoForward,
-    views: [
-      { id: "folder", label: "Collections" },
-      { id: "all", label: "All" },
-      { id: "favorites", label: "Favorites" },
-    ],
+    views: railVisible
+      ? []
+      : [
+          { id: "folder", label: "Collections" },
+          { id: "all", label: "All" },
+          { id: "favorites", label: "Favorites" },
+        ],
     view: folder.view.kind,
     onView: (id) => {
       if (id === "all" || id === "favorites")
@@ -1569,18 +1572,17 @@ export function MediaPane({
         });
     },
     primary: [
-      {
-        id: "collections",
-        label: "Collections",
-        icon: "folder",
-        variant: "ghost",
-        hint:
-          paneWidth >= libraryRailFrom
-            ? railOpen
-              ? "Hide collections"
-              : "Show collections"
-            : "Open collections",
-      },
+      ...(paneWidth >= libraryRailFrom
+        ? [
+            {
+              id: "collections",
+              label: "Collections",
+              variant: "ghost" as const,
+              icon: "folder" as const,
+              hint: railOpen ? "Hide collections" : "Show collections",
+            },
+          ]
+        : []),
       ...(selectable
         ? [{ id: "select", label: "Select", variant: "outline" as const }]
         : []),
@@ -2003,7 +2005,7 @@ export function MediaPane({
     libraryVisible &&
     !library.selecting &&
     folder.view.kind === "folder" &&
-    gallery.folders.length > 0;
+    (gallery.folders.length > 0 || !railVisible);
   // The toolbar stays while a filter leaves nothing, so it can be undone.
   const toolbarShown =
     sort !== "newest" ||
@@ -2672,6 +2674,24 @@ export function MediaPane({
                     }
                     folders={gallery.folders}
                     prints={wallItems.length > 0}
+                    newCollection={
+                      !railVisible
+                        ? {
+                            disabled: !canWrite,
+                            onManage: () => {
+                              setFoldersOpen(true);
+                            },
+                            onCreate: () => {
+                              library.setNewFolder({
+                                parent:
+                                  folder.view.kind === "folder"
+                                    ? folder.view.folder
+                                    : undefined,
+                              });
+                            },
+                          }
+                        : undefined
+                    }
                     onOpen={(next) => {
                       library.history.open({ kind: "folder", folder: next });
                     }}
@@ -2702,7 +2722,9 @@ export function MediaPane({
                             : undefined))
                     }
                   />
-                ) : collectionsShown && wallFailure === null ? null : !(
+                ) : collectionsShown &&
+                  gallery.folders.length > 0 &&
+                  wallFailure === null ? null : !(
                     loading ||
                     gallery.loading ||
                     folder.pending

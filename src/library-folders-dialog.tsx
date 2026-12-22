@@ -7,7 +7,7 @@ import {
 } from "@fungi.computer/caps/components/dialog";
 import { LibraryRail } from "./library-rail.js";
 
-/** The narrow library's collection rail, opened from its Collections key. */
+/** Collection management stays available beside the narrow library's stacks. */
 export function LibraryFoldersDialog({
   open,
   onOpenChange,

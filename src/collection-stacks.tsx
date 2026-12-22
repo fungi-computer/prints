@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ImagePlus } from "lucide-react";
+import { Button } from "@fungi.computer/caps/components/button";
+import { FolderPlus, ImagePlus } from "lucide-react";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { AppRoot } from "@fungi.computer/agar";
 import { useComputerId } from "@fungi.computer/agar/react";
@@ -33,6 +34,7 @@ export function countLabel(count: number, exact: boolean): string {
 function collectionsQuery(
   app: AppRoot | null,
   parent: RelativeFolder | undefined,
+  count: number,
 ) {
   const computerId = app?.context.get().computerId ?? null;
   return queryOptions({
@@ -41,7 +43,7 @@ function collectionsQuery(
       if (!app) throw new Error("Prints is disconnected");
       return listCollections(app, parent, computerId);
     },
-    enabled: app !== null && computerId !== null,
+    enabled: app !== null && computerId !== null && count > 0,
     staleTime: 60_000,
   });
 }
@@ -216,8 +218,12 @@ export function CollectionStacks({
   folders,
   prints,
   onOpen,
+  newCollection,
 }: Readonly<{
   app: AppRoot;
+  newCollection?:
+    | { disabled: boolean; onCreate: () => void; onManage: () => void }
+    | undefined;
   parent: RelativeFolder | undefined;
   /** Names of the collections the open listing found. */
   folders: readonly string[];
@@ -225,7 +231,7 @@ export function CollectionStacks({
   prints: boolean;
   onOpen: (folder: RelativeFolder) => void;
 }>): React.JSX.Element {
-  const read = useQuery(collectionsQuery(app, parent));
+  const read = useQuery(collectionsQuery(app, parent, folders.length));
   const byName = new Map(
     (read.data ?? []).map((collection) => [collection.name, collection]),
   );
@@ -243,6 +249,21 @@ export function CollectionStacks({
             }}
           />
         ))}
+        {newCollection ? (
+          <div className="prints-collection-create">
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={newCollection.disabled}
+              onClick={newCollection.onCreate}
+            >
+              <FolderPlus aria-hidden="true" /> New collection
+            </Button>
+            <Button size="sm" variant="ghost" onClick={newCollection.onManage}>
+              Manage collections
+            </Button>
+          </div>
+        ) : null}
       </div>
       {prints ? <div className="prints-section-head">Loose prints</div> : null}
     </section>
