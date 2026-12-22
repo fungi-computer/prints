@@ -56,7 +56,11 @@ import {
   useHostNavigation,
   useWindowStatus,
 } from "@fungi.computer/agar/react";
-import { failureCause, failureMessage } from "@fungi.computer/agar/errors";
+import {
+  failureCause,
+  failureMessage,
+  typedFailureMessage,
+} from "@fungi.computer/agar/errors";
 import {
   ComposerResizeHandle,
   useComposerLayout,
@@ -2219,6 +2223,16 @@ export function MediaPane({
     failed,
     uploadError: uploads.error,
     uploads: currentUploads,
+    chooseComputer: () => {
+      void connection?.app.ui
+        .requestComputerChoice()
+        .catch((cause: unknown) => {
+          notifyPrintsError(
+            typedFailureMessage("Computer selection could not open", cause),
+            "prints-computer-selection",
+          );
+        });
+    },
     permissions: () => {
       void connection?.app.ui
         .requestAppPermissions({})

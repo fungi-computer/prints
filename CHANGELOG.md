@@ -1,5 +1,14 @@
 # @fungi.computer/prints
 
+## 0.28.37
+
+### Patch Changes
+
+- Changes since 0.28.36:
+
+  - fix(prints): preserve method contracts for selection refusal
+  - fix(prints): distinguish missing Computer selection from denial
+
 ## 0.28.36
 
 ### Patch Changes

@@ -42,6 +42,7 @@ export type NoticeState = {
   failed: readonly string[];
   uploadError: string | null;
   uploads: ReturnType<typeof useComputerUploads>["items"];
+  chooseComputer: () => void;
   permissions: () => void;
   resume: (record: PendingGeneration) => void;
   discard: (record: PendingGeneration) => void;
@@ -76,6 +77,7 @@ export function noticesFor({
   failed,
   uploadError,
   uploads,
+  chooseComputer,
   permissions,
   resume,
   discard,
@@ -107,6 +109,7 @@ export function noticesFor({
       short: "Choose a Computer",
       title: "No Computer selected",
       detail: "Choose a Computer for this window, or create one in Grove.",
+      actions: [{ label: "Choose a Computer", run: chooseComputer }],
     });
   else if (!mediaCapability)
     notices.push({
