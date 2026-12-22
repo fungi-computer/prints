@@ -1,5 +1,25 @@
 # @fungi.computer/prints
 
+## 0.28.42
+
+### Patch Changes
+
+- Changes since 0.28.41:
+
+  - fix(prints): skip summaries for empty collection listings
+  - fix(apps): compact games and prints navigation
+  - fix(caps): set section headings in sentence case on the row edge
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.4.4
+  - @fungi.computer/agar@0.49.1
+  - @fungi.computer/caps@0.27.4
+  - @fungi.computer/darkroom@0.14.35
+  - @fungi.computer/parakeet@0.25.19
+  - @fungi.computer/computer-contract@0.6.66
+
 ## 0.28.41
 
 ### Patch Changes

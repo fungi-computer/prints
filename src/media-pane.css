@@ -952,9 +952,8 @@ span.prints-reference-role {
   padding: var(--spacing-xs) var(--spacing-sm) 0;
   border-top: var(--border) solid var(--stipe-hairline);
   color: var(--stipe-fg-muted);
-  font-size: 0.6875rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: var(--text-xs);
+  font-weight: 650;
 }
 .prints-tree {
   display: flex;
@@ -1366,9 +1365,8 @@ span.prints-reference-role {
   max-height: 2rem;
   padding-inline: var(--spacing-xs);
   color: var(--stipe-fg-muted);
-  font-size: 0.6875rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: var(--text-xs);
+  font-weight: 650;
 }
 .prints-collections-grid {
   display: grid;
@@ -1758,4 +1756,12 @@ span.prints-reference-role {
   border-radius: 0;
   container: prints-viewer / size;
   --caps-touch-target: 2rem;
+}
+
+.prints-collection-create {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
 }
