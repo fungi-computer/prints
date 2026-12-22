@@ -894,6 +894,9 @@ export function useMediaGeneration({
     session,
     modelsLoading: modelQuery.isFetching,
     modelsError,
+    modelsErrorAction: modelQuery.error
+      ? describeAppError(modelQuery.error).action
+      : undefined,
     canGenerate,
     mediaCapability,
     retryModels: () => {
