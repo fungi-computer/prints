@@ -180,6 +180,7 @@ export type CaptureOptions = {
   libraryFailure?: "styles-read" | "style-save" | "characters-read";
   openTeamBilling?: AppRoot["ui"]["openTeamBilling"];
   openSetup?: AppRoot["ui"]["openSetup"];
+  requestComputerChoice?: AppRoot["ui"]["requestComputerChoice"];
   /** What the host says about an image provider; omitted means it does not say. */
   mediaSetup?: "ready" | "missing";
   requestBrowserAction?: AppRoot["ui"]["requestBrowserAction"];
@@ -1630,7 +1631,9 @@ export function createPrintsFixture(
       onStatusAction: opt.status?.onStatusAction ?? (() => () => undefined),
       requestAppPermissions: () => Promise.resolve("declined" as const),
       openTeamBilling: opt.openTeamBilling ?? (() => Promise.resolve()),
-      requestComputerChoice: () => Promise.reject(new Error("No picker")),
+      requestComputerChoice:
+        opt.requestComputerChoice ??
+        (() => Promise.reject(new Error("No picker"))),
       requestBrowserAction:
         opt.requestBrowserAction ??
         (() => {

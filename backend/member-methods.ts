@@ -4,6 +4,7 @@ import { voiceKeepReplySchema } from "@fungi.computer/darkroom/media-binding";
 import { bindingCall } from "./binding-call.js";
 import {
   methodRefusalSchema,
+  noComputerSelectedMessage,
   methodRefusalDetail,
 } from "./method-contracts.js";
 import {
@@ -102,10 +103,9 @@ function decode<S extends Schema.Decoder<unknown>>(
 function admitted(caller: AppMethodCallContext, computerId?: string) {
   if (caller.actor.kind !== "member")
     throw new AppMethodRefusal("forbidden", "App actor unavailable");
-  if (
-    caller.computerId === null ||
-    (computerId !== undefined && caller.computerId !== computerId)
-  )
+  if (caller.computerId === null)
+    throw new AppMethodRefusal("invalid", noComputerSelectedMessage);
+  if (computerId !== undefined && caller.computerId !== computerId)
     throw new AppMethodRefusal(
       "forbidden",
       "Computer is not admitted for this request",

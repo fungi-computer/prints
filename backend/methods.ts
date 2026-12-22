@@ -1,3 +1,4 @@
+import { AppMethodRefusal } from "@fungi.computer/agar/backend";
 import {
   speakDialogueInputSchema,
   combineAudioInputSchema,
@@ -68,6 +69,7 @@ import {
   generatedVideoSchema,
   methodRefusalDetail,
   methodRefusalSchema,
+  noComputerSelectedMessage,
 } from "./method-contracts.js";
 import {
   rememberMethodGeneration,
@@ -382,7 +384,8 @@ function libraryOf(
   context: PrintsMethodContext,
   caller: Readonly<{ computerId: string | null }>,
 ) {
-  if (caller.computerId === null) return refusal("not_granted");
+  if (caller.computerId === null)
+    throw new AppMethodRefusal("invalid", noComputerSelectedMessage);
   const selected = selectedLibrary(context, caller.computerId);
   if (selected === null) return missingLibrary();
   return { computerId: caller.computerId, selected };
@@ -932,7 +935,8 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
       input: outputAtPathInputSchema,
       output: z.union([outputItemSchema, methodRefusalSchema]),
       handler: (input, context, caller) => {
-        if (caller.computerId === null) return refusal("not_granted");
+        if (caller.computerId === null)
+          throw new AppMethodRefusal("invalid", noComputerSelectedMessage);
         const selected = selectedLibrary(context, caller.computerId);
         if (selected === null) return missingLibrary();
         const item = indexedOutputAtPath(
@@ -979,7 +983,8 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
       }),
       output: z.union([byteRead.extend({ printId: id }), methodRefusalSchema]),
       handler: async (input, context, caller) => {
-        if (caller.computerId === null) return refusal("not_granted");
+        if (caller.computerId === null)
+          throw new AppMethodRefusal("invalid", noComputerSelectedMessage);
         const selected = selectedLibrary(context, caller.computerId);
         if (selected === null) return missingLibrary();
         const item = indexedOutput(
@@ -1042,8 +1047,9 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
               },
       },
       handler: async (input, context, caller) => {
-        if (caller.computerId === null || caller.actor.kind === "team-key")
-          return refusal("not_granted");
+        if (caller.actor.kind === "team-key") return refusal("not_granted");
+        if (caller.computerId === null)
+          throw new AppMethodRefusal("invalid", noComputerSelectedMessage);
         const requestId =
           input.requestId ??
           (caller.idempotencyKey === undefined
@@ -1156,8 +1162,9 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
         methodRefusalSchema,
       ]),
       handler: async (input, context, caller) => {
-        if (caller.computerId === null || caller.actor.kind === "team-key")
-          return refusal("not_granted");
+        if (caller.actor.kind === "team-key") return refusal("not_granted");
+        if (caller.computerId === null)
+          throw new AppMethodRefusal("invalid", noComputerSelectedMessage);
         const computerId = caller.computerId;
         const requestId =
           input.requestId ??
@@ -1348,8 +1355,9 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
         methodRefusalSchema,
       ]),
       handler: async (input, context, caller) => {
-        if (caller.computerId === null || caller.actor.kind === "team-key")
-          return refusal("not_granted");
+        if (caller.actor.kind === "team-key") return refusal("not_granted");
+        if (caller.computerId === null)
+          throw new AppMethodRefusal("invalid", noComputerSelectedMessage);
         const computerId = caller.computerId;
         const requestId =
           input.requestId ??
@@ -1496,8 +1504,9 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
               },
       },
       handler: async (input, context, caller) => {
-        if (caller.computerId === null || caller.actor.kind === "team-key")
-          return refusal("not_granted");
+        if (caller.actor.kind === "team-key") return refusal("not_granted");
+        if (caller.computerId === null)
+          throw new AppMethodRefusal("invalid", noComputerSelectedMessage);
         const computerId = caller.computerId;
         const requestId =
           input.requestId ??
@@ -1647,8 +1656,9 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
               },
       },
       handler: async (input, context, caller) => {
-        if (caller.computerId === null || caller.actor.kind === "team-key")
-          return refusal("not_granted");
+        if (caller.actor.kind === "team-key") return refusal("not_granted");
+        if (caller.computerId === null)
+          throw new AppMethodRefusal("invalid", noComputerSelectedMessage);
         const requestId =
           input.requestId ??
           (caller.idempotencyKey === undefined

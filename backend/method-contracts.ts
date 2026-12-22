@@ -133,6 +133,10 @@ export const generatedMediaSchema = z.union([
   generatedAudioSchema,
 ]);
 export type GeneratedMedia = z.output<typeof generatedMediaSchema>;
+/** App-authored setup copy for the existing method-refusal envelope. */
+export const noComputerSelectedMessage =
+  "No Computer selected. Choose a Computer for this window, or create one in Grove.";
+
 export const methodRefusalSchema = z.union([
   z.strictObject({
     error: z.enum([
