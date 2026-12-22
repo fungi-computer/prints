@@ -1,5 +1,13 @@
 # @fungi.computer/prints
 
+## 0.28.38
+
+### Patch Changes
+
+- Changes since 0.28.37:
+
+  - fix(prints): measure gallery before its first visible frame
+
 ## 0.28.37
 
 ### Patch Changes

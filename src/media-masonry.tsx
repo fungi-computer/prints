@@ -5,12 +5,14 @@ import {
   lazy,
   memo,
   Suspense,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { FailureLine } from "@fungi.computer/caps/components/failure-line";
 import { GenerationFrame } from "@fungi.computer/caps/components/generation-frame";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
@@ -462,29 +464,50 @@ function useMediaRegionBox(
   itemCount: number,
 ): { height: number; width: number } {
   const [regionBox, setRegionBox] = useState({ height: 0, width: 0 });
-  useLayoutEffect(() => {
+  const measure = useCallback(() => {
     const element = regionRef.current;
     if (!element) return;
-    const measure = () => {
-      setRegionBox((previous) => {
-        const next = {
-          height: element.clientHeight,
-          width: element.clientWidth,
-        };
-        return next.width === previous.width && next.height === previous.height
-          ? previous
-          : next;
+    const next = { height: element.clientHeight, width: element.clientWidth };
+    setRegionBox((previous) =>
+      next.width === previous.width && next.height === previous.height
+        ? previous
+        : next,
+    );
+  }, [regionRef]);
+  // The Library rail can appear in a parent commit without remounting this
+  // gallery. Measure that layout before paint, rather than waiting for resize.
+  useLayoutEffect(measure);
+  useLayoutEffect(() => {
+    let disposed = false;
+    let observer: ResizeObserver | undefined;
+    // Host viewport changes need not render this React tree. ResizeObserver
+    // runs before paint, but a batched React update can otherwise miss it.
+    const measureBeforePaint = () => {
+      flushSync(measure);
+    };
+    const observe = () => {
+      const element = regionRef.current;
+      if (!element) return;
+      observer = new ResizeObserver(measureBeforePaint);
+      observer.observe(element);
+    };
+    if (regionRef.current) observe();
+    else {
+      // A cached wall mounts inside the viewport whose ref its parent has
+      // not attached yet. Complete that commit before measuring, before paint.
+      queueMicrotask(() => {
+        if (disposed) return;
+        measureBeforePaint();
+        observe();
       });
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    window.addEventListener("resize", measure);
+    }
+    window.addEventListener("resize", measureBeforePaint);
     return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", measure);
+      disposed = true;
+      observer?.disconnect();
+      window.removeEventListener("resize", measureBeforePaint);
     };
-  }, [regionRef, itemCount]);
+  }, [regionRef, itemCount, measure]);
   return regionBox;
 }
 
