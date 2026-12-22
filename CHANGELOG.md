@@ -1,5 +1,25 @@
 # @fungi.computer/prints
 
+## 0.28.41
+
+### Patch Changes
+
+- Changes since 0.28.40:
+
+  - fix(darkroom): separate platform causes from App method pins
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.4.3
+  - @fungi.computer/agar@0.49.0
+  - @fungi.computer/caps@0.27.3
+  - @fungi.computer/darkroom@0.14.34
+  - @fungi.computer/parakeet@0.25.18
+  - @fungi.computer/computer-contract@0.6.65
+  - @fungi.computer/sigils@0.4.1
+
 ## 0.28.40
 
 ### Patch Changes

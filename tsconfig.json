@@ -28,6 +28,7 @@
   "include": [
     "src",
     "test/**/*.ts",
+    "test/**/*.d.mts",
     "test/**/*.tsx",
     "workbench",
     ".ladle/**/*.tsx",
