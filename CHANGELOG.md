@@ -1,5 +1,20 @@
 # @fungi.computer/prints
 
+## 0.28.40
+
+### Patch Changes
+
+- Changes since 0.28.39:
+
+  - fix(prints): use the composer's existing notice inset
+  - fix(prints): align setup notices and offer permission review
+
+- Updated dependencies
+  - @fungi.computer/agar@0.48.1
+  - @fungi.computer/agar-browser@0.4.2
+  - @fungi.computer/darkroom@0.14.33
+  - @fungi.computer/parakeet@0.25.17
+
 ## 0.28.39
 
 ### Patch Changes

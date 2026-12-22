@@ -2207,6 +2207,7 @@ export function MediaPane({
     connected: connection !== null,
     mediaCapability,
     modelsError,
+    modelsErrorAction: generation.modelsErrorAction,
     retryModels: generation.retryModels,
     modelsLoading,
     models,

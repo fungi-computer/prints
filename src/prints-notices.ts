@@ -1,4 +1,8 @@
-import { AppError, describeAppError } from "@fungi.computer/agar/errors";
+import {
+  AppError,
+  describeAppError,
+  type ErrorDescription,
+} from "@fungi.computer/agar/errors";
 import type { PendingGeneration } from "./media-recovery-contract.js";
 import type { GallerySlot } from "./gallery-slots.js";
 import type { useComputerUploads } from "./use-computer-uploads.js";
@@ -14,6 +18,7 @@ export type NoticeState = {
   connected: boolean;
   mediaCapability: boolean;
   modelsError: string | null;
+  modelsErrorAction: ErrorDescription["action"];
   retryModels: () => void;
   modelsLoading: boolean;
   models: readonly MediaModel[];
@@ -61,6 +66,7 @@ export function noticesFor({
   connected,
   mediaCapability,
   modelsError,
+  modelsErrorAction,
   retryModels,
   modelsLoading,
   models,
@@ -130,7 +136,12 @@ export function noticesFor({
       short: "Models unavailable",
       title: "Couldn’t load image models",
       detail: modelsError,
-      actions: [{ label: "Retry", run: retryModels }],
+      actions: [
+        ...(modelsErrorAction === "grant"
+          ? [{ label: "Permissions", run: permissions }]
+          : []),
+        { label: "Retry", run: retryModels },
+      ],
     });
   else if (!modelsLoading && !canGenerate && !mediaSetupMissing)
     notices.push({

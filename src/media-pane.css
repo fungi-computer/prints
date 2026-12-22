@@ -409,7 +409,6 @@ span.prints-reference-role {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--spacing-xs);
-  padding-inline: var(--spacing-md);
   font-size: var(--text-sm);
   color: var(--stipe-fg-muted);
 }

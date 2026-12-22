@@ -26,6 +26,7 @@ function FailureFeedback({
   const statusBar = useWorkbenchStatusBar();
   const [calls, setCalls] = useState(0);
   const [pickerCalls, setPickerCalls] = useState(0);
+  const [permissionCalls, setPermissionCalls] = useState(0);
   const [client] = useState(createQueryClient);
   const [connection] = useState(() => {
     const app = createPrintsFixture(
@@ -42,6 +43,12 @@ function FailureFeedback({
         },
       },
     );
+    Object.assign(app.ui, {
+      requestAppPermissions: () => {
+        setPermissionCalls((count) => count + 1);
+        return Promise.resolve("declined" as const);
+      },
+    });
     if (permissionDenied)
       Object.assign(app.capabilities.require(mediaGeneration), {
         describe: () =>
@@ -73,7 +80,11 @@ function FailureFeedback({
     [client],
   );
   return (
-    <div className="prints-study" data-collection-write-calls={calls}>
+    <div
+      className="prints-study"
+      data-collection-write-calls={calls}
+      data-permission-calls={permissionCalls}
+    >
       <header.Header />
       {pickerCalls > 0 ? (
         <output data-computer-picker-calls={pickerCalls}>
