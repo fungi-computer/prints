@@ -849,10 +849,8 @@ const MediaMasonryWall = memo(function MediaMasonryWall({
       grid.getBoundingClientRect().top -
       viewport.getBoundingClientRect().top +
       viewport.scrollTop;
-    // The newest tile leads the wall, so its place is the top whatever the
-    // wall's width: an info drawer closing in this commit changes the width
-    // after this position was measured, but never the first tile's top.
-    const top = index === 0 ? 0 : offset + tile.top;
+    // Collection controls can precede even the first tile in the viewport.
+    const top = offset + tile.top;
     const bottom = top + tile.height;
     if (
       top >= viewport.scrollTop &&

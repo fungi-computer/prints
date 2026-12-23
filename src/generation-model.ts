@@ -269,6 +269,13 @@ function providerCause(
         next: "Give it a minute first.",
         retryable: true,
       };
+    case "gateway_not_configured":
+      return {
+        tile: "Generation unavailable",
+        cause: "Media generation is not available right now",
+        next: "",
+        retryable: false,
+      };
     case "remote_binding_disabled":
       return {
         tile: "AI disabled here",
@@ -388,9 +395,14 @@ function providerFailureCopy(
       : "";
   return {
     title: named.title ?? "Generation failed",
-    message: `${context.model ?? "The model"} stopped: ${named.cause}.${uncharged}${
-      named.next === "" ? "" : ` ${named.next}`
-    }${named.unexplained === true ? refOf(context) : ""}`,
+    message:
+      cause.provider !== undefined &&
+      "reason" in cause.provider &&
+      cause.provider.reason === "gateway_not_configured"
+        ? cause.message
+        : `${context.model ?? "The model"} stopped: ${named.cause}.${uncharged}${
+            named.next === "" ? "" : ` ${named.next}`
+          }${named.unexplained === true ? refOf(context) : ""}`,
     retryable: named.retryable,
   };
 }
@@ -425,6 +437,7 @@ const closedProviderFacts: readonly MediaGenerationError["provider"][] = [
       "invalid_input",
       "rate_limited",
       "provider_unavailable",
+      "gateway_not_configured",
       "remote_binding_disabled",
       "timeout",
       "spending_limit",
@@ -476,6 +489,12 @@ function readStoredFailure(failure: GenerationFailure): StoredFailureReading {
     });
     return { tile: named.tile, retryable: named.retryable };
   }
+  if (
+    / not available right now\. (?:This is on our side\.|Set AI_GATEWAY_ID in your Oyster's configuration\.)$/u.test(
+      failure.message,
+    )
+  )
+    return { tile: "Generation unavailable", retryable: false };
   for (const facts of closedProviderFacts) {
     const named = providerCause(facts);
     if (failure.message.includes(named.cause))
