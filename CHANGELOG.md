@@ -1,5 +1,26 @@
 # @fungi.computer/prints
 
+## 0.28.44
+
+### Patch Changes
+
+- Changes since 0.28.43:
+
+  - fix(prints): reveal uploads below collection controls
+  - fix(darkroom): name the media kind in gateway refusals
+  - fix(media): explain missing gateway configuration truthfully
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.49.3
+  - @fungi.computer/caps@0.27.6
+  - @fungi.computer/darkroom@0.15.0
+  - @fungi.computer/parakeet@0.26.0
+  - @fungi.computer/agar-browser@0.4.6
+  - @fungi.computer/computer-contract@0.6.68
+
 ## 0.28.43
 
 ### Patch Changes

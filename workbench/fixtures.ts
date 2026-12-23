@@ -163,6 +163,8 @@ export type CaptureOptions = {
   mediaShare?: boolean;
   fail?:
     | "error"
+    | "gateway-hosted"
+    | "gateway-oyster"
     | "provider-timeout"
     | "provider-unreported"
     | "video-interrupted"
@@ -1336,6 +1338,24 @@ export function createPrintsFixture(
                 category: "Error" as const,
                 code: 3030,
                 reason: "content_refused" as const,
+              },
+              retryable: false,
+            },
+          };
+        if (opt.fail === "gateway-hosted" || opt.fail === "gateway-oyster")
+          return {
+            kind: "failed" as const,
+            failure: {
+              code: "MEDIA_PROVIDER_FAILURE_UNCHARGED" as const,
+              message:
+                opt.fail === "gateway-oyster"
+                  ? "Images and video are not available right now. Set AI_GATEWAY_ID in your Oyster's configuration."
+                  : "Images and video are not available right now. This is on our side.",
+              stage: "provider" as const,
+              provider: {
+                category: "Error" as const,
+                code: null,
+                reason: "gateway_not_configured" as const,
               },
               retryable: false,
             },

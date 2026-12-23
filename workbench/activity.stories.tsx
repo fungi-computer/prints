@@ -97,6 +97,12 @@ export const GenerateError = () => (
   <ActivityWorkbench opt={{ fail: "error" }} />
 );
 // Failure evidence needs the settled response; loading stories own the delay.
+export const GenerateGatewayHosted = () => (
+  <ActivityWorkbench opt={{ fail: "gateway-hosted", generationDelayMs: 0 }} />
+);
+export const GenerateGatewayOyster = () => (
+  <ActivityWorkbench opt={{ fail: "gateway-oyster", generationDelayMs: 0 }} />
+);
 export const GenerateProviderTimeout = () => (
   <ActivityWorkbench opt={{ fail: "provider-timeout", generationDelayMs: 0 }} />
 );
