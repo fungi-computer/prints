@@ -1,5 +1,43 @@
 # @fungi.computer/prints
 
+## 0.29.0
+
+### Minor Changes
+
+- Changes since 0.28.47:
+
+  - perf(prints): load toasts after the first view
+  - fix(prints): drop a saved size that arrives after the composer closed
+  - fix(prints): load the saved prompt box size after the first view
+  - fix(agar-browser): create preview commands without a page
+  - fix(prints): make a new picture after one in the wrong format
+  - feat(hub): let people earn invites, and count a team invitation as one
+  - perf(prints): ship startup code as one file in releases
+  - fix(prints): say why a print cannot hide its prompt and what is made public
+  - fix(hub): show truthful Team membership screens
+  - fix(hub): keep crowds, former members and hidden metadata out of shared
+    prints
+  - fix(hub): end a shared print with its file and spend invites at sign-up
+  - feat(prints): register library deletion shortcuts
+  - fix(prints): remember the composer's size in the person's App storage
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.5.0
+  - @fungi.computer/agar@0.50.0
+  - @fungi.computer/caps@0.27.9
+  - @fungi.computer/computer-contract@0.7.0
+  - @fungi.computer/darkroom@0.15.4
+  - @fungi.computer/parakeet@0.28.0
+  - @fungi.computer/whistle@0.7.0
+
 ## 0.28.47
 
 ### Patch Changes

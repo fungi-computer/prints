@@ -1,4 +1,4 @@
-import { toast } from "@fungi.computer/caps/components/toaster";
+import { withToast } from "./deferred-toast.js";
 
 /** Prints saves audio only as MP3; gallery decoding, tiles and the viewer share this test. */
 export function isAudioPath(path: string): boolean {
@@ -12,8 +12,10 @@ const PRINTS_NOTICES = "prints-generation-notices";
 
 /** One playback-failure surface: a toast on the Prints notices Toaster, never inline text. */
 export function notifyPlaybackFailure(message: string): void {
-  toast.error(message, {
-    id: "prints-playback-error",
-    toasterId: PRINTS_NOTICES,
+  withToast((toast) => {
+    toast.error(message, {
+      id: "prints-playback-error",
+      toasterId: PRINTS_NOTICES,
+    });
   });
 }

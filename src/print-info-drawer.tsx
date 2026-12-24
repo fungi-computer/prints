@@ -569,8 +569,22 @@ export function PrintInfoDrawer({
           ) : null}
           {app &&
           details?.print.source === "recorded" &&
+          image.source.kind === "computer" &&
           app.capabilities.has(mediaShare) ? (
-            <PrintShareRows app={app} printId={details.print.printId} />
+            <PrintShareRows
+              app={app}
+              printId={details.print.printId}
+              path={image.source.path}
+              kind={details.print.kind}
+              characters={details.characters}
+              style={
+                isAudioPath(image.file.name)
+                  ? null
+                  : style.data === undefined
+                    ? undefined
+                    : (style.data.style ?? null)
+              }
+            />
           ) : null}
         </DataList>
       </div>

@@ -1,4 +1,4 @@
-import { toast } from "@fungi.computer/caps/components/toaster";
+import { withToast, type PrintsToast } from "./deferred-toast.js";
 
 /**
  * Say why an action failed as one toast in Prints' own Toaster, so the failure
@@ -10,10 +10,12 @@ export function notifyPrintsError(
   id: string,
   action?: Readonly<{ label: string; onClick: () => void }>,
 ): void {
-  const options: Parameters<typeof toast.error>[1] = {
+  const options: Parameters<PrintsToast["error"]>[1] = {
     id,
     toasterId: "prints-generation-notices",
   };
   if (action) options.action = action;
-  toast.error(message, options);
+  withToast((toast) => {
+    toast.error(message, options);
+  });
 }

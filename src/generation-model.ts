@@ -636,7 +636,8 @@ export const maybeUnsent = (
 
 /**
  * Whether this answer ends its request for good: the provider refused or
- * failed, or the run was interrupted, so the same request can only repeat it.
+ * failed, the run was interrupted, or the picture came in the wrong format and
+ * was not charged, so the same request can only repeat it.
  * Every other failure (a lost answer, a save that failed, work still running)
  * may still hold a paid result, so its request must be asked again unchanged.
  */
@@ -645,7 +646,9 @@ export function requestIsOver(cause: unknown): boolean {
     cause instanceof MediaGenerationError &&
     (cause.stage === "provider" ||
       cause.stage === "normalization" ||
-      cause.reason === "media_interrupted")
+      cause.reason === "media_interrupted" ||
+      // Never the whole "artifact" stage: it can still hold a paid result.
+      cause.reason === "media_format_mismatch")
   );
 }
 

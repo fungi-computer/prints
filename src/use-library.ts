@@ -2,15 +2,16 @@ import { failureCause, typedFailureMessage } from "@fungi.computer/agar/errors";
 import { appErrorData, appFailureToError } from "@fungi.computer/agar/failure";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
-import type { AppRoot } from "@fungi.computer/agar";
+import { registerCatalog, type AppRoot } from "@fungi.computer/agar";
 import { appMethods } from "@fungi.computer/agar/backend";
 import { capabilityQuery } from "@fungi.computer/agar/query";
 import { computerWriteFile } from "@fungi.computer/agar/computer";
-import { toast } from "@fungi.computer/caps/components/toaster";
+import { withToast } from "./deferred-toast.js";
 import type { MediaMasonryItem } from "./media-masonry.js";
 import type { LibraryView } from "./media-folder.js";
 import { galleryKeys, type GalleryEntry } from "./media-gallery-query.js";
 import type { DeleteFailure, FileDescription } from "./library-methods.js";
+import { deleteSelectionCommand } from "./library-commands.js";
 import { notifyPrintsError } from "./prints-error-toast.js";
 import { reportMove } from "./library-move-report.js";
 import {
@@ -39,16 +40,6 @@ function deleteFailureMessage(failed: readonly DeleteFailure[]): string {
   const first = failed[0];
   const cause = first.detail ?? deleteRefusalText[first.error];
   return `Couldn't delete ${String(failed.length)} ${failed.length === 1 ? "print" : "prints"}: ${cause}.`;
-}
-
-/** Whether a key press belongs to a text field or an open dialog, not the wall. */
-function typingOrDialog(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false;
-  return (
-    target.closest(
-      "input, textarea, select, [contenteditable=''], [contenteditable='true'], [role='dialog'], [role='menu'], [role='textbox']",
-    ) !== null
-  );
 }
 
 /** Back and forward through the folders and views a person has opened. */
@@ -280,9 +271,11 @@ export function useLibrary({
         }));
       }
       if (failed.length > 0) {
-        toast.error(deleteFailureMessage(failed), {
-          toasterId: TOASTER,
-          id: "prints-delete-error",
+        withToast((toast) => {
+          toast.error(deleteFailureMessage(failed), {
+            toasterId: TOASTER,
+            id: "prints-delete-error",
+          });
         });
         unhide(failed.map((failure) => failure.path));
       }
@@ -306,13 +299,17 @@ export function useLibrary({
         window.clearTimeout(batch.timer);
         pendingDeletes.current.delete(id);
         unhide(batch.paths);
-        toast.dismiss(`prints-delete-${String(id)}`);
+        withToast((toast) => {
+          toast.dismiss(`prints-delete-${String(id)}`);
+        });
         cancelled += batch.paths.length;
       }
       if (cancelled > 0)
-        toast.error("Nothing was deleted: you switched Computer.", {
-          toasterId: TOASTER,
-          id: "prints-delete-switched",
+        withToast((toast) => {
+          toast.error("Nothing was deleted: you switched Computer.", {
+            toasterId: TOASTER,
+            id: "prints-delete-switched",
+          });
         });
     },
     [unhide],
@@ -339,33 +336,37 @@ export function useLibrary({
     (paths: readonly string[]) => {
       const computerId = app?.context.get().computerId;
       if (!app || !computerId || paths.length === 0) return;
-      const id = nextDelete.current++;
-      const batch = [...paths];
-      setHidden((current) => new Set([...current, ...batch]));
-      setSelected(new Set());
-      const timer = window.setTimeout(() => {
-        pendingDeletes.current.delete(id);
-        void commitDelete(computerId, batch);
-      }, DELETE_UNDO_MS);
-      pendingDeletes.current.set(id, { paths: batch, timer, computerId });
-      toast(
-        `Deleted ${String(batch.length)} ${batch.length === 1 ? "print" : "prints"}`,
-        {
-          toasterId: TOASTER,
-          id: `prints-delete-${String(id)}`,
-          duration: DELETE_UNDO_MS,
-          action: {
-            label: "Undo",
-            onClick: () => {
-              const pending = pendingDeletes.current.get(id);
-              if (pending === undefined) return;
-              window.clearTimeout(pending.timer);
-              pendingDeletes.current.delete(id);
-              unhide(pending.paths);
+      // The delete starts with its Undo: without the toast nothing is deleted.
+      withToast((toast) => {
+        if (app.context.get().computerId !== computerId) return;
+        const id = nextDelete.current++;
+        const batch = [...paths];
+        setHidden((current) => new Set([...current, ...batch]));
+        setSelected(new Set());
+        const timer = window.setTimeout(() => {
+          pendingDeletes.current.delete(id);
+          void commitDelete(computerId, batch);
+        }, DELETE_UNDO_MS);
+        pendingDeletes.current.set(id, { paths: batch, timer, computerId });
+        toast(
+          `Deleted ${String(batch.length)} ${batch.length === 1 ? "print" : "prints"}`,
+          {
+            toasterId: TOASTER,
+            id: `prints-delete-${String(id)}`,
+            duration: DELETE_UNDO_MS,
+            action: {
+              label: "Undo",
+              onClick: () => {
+                const pending = pendingDeletes.current.get(id);
+                if (pending === undefined) return;
+                window.clearTimeout(pending.timer);
+                pendingDeletes.current.delete(id);
+                unhide(pending.paths);
+              },
             },
           },
-        },
-      );
+        );
+      });
     },
     [app, commitDelete, unhide],
   );
@@ -380,27 +381,21 @@ export function useLibrary({
     };
   }, [settleDeletes]);
   const canDelete = app?.capabilities.has(appMethods) === true && canWrite;
+  const deletion = useRef<(() => void) | undefined>(undefined);
+  const deletable =
+    canDelete && selecting && selected.size > 0 && moving === null;
+  deletion.current = deletable
+    ? () => {
+        deletion.current = undefined;
+        remove([...selected]);
+      }
+    : undefined;
   useEffect(() => {
-    if (!canDelete || !selecting || selected.size === 0 || moving !== null)
-      return;
-    const onKey = (event: KeyboardEvent) => {
-      if (
-        (event.key !== "Delete" && event.key !== "Backspace") ||
-        event.defaultPrevented ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey ||
-        typingOrDialog(event.target)
-      )
-        return;
-      event.preventDefault();
-      remove([...selected]);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [canDelete, selecting, selected, moving, remove]);
+    if (!app || !deletable) return;
+    return registerCatalog(app.commands, [
+      deleteSelectionCommand(() => deletion.current),
+    ]);
+  }, [app, deletable]);
   const nextFavorite = useRef(0);
   const favoriteWrite = useMutation({
     // React Query serializes writes to this Library. Optimistic hearts can
@@ -429,10 +424,12 @@ export function useLibrary({
         queryKey: galleryKeys.listings(change.app),
       });
       if (outcome.failed.length > 0)
-        toast.error(
-          `Couldn't ${change.favorite ? "favorite" : "unfavorite"} ${String(outcome.failed.length)} of ${String(change.paths.length)} prints: ${outcome.cause ?? "No reason was given"}.`,
-          { toasterId: TOASTER, id: "prints-favorite-error" },
-        );
+        withToast((toast) => {
+          toast.error(
+            `Couldn't ${change.favorite ? "favorite" : "unfavorite"} ${String(outcome.failed.length)} of ${String(change.paths.length)} prints: ${outcome.cause ?? "No reason was given"}.`,
+            { toasterId: TOASTER, id: "prints-favorite-error" },
+          );
+        });
     },
     onError: (cause) => {
       reportCatchFailure("prints-load-favorite", cause);

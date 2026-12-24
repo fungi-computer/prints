@@ -1,7 +1,7 @@
 import { reportCatchFailure } from "./log-event.js";
 import { failureCause } from "@fungi.computer/agar/errors";
 import type { AppRoot } from "@fungi.computer/agar";
-import { toast } from "@fungi.computer/caps/components/toaster";
+import { withToast } from "./deferred-toast.js";
 import { notifyPrintsError } from "./prints-error-toast.js";
 import type { MoveOutcome } from "./library-methods.js";
 import { folderOf } from "./library-view.js";
@@ -37,66 +37,72 @@ export function reportMove(
 ): void {
   const { moved, failed, computerId } = outcome;
   if (failed.length > 0)
-    toast.error(
-      `Couldn't move ${itemsOf(failed.length)}: ${causeSummary(failed)}.`,
-      { toasterId: TOASTER, id: "prints-move-error" },
-    );
+    withToast((toast) => {
+      toast.error(
+        `Couldn't move ${itemsOf(failed.length)}: ${causeSummary(failed)}.`,
+        { toasterId: TOASTER, id: "prints-move-error" },
+      );
+    });
   if (moved.length === 0) return;
-  toast(`Moved ${itemsOf(moved.length)}`, {
-    toasterId: TOASTER,
-    duration: 8_000,
-    action: {
-      label: "Undo",
-      onClick: () => {
-        void import("./library-methods.js")
-          .then(async ({ moveFiles }) => {
-            const byFolder = new Map<string, string[]>();
-            const renamed: { from: string; to: string }[] = [];
-            for (const { from, to } of moved) {
-              if (nameOf(from) !== nameOf(to)) {
-                renamed.push({ from, to });
-                continue;
+  withToast((toast) => {
+    toast(`Moved ${itemsOf(moved.length)}`, {
+      toasterId: TOASTER,
+      duration: 8_000,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          void import("./library-methods.js")
+            .then(async ({ moveFiles }) => {
+              const byFolder = new Map<string, string[]>();
+              const renamed: { from: string; to: string }[] = [];
+              for (const { from, to } of moved) {
+                if (nameOf(from) !== nameOf(to)) {
+                  renamed.push({ from, to });
+                  continue;
+                }
+                const back = folderOf(root, from) ?? "";
+                byFolder.set(back, [...(byFolder.get(back) ?? []), to]);
               }
-              const back = folderOf(root, from) ?? "";
-              byFolder.set(back, [...(byFolder.get(back) ?? []), to]);
-            }
-            const outcomes = await Promise.all([
-              ...[...byFolder].map(([folder, paths]) =>
-                moveFiles(
-                  app,
-                  { paths, folder: folder === "" ? undefined : folder },
-                  computerId,
+              const outcomes = await Promise.all([
+                ...[...byFolder].map(([folder, paths]) =>
+                  moveFiles(
+                    app,
+                    { paths, folder: folder === "" ? undefined : folder },
+                    computerId,
+                  ),
                 ),
-              ),
-              // A rename goes back under its old name, one item per call.
-              ...renamed.map(({ from, to }) =>
-                moveFiles(
-                  app,
-                  {
-                    paths: [to],
-                    folder: folderOf(root, from),
-                    name: nameOf(from),
-                  },
-                  computerId,
+                // A rename goes back under its old name, one item per call.
+                ...renamed.map(({ from, to }) =>
+                  moveFiles(
+                    app,
+                    {
+                      paths: [to],
+                      folder: folderOf(root, from),
+                      name: nameOf(from),
+                    },
+                    computerId,
+                  ),
                 ),
-              ),
-            ]);
-            const stuck = outcomes.flatMap((undone) => undone.failed);
-            if (stuck.length > 0)
-              toast.error(
-                `Couldn't undo the move of ${itemsOf(stuck.length)}: ${causeSummary(stuck)}.`,
-                { toasterId: TOASTER, id: "prints-undo-error" },
+              ]);
+              const stuck = outcomes.flatMap((undone) => undone.failed);
+              if (stuck.length > 0)
+                withToast((toast) => {
+                  toast.error(
+                    `Couldn't undo the move of ${itemsOf(stuck.length)}: ${causeSummary(stuck)}.`,
+                    { toasterId: TOASTER, id: "prints-undo-error" },
+                  );
+                });
+              changed(outcomes.flatMap((undone) => undone.moved));
+            })
+            .catch((cause: unknown) => {
+              reportCatchFailure("prints-load-undo", cause);
+              notifyPrintsError(
+                failureCause(cause),
+                "prints-library-actions-error",
               );
-            changed(outcomes.flatMap((undone) => undone.moved));
-          })
-          .catch((cause: unknown) => {
-            reportCatchFailure("prints-load-undo", cause);
-            notifyPrintsError(
-              failureCause(cause),
-              "prints-library-actions-error",
-            );
-          });
+            });
+        },
       },
-    },
+    });
   });
 }
