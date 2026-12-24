@@ -28,15 +28,15 @@ class PrintsFacet extends DurableObject<PrintsEnv, unknown> {
       "CREATE TABLE IF NOT EXISTS media_library_folders (computer_id TEXT PRIMARY KEY, path TEXT NOT NULL) STRICT",
     );
     sql.exec(
-      "CREATE TABLE IF NOT EXISTS pending_generations (actor_id TEXT NOT NULL, request_id TEXT NOT NULL, computer_id TEXT NOT NULL, record_json TEXT NOT NULL, created_at INTEGER NOT NULL DEFAULT 0, dismissed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(actor_id,request_id)) STRICT",
+      "CREATE TABLE IF NOT EXISTS pending_generations (actor_id TEXT NOT NULL, request_id TEXT NOT NULL, computer_id TEXT NOT NULL, record_json TEXT NOT NULL, created_at INTEGER NOT NULL DEFAULT 0, dismissed INTEGER NOT NULL DEFAULT 0, stopped INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(actor_id,request_id)) STRICT",
     );
     // Rows remembered before the limit have no start time (0 reads as long
-    // finished) and are not dismissed.
+    // finished) and are neither dismissed nor stopped.
     const known = sql
       .exec<{ name: string }>("PRAGMA table_info(pending_generations)")
       .toArray()
       .map((column) => column.name);
-    for (const column of ["created_at", "dismissed"])
+    for (const column of ["created_at", "dismissed", "stopped"])
       if (!known.includes(column))
         sql.exec(
           `ALTER TABLE pending_generations ADD COLUMN ${column} INTEGER NOT NULL DEFAULT 0`,
@@ -46,6 +46,10 @@ class PrintsFacet extends DurableObject<PrintsEnv, unknown> {
     );
     sql.exec(
       "CREATE INDEX IF NOT EXISTS pending_actor_holds ON pending_generations(actor_id,created_at)",
+    );
+    // The one request that took the place of each request that was over.
+    sql.exec(
+      "CREATE TABLE IF NOT EXISTS generation_successors (actor_id TEXT NOT NULL, request_id TEXT NOT NULL, successor_id TEXT NOT NULL, PRIMARY KEY(actor_id,request_id)) STRICT",
     );
     // A current table can still contain older speech requests. Rewrite them
     // once, committing the marker with the records it covers.

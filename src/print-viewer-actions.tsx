@@ -15,9 +15,12 @@ export type ViewerLibrary = Readonly<{
 export function ViewerActions({
   library,
   download,
+  compact = false,
 }: {
   library: ViewerLibrary | undefined;
   download: ReactNode;
+  /** On touch, Move and Delete are in the viewer's More menu instead. */
+  compact?: boolean;
 }) {
   return (
     <div
@@ -38,7 +41,7 @@ export function ViewerActions({
         />
       ) : null}
       {download}
-      {library?.onMove ? (
+      {!compact && library?.onMove ? (
         <IconButton
           size="xs"
           iconSize="sm"
@@ -48,7 +51,7 @@ export function ViewerActions({
           onClick={library.onMove}
         />
       ) : null}
-      {library?.onDelete ? (
+      {!compact && library?.onDelete ? (
         <IconButton
           size="xs"
           iconSize="sm"

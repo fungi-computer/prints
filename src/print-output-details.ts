@@ -28,6 +28,8 @@ const outputDetailsSchema = z.object({
     z.object({ path: z.string(), computerId: z.string().optional() }),
   ),
   characters: z.array(z.string()),
+  /** Stopped by a person, so the admitted price may not be what was charged. */
+  stopped: z.boolean(),
 });
 export type OutputDetails = z.output<typeof outputDetailsSchema>;
 

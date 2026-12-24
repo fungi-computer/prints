@@ -30,6 +30,8 @@ import {
   type PendingGeneration,
   pendingGenerationSchema,
   rememberGenerationInputSchema,
+  replaceGenerationInputSchema,
+  startGenerationInputSchema,
 } from "../src/media-recovery-contract.js";
 import {
   computerInputSchema,
@@ -154,6 +156,22 @@ const storedRecord = (json: string) =>
       onExcessProperty: "error",
     })(json),
   );
+
+/** The last request in this one's line of replacements, or itself. */
+function latestRequest(sql: Sql, memberId: string, requestId: string): string {
+  return sql
+    .exec<{ id: string }>(
+      `WITH RECURSIVE line(id, depth) AS (
+         SELECT ?, 0
+         UNION
+         SELECT successor_id, depth + 1 FROM generation_successors
+           JOIN line ON request_id = line.id WHERE actor_id = ?
+       ) SELECT id FROM line ORDER BY depth DESC LIMIT 1`,
+      requestId,
+      memberId,
+    )
+    .one().id;
+}
 
 export const memberBackendMethods = {
   [memberMethods.readNotices]: defineAppMethod<
@@ -314,9 +332,9 @@ export const memberBackendMethods = {
     output: reply,
     handler: (raw, context, caller) => {
       const input = decode(saveCharacterInputSchema, raw);
-      admitted(caller, input.computerId);
+      const { computerId } = admitted(caller, input.computerId);
       const sql = context.ctx.storage.sql;
-      const outcome = savePromptCharacter(sql, input);
+      const outcome = savePromptCharacter(sql, input, computerId);
       if (outcome.kind === "name-taken")
         throw new AppMethodRefusal(
           "conflict",
@@ -518,6 +536,10 @@ export const memberBackendMethods = {
       );
       const { memberId } = admitted(caller, record.reference.computerId);
       const sql = context.ctx.storage.sql;
+      // Another window already replaced this request: join that one.
+      const latest = latestRequest(sql, memberId, record.reference.requestId);
+      if (latest !== record.reference.requestId)
+        return { successor: { ...record.reference, requestId: latest } };
       const encoded = JSON.stringify(record);
       // A run that is already in flight is a replay; a new or retried run
       // needs room under the person's limit, whichever tab asks. A run holds
@@ -536,7 +558,7 @@ export const memberBackendMethods = {
              COALESCE(SUM(request_id=?),0) AS self
            FROM pending_generations
            WHERE actor_id=? AND created_at>?
-             AND (json_extract(record_json,'$.failure') IS NULL
+             AND ((json_extract(record_json,'$.failure') IS NULL AND dismissed=0)
                OR json_extract(record_json,'$.failure.reason')='CANCELLED')`,
           record.reference.requestId,
           record.reference.requestId,
@@ -562,24 +584,27 @@ export const memberBackendMethods = {
           record.reference.requestId,
         )
         .one();
-      if (stored.record_json !== encoded) {
-        // A retry re-remembers the same command; only a recorded failure may differ.
-        const previous = storedRecord(stored.record_json);
-        if (
-          previous.failure === undefined ||
-          JSON.stringify({ ...previous, failure: undefined }) !== encoded
-        )
-          throw new AppMethodRefusal(
-            "conflict",
-            "Generation reference already has another input",
-          );
-        sql.exec(
-          "UPDATE pending_generations SET record_json=? WHERE actor_id=? AND request_id=?",
-          encoded,
-          memberId,
-          record.reference.requestId,
+      // A retry re-remembers the same command: only a recorded failure and the
+      // host having taken it may differ. The failure goes, the other stays.
+      const previous = storedRecord(stored.record_json);
+      if (
+        JSON.stringify({
+          ...previous,
+          failure: undefined,
+          started: undefined,
+        }) !== encoded
+      )
+        throw new AppMethodRefusal(
+          "conflict",
+          "Generation reference already has another input",
         );
-      }
+      const kept = { ...record, started: previous.started };
+      sql.exec(
+        "UPDATE pending_generations SET record_json=? WHERE actor_id=? AND request_id=?",
+        JSON.stringify(kept),
+        memberId,
+        record.reference.requestId,
+      );
       // Remembering again means the run starts now. Only an accepted
       // remember restarts the window, never one refused above.
       sql.exec(
@@ -588,7 +613,114 @@ export const memberBackendMethods = {
         memberId,
         record.reference.requestId,
       );
-      return plain(record);
+      return plain(kept);
+    },
+  }),
+  [memberMethods.replaceGeneration]: defineAppMethod<
+    typeof wire,
+    typeof reply,
+    PrintsMethodContext
+  >({
+    ...hidden,
+    description:
+      "Put one new request in the place of a remembered request that is over.",
+    effect: "write",
+    input: wire,
+    output: reply,
+    handler: (raw, context, caller) => {
+      const { reference, successor } = decode(
+        replaceGenerationInputSchema,
+        raw,
+      );
+      const { memberId } = admitted(caller, reference.computerId);
+      if (successor.computerId !== reference.computerId)
+        throw new AppMethodRefusal(
+          "invalid",
+          "A replacement stays on its Computer",
+        );
+      const { sql } = context.ctx.storage;
+      // Every window that asks gets the same successor, so one press in each
+      // of two windows still makes one paid request.
+      return context.ctx.storage.transactionSync(() => {
+        const latest = latestRequest(sql, memberId, reference.requestId);
+        if (latest !== reference.requestId)
+          return { successor: { ...reference, requestId: latest } };
+        const row = sql
+          .exec<{ record_json: string }>(
+            "SELECT record_json FROM pending_generations WHERE actor_id=? AND request_id=? AND computer_id=?",
+            memberId,
+            reference.requestId,
+            reference.computerId,
+          )
+          .toArray()[0];
+        if (row === undefined)
+          throw new AppMethodRefusal(
+            "not_found",
+            "No remembered generation matches this reference",
+          );
+        const used = sql
+          .exec(
+            `SELECT 1 FROM pending_generations WHERE request_id=?
+             UNION ALL SELECT 1 FROM generation_successors WHERE request_id=?
+             UNION ALL SELECT 1 FROM method_generations WHERE request_id=?
+             UNION ALL SELECT 1 FROM prints WHERE print_id=?`,
+            successor.requestId,
+            successor.requestId,
+            successor.requestId,
+            successor.requestId,
+          )
+          .toArray();
+        if (used.length > 0)
+          throw new AppMethodRefusal(
+            "conflict",
+            "The replacement request is already in use",
+          );
+        // The record moves in one step, so its tile and prompt never vanish.
+        sql.exec(
+          "UPDATE pending_generations SET request_id=?,record_json=?,created_at=?,dismissed=0,stopped=0 WHERE actor_id=? AND request_id=?",
+          successor.requestId,
+          JSON.stringify(
+            normalizePendingGeneration({
+              ...storedRecord(row.record_json),
+              reference: successor,
+              failure: undefined,
+              started: undefined,
+            }),
+          ),
+          Date.now(),
+          memberId,
+          reference.requestId,
+        );
+        sql.exec(
+          "INSERT INTO generation_successors(actor_id,request_id,successor_id) VALUES (?,?,?)",
+          memberId,
+          reference.requestId,
+          successor.requestId,
+        );
+        return { successor };
+      });
+    },
+  }),
+  [memberMethods.startGeneration]: defineAppMethod<
+    typeof wire,
+    typeof reply,
+    PrintsMethodContext
+  >({
+    ...hidden,
+    description: "Record that the host took a remembered generation.",
+    effect: "write",
+    input: wire,
+    output: reply,
+    handler: (raw, context, caller) => {
+      const { reference } = decode(startGenerationInputSchema, raw);
+      const { memberId } = admitted(caller, reference.computerId);
+      const marked = context.ctx.storage.sql.exec(
+        "UPDATE pending_generations SET record_json=json_set(record_json,'$.started',json('true')) WHERE actor_id=? AND request_id=? AND computer_id=?",
+        memberId,
+        reference.requestId,
+        reference.computerId,
+      );
+      return { started: marked.rowsWritten > 0 };
     },
   }),
   [memberMethods.failGeneration]: defineAppMethod<
@@ -627,8 +759,9 @@ export const memberBackendMethods = {
       });
       const encoded = JSON.stringify(failed);
       sql.exec(
-        "UPDATE pending_generations SET record_json=? WHERE actor_id=? AND request_id=? AND computer_id=?",
+        "UPDATE pending_generations SET record_json=?,stopped=MAX(stopped,?) WHERE actor_id=? AND request_id=? AND computer_id=?",
         encoded,
+        input.failure.reason === "CANCELLED" ? 1 : 0,
         memberId,
         input.reference.requestId,
         input.reference.computerId,
@@ -650,12 +783,14 @@ export const memberBackendMethods = {
       const input = decode(forgetGenerationInputSchema, raw);
       const { memberId } = admitted(caller, input.reference.computerId);
       const sql = context.ctx.storage.sql;
-      // Dismissing a stopped run hides it but does not free its place:
-      // its provider call may still be going. It frees at the end of the hold.
+      // Dismissing stops a run that may still be going, and hides it: work
+      // already sent can still come back as a print. A stopped one also keeps its place
+      // under the limit. Both are dropped at the end of the hold.
       sql.exec(
-        `UPDATE pending_generations SET dismissed=1
+        `UPDATE pending_generations SET dismissed=1,stopped=1
          WHERE actor_id=? AND request_id=? AND computer_id=? AND created_at>?
-           AND json_extract(record_json,'$.failure.reason')='CANCELLED'`,
+           AND (json_extract(record_json,'$.failure') IS NULL
+             OR json_extract(record_json,'$.failure.reason')='CANCELLED')`,
         memberId,
         input.reference.requestId,
         input.reference.computerId,

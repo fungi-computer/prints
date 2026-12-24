@@ -18,6 +18,13 @@ import {
   DialogPortal,
   DialogTitle,
 } from "@fungi.computer/caps/components/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@fungi.computer/caps/components/dropdown-menu";
 import { Screen, Surface } from "@fungi.computer/caps/components/surface";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
 import { Loader } from "@fungi.computer/caps/components/loader";
@@ -28,10 +35,13 @@ import {
   ArrowLeft,
   ArrowRight,
   ExternalLink,
+  FolderInput,
   Info,
   Maximize,
   Minimize,
+  MoreHorizontal,
   Scan,
+  Trash2,
   X,
 } from "lucide-react";
 import { ViewerActions, type ViewerLibrary } from "./print-viewer-actions.js";
@@ -362,7 +372,7 @@ function useInkcapOpen(
   };
 }
 
-/** The existing file-open command stays an icon at every window width. */
+/** The existing file-open command stays an icon wherever there is a mouse. */
 function InkcapAction({
   source,
 }: {
@@ -379,6 +389,92 @@ function InkcapAction({
       disabled={opener.pending}
       onClick={opener.open}
     />
+  );
+}
+
+/**
+ * On touch four keys stay in the bar at a finger's size; the rest are here,
+ * with Delete last and apart.
+ */
+function ViewerMoreMenu({
+  library,
+  actualSize,
+  fullscreen,
+  computer,
+}: {
+  library: ViewerLibrary | undefined;
+  actualSize:
+    { on: boolean; disabled: boolean; toggle: () => void } | undefined;
+  fullscreen: ReturnType<typeof useViewerFullscreen> | undefined;
+  computer: Extract<GallerySource, { kind: "computer" }> | null;
+}) {
+  const opener = useInkcapOpen(computer);
+  if (
+    !library?.onMove &&
+    !library?.onDelete &&
+    !actualSize &&
+    !fullscreen &&
+    !computer
+  )
+    return null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={(props) => (
+          <IconButton
+            {...props}
+            size="xs"
+            iconSize="sm"
+            aria-label="More"
+            title="More"
+            icon={<MoreHorizontal />}
+          />
+        )}
+      />
+      <DropdownMenuContent>
+        {library?.onMove ? (
+          <DropdownMenuItem onSelect={library.onMove}>
+            <FolderInput aria-hidden size={16} /> Move to collection
+          </DropdownMenuItem>
+        ) : null}
+        {actualSize ? (
+          <DropdownMenuItem
+            disabled={actualSize.disabled}
+            onSelect={actualSize.toggle}
+          >
+            <Scan aria-hidden size={16} />{" "}
+            {actualSize.on ? "Fit to window" : "Actual size"}
+          </DropdownMenuItem>
+        ) : null}
+        {fullscreen ? (
+          <DropdownMenuItem
+            onSelect={() => {
+              void fullscreen.toggle();
+            }}
+          >
+            {fullscreen.active ? (
+              <Minimize aria-hidden size={16} />
+            ) : (
+              <Maximize aria-hidden size={16} />
+            )}{" "}
+            {fullscreen.active ? "Exit fullscreen" : "Fullscreen"}
+          </DropdownMenuItem>
+        ) : null}
+        {computer ? (
+          <DropdownMenuItem disabled={opener.pending} onSelect={opener.open}>
+            <ExternalLink aria-hidden size={16} /> Open in Inkcap
+          </DropdownMenuItem>
+        ) : null}
+        {library?.onDelete ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onSelect={library.onDelete}>
+              <Trash2 aria-hidden size={16} /> Delete
+            </DropdownMenuItem>
+          </>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -698,6 +794,7 @@ export function PrintViewer({
   const popup = useRef<HTMLDivElement>(null);
   const filesEditor = useFilesEditorInstalled(app);
   const phone = useMediaQuery(phoneQuery);
+  const touch = useMediaQuery("(pointer: coarse)");
   const sequence = viewerSequence(items);
   const previous = useRef(sequence);
   const key =
@@ -722,6 +819,8 @@ export function PrintViewer({
       candidate.onVisible?.();
   }, [items, key, reach]);
   const fullscreen = useViewerFullscreen();
+  // iPhone Safari has no fullscreen for a page, and a host may forbid it.
+  const canFullscreen = document.fullscreenEnabled;
   const [infoKey, setInfoKey] = useState<string | null>(null);
   const [actualSizeKey, setActualSizeKey] = useState<string | null>(null);
   useEffect(() => {
@@ -746,6 +845,11 @@ export function PrintViewer({
     items.find((candidate) => candidate.key === target);
   const computer =
     image?.source.kind === "computer" && filesEditor ? image.source : null;
+  const library = image ? libraryFor?.(image) : undefined;
+  const still = !isVideoPath(item.path) && !isAudioPath(item.path);
+  const toggleActualSize = () => {
+    setActualSizeKey(actualSizeKey === key ? null : key);
+  };
   const detailsOpen = infoKey === key && image !== undefined;
   const download = image ? (
     <Suspense fallback={null}>
@@ -819,8 +923,9 @@ export function PrintViewer({
             </span>
             <div className="prints-viewer-actions">
               <ViewerActions
-                library={image ? libraryFor?.(image) : undefined}
+                library={library}
                 download={download}
+                compact={touch}
               />
               <IconButton
                 size="xs"
@@ -836,40 +941,62 @@ export function PrintViewer({
                   setInfoKey(infoKey === key ? null : key);
                 }}
               />
-              {!isVideoPath(item.path) && !isAudioPath(item.path) ? (
-                <IconButton
-                  size="xs"
-                  iconSize="sm"
-                  aria-label="Actual size"
-                  title="Actual size"
-                  aria-pressed={actualSizeKey === key}
-                  active={actualSizeKey === key}
-                  icon={<Scan />}
-                  disabled={!item.url || Boolean(item.error)}
-                  onClick={() => {
-                    setActualSizeKey(actualSizeKey === key ? null : key);
-                  }}
-                />
-              ) : null}
-              <IconButton
-                size="xs"
-                iconSize="sm"
-                aria-label={
-                  fullscreen.active ? "Exit fullscreen" : "Fullscreen"
-                }
-                title={fullscreen.active ? "Exit fullscreen" : "Fullscreen"}
-                aria-pressed={fullscreen.active}
-                icon={fullscreen.active ? <Minimize /> : <Maximize />}
-                onClick={() => {
-                  void fullscreen.toggle();
-                }}
-              />
-              {computer ? (
-                <InkcapAction
+              {touch ? (
+                <ViewerMoreMenu
                   key={`${key}\n${image?.url ?? ""}`}
-                  source={computer}
+                  library={library}
+                  actualSize={
+                    still
+                      ? {
+                          on: actualSizeKey === key,
+                          disabled: !item.url || Boolean(item.error),
+                          toggle: toggleActualSize,
+                        }
+                      : undefined
+                  }
+                  fullscreen={canFullscreen ? fullscreen : undefined}
+                  computer={computer}
                 />
-              ) : null}
+              ) : (
+                <>
+                  {still ? (
+                    <IconButton
+                      size="xs"
+                      iconSize="sm"
+                      aria-label="Actual size"
+                      title="Actual size"
+                      aria-pressed={actualSizeKey === key}
+                      active={actualSizeKey === key}
+                      icon={<Scan />}
+                      disabled={!item.url || Boolean(item.error)}
+                      onClick={toggleActualSize}
+                    />
+                  ) : null}
+                  {canFullscreen ? (
+                    <IconButton
+                      size="xs"
+                      iconSize="sm"
+                      aria-label={
+                        fullscreen.active ? "Exit fullscreen" : "Fullscreen"
+                      }
+                      title={
+                        fullscreen.active ? "Exit fullscreen" : "Fullscreen"
+                      }
+                      aria-pressed={fullscreen.active}
+                      icon={fullscreen.active ? <Minimize /> : <Maximize />}
+                      onClick={() => {
+                        void fullscreen.toggle();
+                      }}
+                    />
+                  ) : null}
+                  {computer ? (
+                    <InkcapAction
+                      key={`${key}\n${image?.url ?? ""}`}
+                      source={computer}
+                    />
+                  ) : null}
+                </>
+              )}
               <IconButton
                 size="xs"
                 iconSize="sm"

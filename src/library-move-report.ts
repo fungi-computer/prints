@@ -24,6 +24,7 @@ function causeSummary(failed: MoveOutcome["failed"]): string {
   return others === 0 ? first : `${first} (and ${String(others)} more)`;
 }
 
+const nameOf = (path: string): string => path.split("/").at(-1) ?? path;
 const itemsOf = (count: number): string =>
   `${String(count)} ${count === 1 ? "item" : "items"}`;
 
@@ -32,7 +33,7 @@ export function reportMove(
   app: AppRoot,
   root: string,
   outcome: MoveOutcome,
-  changed: () => void,
+  changed: (moved: MoveOutcome["moved"]) => void,
 ): void {
   const { moved, failed, computerId } = outcome;
   if (failed.length > 0)
@@ -50,26 +51,43 @@ export function reportMove(
         void import("./library-methods.js")
           .then(async ({ moveFiles }) => {
             const byFolder = new Map<string, string[]>();
+            const renamed: { from: string; to: string }[] = [];
             for (const { from, to } of moved) {
+              if (nameOf(from) !== nameOf(to)) {
+                renamed.push({ from, to });
+                continue;
+              }
               const back = folderOf(root, from) ?? "";
               byFolder.set(back, [...(byFolder.get(back) ?? []), to]);
             }
-            const outcomes = await Promise.all(
-              [...byFolder].map(([folder, paths]) =>
+            const outcomes = await Promise.all([
+              ...[...byFolder].map(([folder, paths]) =>
                 moveFiles(
                   app,
                   { paths, folder: folder === "" ? undefined : folder },
                   computerId,
                 ),
               ),
-            );
+              // A rename goes back under its old name, one item per call.
+              ...renamed.map(({ from, to }) =>
+                moveFiles(
+                  app,
+                  {
+                    paths: [to],
+                    folder: folderOf(root, from),
+                    name: nameOf(from),
+                  },
+                  computerId,
+                ),
+              ),
+            ]);
             const stuck = outcomes.flatMap((undone) => undone.failed);
             if (stuck.length > 0)
               toast.error(
                 `Couldn't undo the move of ${itemsOf(stuck.length)}: ${causeSummary(stuck)}.`,
                 { toasterId: TOASTER, id: "prints-undo-error" },
               );
-            changed();
+            changed(outcomes.flatMap((undone) => undone.moved));
           })
           .catch((cause: unknown) => {
             reportCatchFailure("prints-load-undo", cause);

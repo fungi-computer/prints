@@ -55,11 +55,20 @@ body,
   gap: var(--spacing-2xs);
   top: var(--spacing-xs);
   right: var(--spacing-xs);
-  /* Bare glyphs over the picture: white with a soft shadow, no pad behind. */
-  color: white;
-  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.55));
   opacity: 0;
   transition: opacity 120ms ease;
+}
+/* White glyphs on the badges' dark backing, so they read on a white sky and in
+   a dark wood alike. The backing is 24px; the key around it may be larger. */
+.prints-gallery-tools .caps-icon-button,
+.prints-tile-mark .caps-icon-button {
+  color: white;
+}
+.prints-gallery-tools .caps-icon-button > span,
+.prints-tile-mark .caps-icon-button > span {
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.55);
+  box-shadow: 0 0 0 6px rgb(0 0 0 / 0.55);
 }
 .prints-gallery-tile:hover .prints-gallery-tools,
 .prints-gallery-tile:focus-within .prints-gallery-tools,
@@ -337,16 +346,23 @@ textarea[data-counting] {
   display: grid;
   gap: var(--spacing-sm);
 }
+/* One line high: a value that does not fit wraps out of sight and leaves the
+   icon alone, never a cut-off word. */
 .prints-settings-chip {
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--spacing-xs);
-  min-width: 0;
-}
-.prints-settings-chip-text {
+  justify-content: center;
+  column-gap: var(--spacing-xs);
+  height: 1lh;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
+}
+.prints-settings-chip > svg {
+  height: 1lh;
+}
+.prints-settings-chip-text {
+  flex: none;
   white-space: nowrap;
 }
 /* The model is the main choice: the settings chip gives way before its name does. */
@@ -642,7 +658,6 @@ span.prints-reference-role {
 @media (hover: none) {
   .prints-gallery-tools {
     opacity: 1;
-    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.55));
   }
   /* A small tile has room for one 44px key: More carries Info and reference. */
   .prints-gallery-tools:has(.caps-dropdown-trigger)
@@ -1007,8 +1022,6 @@ span.prints-reference-role {
 .prints-tile-mark {
   position: absolute;
   top: var(--spacing-xs);
-  color: white;
-  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.55));
 }
 .prints-tile-mark {
   left: var(--spacing-xs);
@@ -1024,8 +1037,7 @@ span.prints-reference-role {
   opacity: 1;
 }
 .prints-tile-mark[data-favorite] .prints-tile-heart {
-  color: var(--color-error);
-  filter: drop-shadow(0 0 2px rgb(255 255 255 / 0.7));
+  color: color-mix(in oklab, var(--color-error), white 40%);
 }
 .prints-tile-badge,
 .prints-tile-folder {
@@ -1099,7 +1111,7 @@ span.prints-reference-role {
 }
 @media (hover: none) {
   .prints-tile-mark:not([data-favorite]):not([data-checked]) {
-    opacity: 0.9;
+    opacity: 1;
   }
 }
 @container (max-width: 640px) {
@@ -1756,6 +1768,26 @@ span.prints-reference-role {
   border-radius: 0;
   container: prints-viewer / size;
   --caps-touch-target: 2rem;
+}
+/* A finger gets 44px keys in a 44px bar; the 32px rows above are for a mouse. */
+@media (pointer: coarse) {
+  .prints-viewer-popup {
+    --caps-touch-target: 2.75rem;
+  }
+  .prints-viewer-caption {
+    flex-basis: 2.75rem;
+    height: 2.75rem;
+  }
+  .prints-viewer-actions .caps-icon-button {
+    width: 2.75rem;
+    min-width: 2.75rem;
+    height: 2.75rem;
+    min-height: 2.75rem;
+    outline-offset: -4px;
+  }
+  .prints-viewer-details .prints-info-actions {
+    --caps-keycap-height: 2.75rem;
+  }
 }
 
 .prints-collection-create {

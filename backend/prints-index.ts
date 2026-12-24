@@ -66,8 +66,8 @@ export function completeGeneration(
     )
       return { kind: "actor-mismatch" };
     const pendingRow = sql
-      .exec<{ record_json: string }>(
-        "SELECT record_json FROM pending_generations WHERE actor_id=? AND request_id=? AND computer_id=?",
+      .exec<{ record_json: string; stopped: number }>(
+        "SELECT record_json,stopped FROM pending_generations WHERE actor_id=? AND request_id=? AND computer_id=?",
         actorId,
         printId,
         input.reference.computerId,
@@ -113,6 +113,7 @@ export function completeGeneration(
       typed: pending.typed,
       style: pending.style,
       characters: pending.characters,
+      stopped: pendingRow?.stopped === 1,
     });
     sql.exec(
       "DELETE FROM pending_generations WHERE actor_id=? AND request_id=? AND computer_id=?",

@@ -32,6 +32,9 @@ export const outputItemSchema = z.strictObject({
   characters: z.array(z.string().min(1).max(32)).max(16),
   /** Name of the saved style the prompt used at the time, or null for none. */
   style: z.string().min(1).max(64).nullable(),
+  /** A person stopped this video. costMilliunits is then the price it was
+   * admitted at; Billing has what was really charged. */
+  stopped: z.boolean(),
 });
 export const outputAtPathInputSchema = z.strictObject({
   path: z.string().startsWith("/").min(2).max(4096),

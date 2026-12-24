@@ -60,6 +60,22 @@ export function folderOf(
   return isRelativeFolder(parent) ? parent : undefined;
 }
 
+/** The folder an open view should show once these paths moved: itself, unless it went along. */
+export function followMove(
+  destination: string,
+  folder: RelativeFolder | undefined,
+  moved: readonly Readonly<{ from: string; to: string }>[],
+): RelativeFolder | undefined {
+  if (folder === undefined) return undefined;
+  const path = `${joinFolder(destination, folder)}/`;
+  const along = moved.find(({ from }) => path.startsWith(`${from}/`));
+  if (along === undefined) return folder;
+  const next = `${along.to}${path.slice(along.from.length, -1)}`.slice(
+    destination.length + 1,
+  );
+  return isRelativeFolder(next) ? next : undefined;
+}
+
 /** True when `path` is strictly inside `destination`, at any depth. */
 export function isInside(destination: string, path: string): boolean {
   const prefix = `${destination}/`;

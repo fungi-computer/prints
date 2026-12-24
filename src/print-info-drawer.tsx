@@ -555,7 +555,11 @@ export function PrintInfoDrawer({
           ) : null}
           {details?.print.source === "recorded" && cost !== null ? (
             <Fact icon={CircleDollarSign} label="Cost">
-              <span data-print-cost>{cost}</span>
+              <span data-print-cost>
+                {details.stopped
+                  ? "Stopped. Billing shows what was charged."
+                  : cost}
+              </span>
             </Fact>
           ) : null}
           {details ? (

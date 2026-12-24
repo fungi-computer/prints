@@ -14,7 +14,7 @@
         "$TURBO_ROOT$/apps/grove/test/journey-window.mjs",
         "$TURBO_ROOT$/apps/tourtois/test/journey-launcher.mjs",
         "$TURBO_ROOT$/tooling/deployment/journey/{error-text.d.mts,error-text.mjs,surface-driver.ts}",
-        "$TURBO_ROOT$/tooling/proof-runner/{isolated-chromium.mjs,owned-loopback.mjs,socket-relay.mjs}",
+        "$TURBO_ROOT$/tooling/proof-runner/{isolated-chromium.mjs,owned-loopback.mjs,proof-server.mjs,socket-relay.mjs}",
         "$TURBO_ROOT$/tooling/repository/scripts/workbench-proofs.mjs",
         "$TURBO_ROOT$/tooling/repository/src/core/{command-runner.ts,types.ts,workbench-proofs.ts}",
       ],

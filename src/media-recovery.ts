@@ -13,20 +13,29 @@ import {
 import {
   type GenerationFailure,
   normalizePendingGeneration,
+  generationSuccessorSchema,
   pendingGenerationSchema,
   type PendingGeneration,
 } from "./media-recovery-contract.js";
 
+/** Remember a command, or learn which request already took its place. */
 export async function rememberGeneration(
   capabilities: CapabilityDirectory,
   record: PendingGeneration,
-) {
+): Promise<
+  | Readonly<{ record: PendingGeneration }>
+  | Schema.Schema.Type<typeof generationSuccessorSchema>
+> {
   const expectedWire = Schema.decodeUnknownSync(pendingGenerationSchema, {
     onExcessProperty: "error",
   })(record);
   const expected = normalizePendingGeneration(expectedWire);
   const answer = Schema.decodeUnknownSync(
-    Schema.Union([pendingGenerationSchema, generationLimitRefusalSchema]),
+    Schema.Union([
+      pendingGenerationSchema,
+      generationSuccessorSchema,
+      generationLimitRefusalSchema,
+    ]),
     { onExcessProperty: "error" },
   )(
     await callMemberMethod(
@@ -38,14 +47,50 @@ export async function rememberGeneration(
     ),
   );
   if ("error" in answer) throw new GenerationLimitError(answer.message);
+  if ("successor" in answer) return answer;
   const confirmedWire = answer;
   const confirmed = normalizePendingGeneration(confirmedWire);
-  if (JSON.stringify(confirmed) !== JSON.stringify(expected))
+  // A request the host already took stays marked; nothing else may differ.
+  if (
+    JSON.stringify({ ...confirmed, started: undefined }) !==
+    JSON.stringify({ ...expected, started: undefined })
+  )
     throw new AppError(
       "Prints did not confirm the original generation command",
       { code: "PROTOCOL", retryable: false },
     );
-  return confirmed;
+  return { record: confirmed };
+}
+
+/** Replace a request that is over; every caller gets the same successor. */
+export async function replaceGeneration(
+  capabilities: CapabilityDirectory,
+  reference: MediaGenerationReference,
+  successor: MediaGenerationReference,
+): Promise<Schema.Schema.Type<typeof generationSuccessorSchema>> {
+  return Schema.decodeUnknownSync(generationSuccessorSchema, {
+    onExcessProperty: "error",
+  })(
+    await callMemberMethod(
+      capabilities,
+      memberMethods.replaceGeneration,
+      JSON.stringify({ reference, successor }),
+    ),
+  );
+}
+
+/** Record that the host took this request, so a later opening may collect it. */
+export async function startGeneration(
+  capabilities: CapabilityDirectory,
+  reference: MediaGenerationReference,
+) {
+  Schema.decodeUnknownSync(Schema.Struct({ started: Schema.Boolean }))(
+    await callMemberMethod(
+      capabilities,
+      memberMethods.startGeneration,
+      JSON.stringify({ reference }),
+    ),
+  );
 }
 
 /** Record why a remembered generation failed, so the reason survives a reload. */

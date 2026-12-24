@@ -51,3 +51,10 @@ export async function withReadDeadline<T>(
     clearTimeout(timer);
   }
 }
+
+/** How long a host may take to say whether a generation stopped. */
+const stopDeadlineMs = 8_000;
+
+/** Ask the host to stop; one that does not answer counts as a refused stop. */
+export const withStopDeadline = (stop: () => Promise<void>): Promise<void> =>
+  withReadDeadline("The request to stop", stop, stopDeadlineMs);
