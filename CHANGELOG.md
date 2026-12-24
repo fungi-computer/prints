@@ -1,5 +1,23 @@
 # @fungi.computer/prints
 
+## 0.28.46
+
+### Patch Changes
+
+- Changes since 0.28.45:
+
+  - fix(prints): name close in collections
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/caps@0.27.8
+  - @fungi.computer/darkroom@0.15.2
+  - @fungi.computer/parakeet@0.26.2
+  - @fungi.computer/agar-browser@0.4.8
+  - @fungi.computer/agar@0.49.5
+  - @fungi.computer/computer-contract@0.6.70
+
 ## 0.28.45
 
 ### Patch Changes

@@ -19,7 +19,7 @@ export function LibraryFoldersDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="prints-folders-dialog">
-        <DialogHeader>
+        <DialogHeader closeLabel="Close collections">
           <DialogTitle>Collections</DialogTitle>
         </DialogHeader>
         <LibraryRail {...rail} />

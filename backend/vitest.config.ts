@@ -1,3 +1,4 @@
+import { hangLimits } from "../../../tooling/repository/scripts/test-limits.mjs";
 import { defineConfig } from "vitest/config";
 
 const source = (path: string): string =>
@@ -13,6 +14,7 @@ export default defineConfig({
     },
   },
   test: {
+    ...hangLimits,
     root: source("."),
     environment: "node",
     include: ["test/*.test.{ts,mjs}"],
