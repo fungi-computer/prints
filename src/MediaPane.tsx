@@ -40,7 +40,8 @@ import { Button } from "@fungi.computer/caps/components/button";
 import { KeycapButton } from "@fungi.computer/caps/components/keycap";
 import { ScrollArea } from "@fungi.computer/caps/components/scroll-area";
 import { Input } from "@fungi.computer/caps/components/input";
-import { Toaster, toast } from "@fungi.computer/caps/components/toaster";
+import { withToast } from "./deferred-toast.js";
+import { PrintsToaster } from "./prints-toaster.js";
 import {
   ReadDeadlineError,
   readFailureMessage,
@@ -292,9 +293,11 @@ type GenerationSubmit = (draft: GenerationDraft) => Promise<boolean>;
 
 /** One generation-failure surface, using the existing Caps/Sonner owner. */
 function notifyGenerationFailure(message: string) {
-  toast.error(message, {
-    id: "prints-generation-error",
-    toasterId: "prints-generation-notices",
+  withToast((toast) => {
+    toast.error(message, {
+      id: "prints-generation-error",
+      toasterId: "prints-generation-notices",
+    });
   });
 }
 
@@ -686,7 +689,18 @@ function GenerationComposer({
   const referencesOver = values.references.length > referenceLimit;
   const promptRef = useRef<HTMLDivElement>(null);
   const regionId = useId();
-  const layout = useComposerLayout(promptRef);
+  // The storage client is not needed to draw the composer, so it loads after it.
+  const openSizeStore = useMemo(
+    () =>
+      commandApp === undefined
+        ? null
+        : async () => {
+            const module = await import("./composer-size-storage.js");
+            return module.openComposerSizeStore(commandApp);
+          },
+    [commandApp],
+  );
+  const layout = useComposerLayout(promptRef, openSizeStore);
   const [overflowing, setOverflowing] = useState(false);
   const promptLength = promptOver ? typedLength + addedLength : 0;
   const promptOverReason =
@@ -724,10 +738,13 @@ function GenerationComposer({
       // and say so, since the next image would otherwise come out at a size
       // the person did not knowingly pick.
       setMatchReference(false);
-      toast(
-        `Size kept at ${String(sizeNow.current.width)} × ${String(sizeNow.current.height)}; Match first reference turned off`,
-        { toasterId: "prints-generation-notices" },
-      );
+      const { width, height } = sizeNow.current;
+      withToast((toast) => {
+        toast(
+          `Size kept at ${String(width)} × ${String(height)}; Match first reference turned off`,
+          { toasterId: "prints-generation-notices" },
+        );
+      });
       return;
     }
     draft.change({ width: matched.width });
@@ -2605,7 +2622,7 @@ export function MediaPane({
         }
       }}
     >
-      <Toaster id="prints-generation-notices" />
+      <PrintsToaster />
       <div
         className="prints-library"
         data-library={libraryVisible || undefined}

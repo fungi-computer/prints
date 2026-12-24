@@ -92,10 +92,19 @@ This is sample data (nothing is generated), not a live Oyster.
   prompt and lineage and keeps the AI marker and the print's id; the file on the
   Computer stays as it is.
 - **Share** a generated print from Image info, where the host offers it (the
-  Fungi Hub does): a public, read-only page shows the picture or video, with its
-  prompt only if **Shared page: Show prompt** is on. Prints are private until
-  you turn sharing on, and turning it off stops the link at once. Changing that
-  switch while shared makes a new link.
+  Fungi Hub does): a public, read-only page shows the picture or video, its
+  model, size and date, and its prompt only if **Shared page: Show prompt** is
+  on. That prompt includes the saved descriptions of its characters and the text
+  of its style. Prints are private until you turn sharing on, and turning it off
+  stops the link at once. Changing that switch while shared makes a new link.
+  The sign-up page it leads to shows your name. Moving or renaming the file
+  keeps the link; deleting, editing or replacing it ends the link for good, also
+  when the file comes back. A file deleted by a background process on the
+  Computer can stay visible until the next sync; turn sharing off if it has to
+  be gone at once. With the prompt hidden, the page serves a copy made from the
+  pixels alone, since a supplier may write the prompt into its file; a picture
+  that cannot be copied, and any video, is only shared with its prompt. The link
+  also ends when whoever shared it leaves the Team.
 - Retry a failed attempt from its tile or from **Activity**, the key in the
   window's status bar. A retry resumes the same attempt instead of generating
   again, and **Resume** picks up an unfinished image after a reload.

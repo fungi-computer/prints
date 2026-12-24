@@ -1,3 +1,6 @@
+import { appStorage } from "@fungi.computer/agar/storage";
+import { createMemberStorageFixture } from "./member-storage.fixture.js";
+import { createPreviewCommands } from "@fungi.computer/agar-browser";
 import {
   deleteCharacterInputSchema,
   saveCharacterInputSchema,
@@ -642,6 +645,7 @@ export function createPrintsFixture(
           [Symbol.dispose]: () => undefined,
         }),
     });
+  register(appStorage, createMemberStorageFixture());
   register(appsOpen, {
     open: () => Promise.resolve(),
     role: () =>
@@ -1663,7 +1667,7 @@ export function createPrintsFixture(
   return {
     notices: createNoticeCenter(),
     capabilities,
-    commands: { register: () => Promise.resolve(() => undefined) },
+    commands: createPreviewCommands(),
     context: {
       get: () => context,
       subscribe: (listener) => {
@@ -1677,6 +1681,7 @@ export function createPrintsFixture(
     lifecycle: { get: () => "connected", subscribe: () => () => undefined },
     theme: { get: () => "latte", subscribe: () => () => undefined },
     window: {
+      onRecoverUnsavedText: () => () => undefined,
       onBeforeClose: () => () => undefined,
       navigation: opt.navigation ?? inertHostNavigation,
     },
