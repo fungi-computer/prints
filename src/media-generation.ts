@@ -1,6 +1,6 @@
 import { generatedReferenceDefault } from "./print-output-details.js";
 import { AppError, mediaGeneration } from "@fungi.computer/agar";
-import { readFailureMessage } from "./read-deadline.js";
+import { readFailureMessage, withStopDeadline } from "./read-deadline.js";
 import {
   describeAppError,
   type ErrorDescription,
@@ -34,7 +34,9 @@ import {
   generationDestinationFor,
   generationInputFor,
   generationPendingLabel,
+  maybeUnsent,
   modelFor,
+  requestIsOver,
   resolveReferenceRoles,
   validationMessage,
   GENERATION_UNAVAILABLE_REASON,
@@ -49,6 +51,7 @@ import {
   GenerationLimitError,
   generationHoldMs,
   generationLimitReason,
+  retryPressMs,
 } from "./generation-limit.js";
 import {
   operationInputFor,
@@ -59,12 +62,15 @@ import {
   type PrintOperation,
 } from "./print-operations.js";
 import { mediaModelsQuery } from "./media-queries.js";
+import { galleryKeys } from "./media-gallery-query.js";
 import {
   completeGeneration,
   failGeneration,
   forgetGeneration,
   listGenerations,
   rememberGeneration,
+  replaceGeneration,
+  startGeneration,
 } from "./media-recovery.js";
 import {
   normalizePendingGeneration,
@@ -119,11 +125,17 @@ type Command = {
 };
 type Run = Command & {
   resumed?: boolean;
+  /** Its file is already on the wall; only the print's details are missing. */
+  onWall?: boolean;
+  /** When the person pressed Retry on a failed run: a request then found to be over is replaced. */
+  pressedAt?: number;
   session: MediaGenerationSession;
   controller: AbortController;
   recoveryKey: QueryKey;
   ticket: number;
 };
+/** The old request was replaced; this one runs the same command in its place. */
+type Replacement = Readonly<{ replacement: MediaGenerationReference }>;
 /** One run's failure, kept beside the others so none overwrites another. */
 type RunFailure = Readonly<{
   requestId: string;
@@ -148,6 +160,7 @@ export function useMediaGeneration({
   styles,
   characters,
   charactersReady,
+  savedPaths,
 }: {
   connection: MediaConnection | null;
   folder: ReturnType<typeof useMediaFolder>;
@@ -155,6 +168,8 @@ export function useMediaGeneration({
   styles: readonly PromptStyle[];
   characters: readonly PromptCharacter[];
   charactersReady: boolean;
+  /** Files the wall lists on the selected Computer. */
+  savedPaths: ReadonlySet<string>;
 }) {
   const app = connection?.app ?? null;
   const computerId = useComputerId(app);
@@ -219,10 +234,10 @@ export function useMediaGeneration({
   /** Every run's command until it succeeds or is dismissed, by request id. */
   const commands = useRef(new Map<string, Command>());
   /** Runs the person stopped, so their abort records a Retry-able failure. */
-  const stopping = useRef(new Set<string>());
+  const stopping = useRef(new Map<string, Promise<boolean>>());
   /**
-   * When each stopped run was stopped. Stop ends the waiting, not the paid
-   * provider call, so a stopped run keeps its place until the hold passes.
+   * When each stopped run was stopped. Stop does not end a provider call
+   * already running, so a stopped run keeps its place until the hold passes.
    */
   const stoppedAt = useRef(new Map<string, number>());
   const holdTimers = useRef(new Set<ReturnType<typeof setTimeout>>());
@@ -311,7 +326,7 @@ export function useMediaGeneration({
   };
   const generate = useMutation({
     mutationKey: [...key, "run"],
-    mutationFn: async (run: Run): Promise<GenerationRecord> => {
+    mutationFn: async (run: Run): Promise<GenerationRecord | Replacement> => {
       run.controller.signal.throwIfAborted();
       const pendingRecord = normalizePendingGeneration({
         reference: run.reference,
@@ -320,7 +335,13 @@ export function useMediaGeneration({
         style: run.style,
         characters: run.characters,
       });
-      await rememberGeneration(run.connection.app.capabilities, pendingRecord);
+      const remembered = await rememberGeneration(
+        run.connection.app.capabilities,
+        pendingRecord,
+      );
+      // Another window already replaced this request; only join that one.
+      if ("successor" in remembered)
+        return { replacement: remembered.successor };
       markFailure(run.recoveryKey, run.reference.requestId, undefined);
       run.controller.signal.throwIfAborted();
       const attempt = await run.session.restoreAttempt(run.reference);
@@ -328,7 +349,35 @@ export function useMediaGeneration({
       try {
         result = await attempt.generate(pendingRecord.input, {
           signal: run.controller.signal,
+          onStarted: () => {
+            void startGeneration(
+              run.connection.app.capabilities,
+              run.reference,
+            ).catch((failed: unknown) => {
+              reportCatchFailure("start-generation", failed);
+            });
+          },
         });
+      } catch (cause) {
+        // Retry asks with the original request first: a result already paid for
+        // comes back under it. Only a request that ended for good is replaced,
+        // and only by the press itself, not by an answer minutes later.
+        if (
+          run.pressedAt === undefined ||
+          Date.now() - run.pressedAt > retryPressMs ||
+          !requestIsOver(cause)
+        )
+          throw cause;
+        run.controller.signal.throwIfAborted();
+        const next = await run.session.createAttempt();
+        const candidate = next.reference;
+        next[Symbol.dispose]();
+        const { successor } = await replaceGeneration(
+          run.connection.app.capabilities,
+          run.reference,
+          candidate,
+        );
+        return { replacement: successor };
       } finally {
         attempt[Symbol.dispose]();
       }
@@ -340,7 +389,7 @@ export function useMediaGeneration({
       return { input: run.input, result };
     },
     onMutate: (run) => {
-      if (!selected(run) || run.controller.signal.aborted) return;
+      if (run.onWall || !selected(run) || run.controller.signal.aborted) return;
       const model = modelFor(run.session.models, run.input.settings.model);
       const slot: GallerySlot = {
         key: `${run.reference.computerId}:${run.input.destination.path}`,
@@ -358,19 +407,53 @@ export function useMediaGeneration({
     onSuccess: (record, run) => {
       removeRecord(run.recoveryKey, run.reference.requestId);
       commands.current.delete(run.reference.requestId);
+      if ("replacement" in record) {
+        if (selected(run) && !run.controller.signal.aborted)
+          begin({
+            ...run,
+            reference: record.replacement,
+            pressedAt: undefined,
+          });
+        else
+          callbacks.current.release(
+            `${run.reference.computerId}:${run.input.destination.path}`,
+          );
+        return;
+      }
+      if (run.onWall) {
+        const { app: owner } = run.connection;
+        for (const queryKey of [
+          queryKeys.of(owner, "prints", "output-details"),
+          galleryKeys.describedAll(owner),
+        ])
+          void client.invalidateQueries({ queryKey });
+        return;
+      }
       if (!selected(run) || run.controller.signal.aborted) return;
       callbacks.current.saved(record, run.connection);
     },
-    onError: (cause, run) => {
+    onError: async (cause, run) => {
       reportCatchFailure("generate-media", cause, {
         requestId: run.reference.requestId,
       });
+      if (run.onWall) {
+        // The picture is there, so nothing failed for the person. The record
+        // stays, and the next opening asks again.
+        commands.current.delete(run.reference.requestId);
+        return;
+      }
       if (run.controller.signal.aborted) {
         // Only the person's Stop is a result worth keeping; closing Prints is not.
-        if (stopping.current.delete(run.reference.requestId)) {
+        const hostStop = stopping.current.get(run.reference.requestId);
+        if (hostStop !== undefined) {
+          // Retry shows once the host answered, so it cannot overtake the stop.
+          const confirmed = await hostStop;
+          stopping.current.delete(run.reference.requestId);
           const stopped: GenerationFailure = {
             reason: "CANCELLED",
-            message: "Stopped. Retry to run it again.",
+            message: confirmed
+              ? "Stopped. Work that was already sent may still be charged; Billing shows it. Retry to run it again."
+              : "Prints couldn’t confirm the stop, so this may still finish and be charged. Retry to check for it.",
           };
           void failGeneration(
             run.connection.app.capabilities,
@@ -447,11 +530,13 @@ export function useMediaGeneration({
       );
     },
     onSettled: (result, _cause, run) => {
-      run.settled?.(
-        selected(run) && !run.controller.signal.aborted
-          ? (result ?? null)
-          : null,
-      );
+      // A replacement run carries `settled` on and answers it itself.
+      if (result === undefined || !("replacement" in result))
+        run.settled?.(
+          selected(run) && !run.controller.signal.aborted
+            ? (result ?? null)
+            : null,
+        );
       if (active.current.get(run.reference.requestId) === run.controller)
         active.current.delete(run.reference.requestId);
     },
@@ -461,6 +546,14 @@ export function useMediaGeneration({
     mutationFn: async (
       run: Command & { recoveryKey: QueryKey; controller: AbortController },
     ) => {
+      // Dismissing stops the run too: without a final answer it could go on,
+      // and be paid for, with nothing left here to show it.
+      if (!session)
+        throw new AppError(
+          "Media is not available, so this print can’t be stopped yet. Try again.",
+          { code: "DISCONNECTED", retryable: true },
+        );
+      await withStopDeadline(() => session.cancelAttempt(run.reference));
       await forgetGeneration(run.connection.app.capabilities, run.reference);
     },
     onSuccess: (_result, run) => {
@@ -471,7 +564,7 @@ export function useMediaGeneration({
       );
     },
     onError: (cause, run) => {
-      if (selected(run)) failRecovery(describeAppError(cause).message);
+      if (selected(run)) failRecovery(readFailureMessage(cause));
     },
     onSettled: (_result, _cause, run) => {
       if (active.current.get(run.reference.requestId) === run.controller)
@@ -548,17 +641,35 @@ export function useMediaGeneration({
   }, [app, computerId, connection, client]);
   /** Forget one failed run: its remembered command, its error and its record. */
   const dismissRun = (requestId: string) => {
-    setFailures((previous) =>
-      previous.filter((entry) => entry.requestId !== requestId),
-    );
     const command = commands.current.get(requestId);
     if (!command || active.current.has(requestId)) return;
-    commands.current.delete(requestId);
     const controller = new AbortController();
     active.current.set(requestId, controller);
     discard.mutate({ ...command, controller, recoveryKey });
   };
-  const run = (command: Command & { resumed?: boolean }) => {
+  /** Start one admitted run; the caller has checked Computer and limit. */
+  const begin = (
+    command: Omit<Run, "controller" | "ticket" | "recoveryKey">,
+  ) => {
+    const id = command.reference.requestId;
+    const controller = new AbortController();
+    active.current.set(id, controller);
+    commands.current.set(id, command);
+    stoppedAt.current.delete(id);
+    setFailures((previous) =>
+      previous.filter((entry) => entry.requestId !== id),
+    );
+    setAdmissionError(null);
+    setRecoveryError(null);
+    ticket.current += 1;
+    generate.mutate({
+      ...command,
+      controller,
+      ticket: ticket.current,
+      recoveryKey,
+    });
+  };
+  const run = (command: Command & Pick<Run, "resumed" | "pressedAt">) => {
     const id = command.reference.requestId;
     if (active.current.has(id)) return false;
     if (!selected(command)) {
@@ -574,23 +685,7 @@ export function useMediaGeneration({
       failRecovery(generationLimitReason);
       return false;
     }
-    const controller = new AbortController();
-    active.current.set(id, controller);
-    commands.current.set(id, command);
-    stoppedAt.current.delete(id);
-    setFailures((previous) =>
-      previous.filter((entry) => entry.requestId !== id),
-    );
-    setAdmissionError(null);
-    setRecoveryError(null);
-    ticket.current += 1;
-    generate.mutate({
-      ...command,
-      session,
-      controller,
-      ticket: ticket.current,
-      recoveryKey,
-    });
+    begin({ ...command, session });
     return true;
   };
   useEffect(() => {
@@ -600,21 +695,38 @@ export function useMediaGeneration({
       if (
         record.failure !== undefined ||
         autoResumed.current.has(id) ||
-        record.reference.computerId !== computerId ||
-        modelFor(session.models, record.input.settings.model)?.kind !== "video"
+        record.reference.computerId !== computerId
       )
         continue;
+      const command = {
+        connection,
+        ...record,
+        draft: draftFromInput(record.input),
+      };
+      // Prints closed between the save and the record of it. The same request
+      // answers with what it was and cost; it takes no place under the limit.
       if (
-        run({
-          connection,
-          ...record,
-          resumed: true,
-          draft: draftFromInput(record.input),
-        })
-      )
+        savedPaths.has(record.input.destination.path) &&
+        session.computerId === computerId &&
+        !active.current.has(id)
+      ) {
         autoResumed.current.add(id);
+        begin({ ...command, session, onWall: true });
+        continue;
+      }
+      // Video, music and speech run on after Prints closes, once the host took
+      // them. An image does not, and a request the host may never have seen
+      // would start, and be paid for, now: that is the person's choice.
+      const kind = modelFor(session.models, record.input.settings.model)?.kind;
+      if (
+        kind === undefined ||
+        kind === "image" ||
+        maybeUnsent(kind, record.started)
+      )
+        continue;
+      if (run({ ...command, resumed: true })) autoResumed.current.add(id);
     }
-  }, [connection, computerId, session, pending.isSuccess, records]);
+  }, [connection, computerId, session, pending.isSuccess, records, savedPaths]);
   /**
    * `labels` are the label numbers of `draft.references`, as the prompt names
    * them; absent, `@image1` is the first reference.
@@ -912,10 +1024,21 @@ export function useMediaGeneration({
         if (
           command.input.destination.path !== path ||
           !controller ||
+          !session ||
           !activeGenerations.has(id)
         )
           continue;
-        stopping.current.add(id);
+        // Closing Prints only ends the waiting; Stop also tells the host.
+        stopping.current.set(
+          id,
+          withStopDeadline(() => session.cancelAttempt(command.reference)).then(
+            () => true,
+            (failed: unknown) => {
+              reportCatchFailure("stop-generation", failed);
+              return false;
+            },
+          ),
+        );
         stoppedAt.current.set(id, Date.now());
         // Re-render when the hold ends, so Generate comes back on its own.
         const timer = setTimeout(() => {
@@ -946,17 +1069,13 @@ export function useMediaGeneration({
       run({
         connection,
         ...record,
+        // Without a recorded failure nobody knows how it ended: only check.
+        pressedAt: record.failure === undefined ? undefined : Date.now(),
         draft: draftFromInput(record.input),
       });
     },
     discard: (record: PendingGeneration) => {
       if (!connection || active.current.has(record.reference.requestId)) return;
-      commands.current.delete(record.reference.requestId);
-      setFailures((previous) =>
-        previous.filter(
-          (entry) => entry.requestId !== record.reference.requestId,
-        ),
-      );
       const controller = new AbortController();
       active.current.set(record.reference.requestId, controller);
       discard.mutate({
@@ -974,7 +1093,8 @@ export function useMediaGeneration({
         failure.retryable && commands.current.has(failure.requestId)
           ? () => {
               const command = commands.current.get(failure.requestId);
-              if (command && selected(command)) run(command);
+              if (command && selected(command))
+                run({ ...command, pressedAt: Date.now() });
             }
           : undefined,
       dismiss: () => {
@@ -989,7 +1109,7 @@ export function useMediaGeneration({
       for (const command of commands.current.values()) {
         if (command.input.destination.path !== path || !selected(command))
           continue;
-        return run(command);
+        return run({ ...command, pressedAt: Date.now() });
       }
       return false;
     },

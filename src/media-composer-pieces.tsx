@@ -308,7 +308,9 @@ export function MediaComposerTextarea({
             else onSlashPick();
             return;
           }
-          if (event.key === "Enter" && !event.shiftKey) {
+          // A touch keyboard has no Shift+Enter: there Return makes a new line,
+          // and only Generate spends credit.
+          if (event.key === "Enter" && !event.shiftKey && !layout.coarse) {
             event.preventDefault();
             void send();
             return;

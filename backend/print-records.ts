@@ -56,6 +56,18 @@ export function printTyped(sql: SqlStorage, printId: string): TypedInput {
   return { prompt: decoded.prompt, references: decoded.own_references };
 }
 
+/**
+ * Whether a person stopped this video before it finished. The supplier may then
+ * have billed less than the price it was admitted at.
+ */
+export function printStopped(sql: SqlStorage, printId: string): boolean {
+  return (
+    sql
+      .exec("SELECT print_id FROM stopped_prints WHERE print_id=?", printId)
+      .toArray().length > 0
+  );
+}
+
 /** The current index columns, including measured audio durations. */
 const PRINTS_COLUMNS = `
       print_id TEXT PRIMARY KEY,
@@ -142,6 +154,9 @@ export function ensurePrintsIndexTables(sql: SqlStorage): void {
       prompt TEXT NOT NULL,
       own_references INTEGER NOT NULL
     ) STRICT`,
+  );
+  sql.exec(
+    "CREATE TABLE IF NOT EXISTS stopped_prints (print_id TEXT PRIMARY KEY) STRICT",
   );
   sql.exec(
     `CREATE TABLE IF NOT EXISTS favorites (
@@ -265,6 +280,8 @@ export function recordCompletedPrint(
     style?: string | undefined;
     /** Names of the saved characters the prompt was composed with, in order. */
     characters?: readonly string[] | undefined;
+    /** A person stopped the run; a video is then billed for what was used. */
+    stopped?: boolean;
   }>,
 ): PrintRecord {
   const { printId, computerId, settings } = input;
@@ -309,6 +326,8 @@ export function recordCompletedPrint(
     input.typed.prompt,
     input.typed.references,
   );
+  if (input.stopped === true && kind === "video")
+    sql.exec("INSERT INTO stopped_prints (print_id) VALUES (?)", printId);
   if (input.style !== undefined) recordPrintStyle(sql, printId, input.style);
   const referencePaths = settings.references ?? [];
   const referencePrintIds = input.references ?? [];
@@ -440,6 +459,7 @@ export function indexedOutputs(
       characters: printCharacters(sql, record.printId),
       style: printStyle(sql, record.printId),
       typed: printTyped(sql, record.printId),
+      stopped: printStopped(sql, record.printId),
     };
   });
   const last = items.at(-1)?.print;
@@ -575,7 +595,14 @@ export function rewriteMovedPaths(
       computerId,
       computerId,
     );
-    sql.exec(rewritePath("prompt_character_references", ""), ...args);
+    sql.exec(
+      rewritePath(
+        "prompt_character_references",
+        "AND (computer_id = ? OR computer_id IS NULL)",
+      ),
+      ...args,
+      computerId,
+    );
   }
 }
 

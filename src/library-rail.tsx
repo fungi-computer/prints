@@ -1,9 +1,12 @@
 import {
+  useCallback,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
+  type Ref,
 } from "react";
 import { FileTree, useFileTree } from "@pierre/trees/react";
 import type { AppRoot } from "@fungi.computer/agar";
@@ -15,8 +18,24 @@ import {
 } from "@fungi.computer/agar/computer-tree";
 import { describeAppError } from "@fungi.computer/agar/errors";
 import { Button } from "@fungi.computer/caps/components/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuPopup,
+  DropdownMenuPortal,
+  DropdownMenuPositioner,
+  DropdownMenuTrigger,
+} from "@fungi.computer/caps/components/dropdown-menu";
 import { toast } from "@fungi.computer/caps/components/toaster";
-import { FolderInput, FolderPlus, Heart, Images, Pencil } from "lucide-react";
+import {
+  FolderInput,
+  FolderPlus,
+  Heart,
+  Images,
+  MoreHorizontal,
+  Pencil,
+} from "lucide-react";
 import type { LibraryView } from "./media-folder.js";
 import { joinFolder, type RelativeFolder } from "./library-view.js";
 
@@ -96,6 +115,13 @@ export type LibraryTreeProps = Readonly<{
   canWrite: boolean;
   /** Bumped by the owner to re-read the Computer after a move or rename. */
   version: number;
+  /** Paths that change took away: the tree stops reading them. */
+  gone?: readonly string[];
+  /** Lets a control outside the tree start a row's own rename. */
+  handle?: Ref<LibraryTreeHandle>;
+}>;
+export type LibraryTreeHandle = Readonly<{
+  startRenaming: (folder: RelativeFolder) => void;
 }>;
 
 /**
@@ -115,13 +141,17 @@ export function LibraryTree({
   onMoveRows,
   canWrite,
   version,
+  gone,
+  handle,
 }: LibraryTreeProps): React.JSX.Element {
   const activePath = folderTreePath(activeFolder);
-  const { scope, snapshot, requestPage, reload } = useComputerTreePages({
-    app,
-    rootPath: root,
-    activePath: `${joinFolder(root, activeFolder)}/.`,
-  });
+  const { scope, snapshot, requestPage, reload, forget } = useComputerTreePages(
+    {
+      app,
+      rootPath: root,
+      activePath: `${joinFolder(root, activeFolder)}/.`,
+    },
+  );
   // Pierre selects the row it starts dragging. That is not the person opening
   // the folder, and opening it mid-drag loads its children into the model, which
   // ends the drag before it can drop.
@@ -148,6 +178,8 @@ export function LibraryTree({
     onMoveRows,
     requestPage,
   };
+  /** The open folder's row, once the tree shows it selected. */
+  const lastActive = useRef<string | null>(null);
   const editable = mode === "browse" && canWrite;
   const [rowHeight] = useState(rowHeightPx);
   const { model } = useFileTree({
@@ -157,6 +189,10 @@ export function LibraryTree({
     flattenEmptyDirectories: false,
     search: false,
     composition: { contextMenu: { enabled: mode === "browse" } },
+    // Caps' touch size for text fields, under which an iPhone zooms the page,
+    // cannot reach into the tree's shadow root.
+    unsafeCSS:
+      "@media (pointer: coarse) { [data-item-rename-input] { font-size: var(--caps-touch-field-size, 16px); } }",
     onSelectionChange(selected) {
       // The tree following the open folder is not the person choosing one.
       if (callbacks.current.quiet || dragging.current) return;
@@ -195,8 +231,21 @@ export function LibraryTree({
     renaming: editable
       ? {
           canRename: (item) => !isRootRow(item.path),
+          onError: (error) => {
+            toast.error(`Couldn't rename: ${error}`, {
+              id: "prints-tree-error",
+              toasterId: "prints-generation-notices",
+            });
+          },
           onRename: ({ sourcePath, destinationPath }) => {
             const name = destinationPath.replace(/\/$/, "").split("/").at(-1);
+            // The tree now moves its own row, which selects it. That is not the
+            // person opening it, and the Computer has not renamed it yet.
+            callbacks.current.quiet = true;
+            queueMicrotask(() => {
+              callbacks.current.quiet = false;
+            });
+            lastActive.current = null;
             if (name !== undefined)
               callbacks.current.onRename?.(
                 absolutePathOf(callbacks.current.root, sourcePath),
@@ -206,17 +255,41 @@ export function LibraryTree({
         }
       : undefined,
   });
+  const startRenaming = useCallback(
+    (row: string) => {
+      // Pierre selects the row it renames; that must not open it, which in the
+      // Collections window also closes the tree under the name being typed.
+      callbacks.current.quiet = true;
+      try {
+        model.startRenaming(row);
+      } finally {
+        callbacks.current.quiet = false;
+      }
+    },
+    [model],
+  );
+  useImperativeHandle(
+    handle,
+    () => ({
+      startRenaming: (folder) => {
+        startRenaming(folderTreePath(folder));
+      },
+    }),
+    [startRenaming],
+  );
   const state = useRef(createComputerTreeSyncState());
   useLayoutEffect(() => {
     resetComputerTree(model, state.current);
   }, [model, scope, version]);
-  // A move or rename changed the Computer: re-read what the tree holds.
+  // A move or rename changed the Computer: re-read what the tree holds. Before
+  // paint, so the tree has let go of an old name before any read answers.
   const reloaded = useRef(version);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (reloaded.current === version) return;
     reloaded.current = version;
+    for (const path of gone ?? []) forget(path);
     reload();
-  }, [reload, version]);
+  }, [forget, gone, reload, version]);
   useLayoutEffect(() => {
     // A tree of folders: the wall already shows the files.
     const listings = snapshot.listings.map(({ request, listing }) => ({
@@ -229,7 +302,6 @@ export function LibraryTree({
     }));
     syncComputerTree(model, listings, state.current);
   }, [model, root, snapshot.listings]);
-  const lastActive = useRef<string | null>(null);
   useLayoutEffect(() => {
     callbacks.current.quiet = true;
     try {
@@ -292,64 +364,137 @@ export function LibraryTree({
             ? (item, context) => {
                 const row = folderOfRow(item.path);
                 return (
-                  <div
-                    className="flex min-w-40 flex-col gap-xs p-xs"
-                    role="menu"
+                  <DropdownMenu
+                    open
+                    modal={false}
+                    onOpenChange={(open) => {
+                      if (!open) context.close();
+                    }}
                   >
-                    {row !== null ? (
-                      <Button
-                        className="w-full justify-start"
-                        disabled={!canWrite}
-                        role="menuitem"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          context.close({ restoreFocus: false });
-                          callbacks.current.onNewFolder?.(row.folder);
+                    <DropdownMenuPortal>
+                      <DropdownMenuPositioner
+                        align="start"
+                        side="bottom"
+                        anchor={{
+                          getBoundingClientRect: () =>
+                            DOMRect.fromRect(context.anchorRect),
                         }}
                       >
-                        <FolderPlus aria-hidden="true" /> New collection
-                      </Button>
-                    ) : null}
-                    <Button
-                      className="w-full justify-start"
-                      disabled={!canWrite || isRootRow(item.path)}
-                      role="menuitem"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        context.close({ restoreFocus: false });
-                        model.startRenaming(item.path);
-                      }}
-                    >
-                      <Pencil aria-hidden="true" /> Rename
-                    </Button>
-                    <Button
-                      className="w-full justify-start"
-                      disabled={!canWrite || isRootRow(item.path)}
-                      role="menuitem"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        context.close({ restoreFocus: false });
-                        const selected = model.getSelectedPaths();
-                        const rows = selected.includes(item.path)
-                          ? selected
-                          : [item.path];
-                        callbacks.current.onMoveRows?.(
-                          rows.map((path) => absolutePathOf(root, path)),
-                        );
-                      }}
-                    >
-                      <FolderInput aria-hidden="true" /> Move to…
-                    </Button>
-                  </div>
+                        {/* Pierre closes its menu on a press outside this mark. */}
+                        <DropdownMenuPopup
+                          data-file-tree-context-menu-root="true"
+                          finalFocus={false}
+                        >
+                          {row !== null ? (
+                            <DropdownMenuItem
+                              disabled={!canWrite}
+                              onSelect={() => {
+                                context.close({ restoreFocus: false });
+                                callbacks.current.onNewFolder?.(row.folder);
+                              }}
+                            >
+                              <FolderPlus aria-hidden size={16} /> New
+                              collection
+                            </DropdownMenuItem>
+                          ) : null}
+                          <DropdownMenuItem
+                            disabled={!canWrite || isRootRow(item.path)}
+                            onSelect={() => {
+                              context.close({ restoreFocus: false });
+                              startRenaming(item.path);
+                            }}
+                          >
+                            <Pencil aria-hidden size={16} /> Rename
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            disabled={!canWrite || isRootRow(item.path)}
+                            onSelect={() => {
+                              context.close({ restoreFocus: false });
+                              const selected = model.getSelectedPaths();
+                              const rows = selected.includes(item.path)
+                                ? selected
+                                : [item.path];
+                              callbacks.current.onMoveRows?.(
+                                rows.map((path) => absolutePathOf(root, path)),
+                              );
+                            }}
+                          >
+                            <FolderInput aria-hidden size={16} /> Move to…
+                          </DropdownMenuItem>
+                        </DropdownMenuPopup>
+                      </DropdownMenuPositioner>
+                    </DropdownMenuPortal>
+                  </DropdownMenu>
                 );
               }
             : undefined
         }
       />
     </div>
+  );
+}
+
+/**
+ * Rename and move for the open collection, without a right click: on touch a
+ * long press on a row drags it.
+ */
+function CollectionMenu({
+  folder,
+  canWrite,
+  onRename,
+  onMove,
+}: Readonly<{
+  folder: RelativeFolder | undefined;
+  canWrite: boolean;
+  onRename: (folder: RelativeFolder) => void;
+  onMove: (folder: RelativeFolder) => void;
+}>): React.JSX.Element {
+  // Renaming types into the tree's row, so the menu must not take focus back.
+  const renaming = useRef(false);
+  const name = folder?.split("/").at(-1);
+  return (
+    <DropdownMenu
+      onOpenChange={(open) => {
+        if (open) renaming.current = false;
+      }}
+    >
+      <DropdownMenuTrigger
+        render={(props) => (
+          <Button
+            {...props}
+            size="sm"
+            variant="ghost"
+            aria-label="Collection actions"
+            title="Collection actions"
+          >
+            <MoreHorizontal aria-hidden size={16} />
+          </Button>
+        )}
+      />
+      <DropdownMenuContent finalFocus={() => !renaming.current}>
+        <p className="m-0 max-w-64 truncate px-md py-xs text-xs text-(--stipe-fg-muted)">
+          {name ?? "Open a collection to change it"}
+        </p>
+        <DropdownMenuItem
+          disabled={!canWrite || folder === undefined}
+          onSelect={() => {
+            if (folder === undefined) return;
+            renaming.current = true;
+            onRename(folder);
+          }}
+        >
+          <Pencil aria-hidden size={16} /> Rename
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          disabled={!canWrite || folder === undefined}
+          onSelect={() => {
+            if (folder !== undefined) onMove(folder);
+          }}
+        >
+          <FolderInput aria-hidden size={16} /> Move to…
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -363,12 +508,16 @@ export function LibraryRail({
 }: Readonly<{
   view: LibraryView;
   onView: (view: LibraryView) => void;
-  onNewFolder: (parent: RelativeFolder | undefined) => void;
 }> &
-  Omit<
-    LibraryTreeProps,
-    "mode" | "activeFolder" | "onSelectFolder" | "onNewFolder" | "canWrite"
-  > & { canWrite: boolean }): React.JSX.Element {
+  // Browsing edits the Computer, so an owner cannot leave one of its handlers out.
+  Required<
+    Pick<
+      LibraryTreeProps,
+      "onDrop" | "onRename" | "onNewFolder" | "onMoveRows" | "canWrite" | "gone"
+    >
+  > &
+  Pick<LibraryTreeProps, "app" | "root" | "version">): React.JSX.Element {
+  const treeHandle = useRef<LibraryTreeHandle>(null);
   return (
     <nav className="prints-rail" aria-label="Library">
       <div className="prints-rail-views">
@@ -394,7 +543,17 @@ export function LibraryRail({
         </button>
       </div>
       <div className="prints-rail-head">
-        <span>Collections</span>
+        <span className="flex-1">Collections</span>
+        <CollectionMenu
+          folder={view.kind === "folder" ? view.folder : undefined}
+          canWrite={canWrite}
+          onRename={(folder) => {
+            treeHandle.current?.startRenaming(folder);
+          }}
+          onMove={(folder) => {
+            tree.onMoveRows([joinFolder(tree.root, folder)]);
+          }}
+        />
         <Button
           size="sm"
           variant="ghost"
@@ -410,6 +569,7 @@ export function LibraryRail({
       </div>
       <LibraryTree
         {...tree}
+        handle={treeHandle}
         mode="browse"
         canWrite={canWrite}
         activeFolder={view.kind === "folder" ? view.folder : undefined}

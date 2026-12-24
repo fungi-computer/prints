@@ -1,5 +1,46 @@
 # @fungi.computer/prints
 
+## 0.28.47
+
+### Patch Changes
+
+- Changes since 0.28.46:
+
+  - fix(prints): bound an unanswered stop and never start an unsent request by
+    itself
+  - fix(prints): show no price for a video that was stopped
+  - fix(prints): pay once for retry in two windows and stop what is dismissed
+  - fix(prints): open the collection menu at the pointer and stop the rename
+    zoom
+  - fix(prints): keep picture keys and the settings key readable
+  - fix(prints): keep the prompt and cost of a picture saved as prints closed
+  - fix(prints): keep a paid video when prints closes and let retry start after
+    a stop
+  - fix(prints): save collection renames and moves from every window and on
+    touch
+  - fix(prints): keep delete apart and give the viewer finger-sized keys on
+    touch
+  - fix(prints): keep retry in reach on a small unfinished tile
+  - fix(prints): let return make a new line on a touch keyboard
+  - fix(prints): make retry start again after a stop or a provider refusal
+  - fix(prints): collect finished music and speech after reopening
+  - fix(prints): free each upload when it is done
+  - fix(prints): stop calling a print unfinished while another window makes it
+  - fix(prints): keep a dismissed failure away after reopening
+  - fix(prints): hand an agent's retry its paid result after settings changed
+  - fix(prints): move a character's picture only on the computer that holds it
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.4.9
+  - @fungi.computer/agar@0.49.6
+  - @fungi.computer/darkroom@0.15.3
+  - @fungi.computer/parakeet@0.27.0
+  - @fungi.computer/computer-contract@0.6.71
+  - @fungi.computer/caps@0.27.8
+
 ## 0.28.46
 
 ### Patch Changes

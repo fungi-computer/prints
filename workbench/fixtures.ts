@@ -24,6 +24,8 @@ import {
   listGenerationsInputSchema,
   normalizePendingGeneration,
   rememberGenerationInputSchema,
+  startGenerationInputSchema,
+  replaceGenerationInputSchema,
   type PendingGeneration,
 } from "../src/media-recovery-contract.js";
 import {
@@ -258,6 +260,7 @@ function fixtureOutput(path: string, edit?: FixtureEdit) {
       path,
       references: [{ path: edit.source, printId: original.print.printId }],
       characters: [],
+      stopped: false,
     };
   }
   return recordedFixtureOutput(path);
@@ -309,6 +312,7 @@ function recordedFixtureOutput(path: string) {
             printId: null,
           })),
     characters: audio ? [] : ["Mira", "Kenji"],
+    stopped: false,
   };
 }
 
@@ -685,6 +689,7 @@ export function createPrintsFixture(
         },
       },
       typed: { prompt: "Recovered fixture video", references: 0 },
+      started: true,
     });
   const savedStyles: PromptStyle[] = [
     {
@@ -1048,14 +1053,47 @@ export function createPrintsFixture(
         // A retry re-remembers the same command, which clears a recorded failure.
         if (
           previous &&
-          JSON.stringify({ ...previous, failure: undefined }) !==
-            JSON.stringify(record)
+          JSON.stringify({
+            ...previous,
+            failure: undefined,
+            started: undefined,
+          }) !== JSON.stringify(record)
         )
           return Promise.reject(
             new Error("Generation reference already has another input"),
           );
-        pendingGenerations.set(record.reference.requestId, record);
-        return Promise.resolve(record);
+        const kept = normalizePendingGeneration({
+          ...record,
+          started: previous?.started,
+        });
+        pendingGenerations.set(record.reference.requestId, kept);
+        return Promise.resolve(kept);
+      }
+      case memberMethods.startGeneration: {
+        const { reference } = input(startGenerationInputSchema);
+        const taken = pendingGenerations.get(reference.requestId);
+        if (taken)
+          pendingGenerations.set(reference.requestId, {
+            ...taken,
+            started: true,
+          });
+        return Promise.resolve({ started: taken !== undefined });
+      }
+      case memberMethods.replaceGeneration: {
+        const { reference, successor } = input(replaceGenerationInputSchema);
+        const previous = pendingGenerations.get(reference.requestId);
+        if (!previous)
+          return Promise.reject(
+            new Error("No remembered generation matches this reference"),
+          );
+        pendingGenerations.delete(reference.requestId);
+        pendingGenerations.set(successor.requestId, {
+          ...previous,
+          reference: successor,
+          failure: undefined,
+          started: undefined,
+        });
+        return Promise.resolve({ successor });
       }
       case memberMethods.failGeneration: {
         const command = input(failGenerationInputSchema);

@@ -16,6 +16,7 @@ import { reportMove } from "./library-move-report.js";
 import {
   folderCrumbs,
   folderOf,
+  followMove,
   isRelativeFolder,
   joinFolder,
   type RelativeFolder,
@@ -81,8 +82,24 @@ function useViewHistory(
     setView(target);
     return true;
   };
+  /** The open folder, and every one Back and Forward know, moved on the Computer. */
+  const follow = (
+    folderNow: (folder: RelativeFolder) => RelativeFolder | undefined,
+  ) => {
+    const moved = (entry: LibraryView): LibraryView =>
+      entry.kind === "folder" && entry.folder !== undefined
+        ? { kind: "folder", folder: folderNow(entry.folder) }
+        : entry;
+    setStack((previous) => ({
+      ...previous,
+      entries: previous.entries.map(moved),
+    }));
+    const next = moved(view);
+    if (!same(view, next)) setView(next);
+  };
   return {
     open,
+    follow,
     canGoBack: stack.index > 0,
     canGoForward: stack.index >= 0 && stack.index < stack.entries.length - 1,
     back: () => go(-1),
@@ -183,12 +200,24 @@ export function useLibrary({
       return byPath;
     },
   });
-  const refresh = useCallback(() => {
+  /** Paths the last change took away, so a tree stops listing them. */
+  const [gone, setGone] = useState<readonly string[]>([]);
+  const refresh = useCallback((left: readonly string[] = []) => {
+    setGone(left);
     setVersion((current) => current + 1);
     setSelected(new Set());
+  }, []);
+  // After the render, so a view that moved along is not read at its old place.
+  const refreshed = useRef(version);
+  useEffect(() => {
+    if (refreshed.current === version) return;
+    refreshed.current = version;
     void client.invalidateQueries({ queryKey: galleryKeys.listings(app) });
     void client.invalidateQueries({ queryKey: galleryKeys.describedAll(app) });
-  }, [app, client]);
+  }, [app, client, version]);
+  // A move answers later; it follows the view that is open by then.
+  const following = useRef(history.follow);
+  following.current = history.follow;
   const move = useCallback(
     async (
       paths: readonly string[],
@@ -209,8 +238,17 @@ export function useLibrary({
           },
           computerId,
         );
-        reportMove(app, destination, outcome, refresh);
-        refresh();
+        const changed = (moved: typeof outcome.moved) => {
+          if (app.context.get().computerId === outcome.computerId) {
+            const folderNow = (folder: RelativeFolder | undefined) =>
+              followMove(destination, folder, moved);
+            following.current(folderNow);
+            setLastFolder(folderNow);
+          }
+          refresh(moved.map(({ from }) => from));
+        };
+        reportMove(app, destination, outcome, changed);
+        changed(outcome.moved);
       } catch (cause) {
         reportCatchFailure("prints-load-move", cause);
         notifyPrintsError(failureCause(cause), "prints-library-actions-error");
@@ -552,6 +590,7 @@ export function useLibrary({
     lastFolder,
     history,
     version,
+    gone,
     refresh,
     crumbs,
     selecting,

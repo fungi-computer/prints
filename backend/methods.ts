@@ -84,6 +84,7 @@ import {
   indexedOutputs,
   listFavorites,
   printReferences,
+  printStopped,
   printTyped,
   forgetRemovedPaths,
   rewriteMovedPaths,
@@ -270,24 +271,20 @@ export function composeGeneration<
     characters: readonly string[] | undefined;
   }>,
   settings: Settings,
-):
-  | { settings: Settings; characters: readonly string[] }
-  | { refusal: z.output<typeof methodRefusalSchema> } {
+) {
   const { style } = choices;
   const savedStyle = style === undefined ? null : promptStyleNamed(sql, style);
   if (style !== undefined && savedStyle === null)
-    return { refusal: refuseArgument(`No style named "${style}".`) };
+    throw new MediaSettingsError(`No style named "${style}".`);
   const saved = listPromptCharacters(sql);
   const unknown = (choices.characters ?? []).filter(
     (name) =>
       !saved.some((entry) => entry.name.toLowerCase() === name.toLowerCase()),
   );
   if (unknown.length > 0)
-    return {
-      refusal: refuseArgument(
-        `No character named ${unknown.map((name) => `"${name}"`).join(", ")}.`,
-      ),
-    };
+    throw new MediaSettingsError(
+      `No character named ${unknown.map((name) => `"${name}"`).join(", ")}.`,
+    );
   const model = listMediaModels().find((entry) => entry.id === settings.model);
   const plan = planCharacters({
     prompt: settings.prompt,
@@ -302,7 +299,7 @@ export function composeGeneration<
         ? undefined
         : { label: model.label, maxReferences: model.input.maxReferences },
   });
-  if (plan.kind === "refused") return { refusal: refuseArgument(plan.message) };
+  if (plan.kind === "refused") throw new MediaSettingsError(plan.message);
   const characters = plan.characters.map((entry) => entry.name);
   const prompt = composePrompt(savedStyle?.text, plan.prompt);
   // Nothing added: the command's own settings validation names the limit.
@@ -314,7 +311,7 @@ export function composeGeneration<
     style,
     characters,
   );
-  if (tooLong !== undefined) return { refusal: refuseArgument(tooLong) };
+  if (tooLong !== undefined) throw new MediaSettingsError(tooLong);
   return {
     settings:
       characters.length === 0
@@ -958,6 +955,7 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
           ),
           style: printStyle(context.ctx.storage.sql, item.print.printId),
           typed: printTyped(context.ctx.storage.sql, item.print.printId),
+          stopped: printStopped(context.ctx.storage.sql, item.print.printId),
         });
       },
     }),
@@ -1062,42 +1060,51 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
           characters: characterNames,
           ...videoInput
         } = input;
+        const computerId = caller.computerId;
         const library =
-          selectedLibrary(context, caller.computerId) ??
-          defaultMediaLibraryPath;
-        const composed = composeGeneration(
-          context.ctx.storage.sql,
-          caller.computerId,
-          { style, characters: characterNames },
-          videoInput.settings,
-        );
-        if ("refusal" in composed) return composed.refusal;
-        try {
-          validateMediaVideoSelection(composed.settings);
-        } catch (cause) {
-          if (!(cause instanceof MediaSettingsError)) throw cause;
-          return refuseArgument(cause.message);
-        }
-        const command = mediaVideoBindingInputSchema.parse({
-          kind: "video",
-          ...generateVideoCommandSchema.parse({
-            ...videoInput,
-            settings: composed.settings,
-            requestId,
-          }),
-          libraryPath: joinFolder(library, folder),
-        });
+          selectedLibrary(context, computerId) ?? defaultMediaLibraryPath;
         const actor: MethodActor =
           caller.actor.kind === "agent"
             ? { kind: "agent", id: caller.actor.agentId }
             : { kind: "member", id: caller.actor.memberId };
-        const remembered = rememberMethodGeneration(
-          context.ctx.storage,
-          actor,
-          caller.computerId,
-          command,
-        );
-        if ("error" in remembered) return refusal("conflict");
+        let captured: ReturnType<typeof captureMethodGeneration>;
+        try {
+          captured = captureMethodGeneration(
+            context.ctx.storage,
+            actor,
+            computerId,
+            requestId,
+            JSON.stringify(
+              generateVideoInputSchema.parse({ ...input, requestId }),
+            ),
+            () => {
+              const composed = composeGeneration(
+                context.ctx.storage.sql,
+                computerId,
+                { style, characters: characterNames },
+                videoInput.settings,
+              );
+              validateMediaVideoSelection(composed.settings);
+              return {
+                command: mediaVideoBindingInputSchema.parse({
+                  kind: "video",
+                  ...generateVideoCommandSchema.parse({
+                    ...videoInput,
+                    settings: composed.settings,
+                    requestId,
+                  }),
+                  libraryPath: joinFolder(library, folder),
+                }),
+                characters: composed.characters,
+              };
+            },
+          );
+        } catch (cause) {
+          if (!(cause instanceof MediaSettingsError)) throw cause;
+          return refuseArgument(cause.message);
+        }
+        if ("error" in captured) return refusal("conflict");
+        const command = mediaVideoBindingInputSchema.parse(captured.command);
         // Media rechecks admission and owns the existing provider/Billing retry identity.
         const reply = await bindingCall(() =>
           context.env.MEDIA.generate(command),
@@ -1121,7 +1128,7 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
         recordPrintCharacters(
           context.ctx.storage.sql,
           command.requestId,
-          composed.characters,
+          captured.characters,
         );
         context.ctx.storage.sql.exec(
           "INSERT OR IGNORE INTO media_library_folders(computer_id,path) VALUES (?,?)",
@@ -1671,47 +1678,49 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
           characters: characterNames,
           ...imageInput
         } = input;
+        const computerId = caller.computerId;
         const library =
-          selectedLibrary(context, caller.computerId) ??
-          defaultMediaLibraryPath;
-        const composed = composeGeneration(
-          context.ctx.storage.sql,
-          caller.computerId,
-          { style, characters: characterNames },
-          imageInput.settings,
-        );
-        if ("refusal" in composed) return composed.refusal;
-        const command = mediaImageBindingInputSchema.parse({
-          kind: "image",
-          ...generateImageCommandSchema.parse({
-            ...imageInput,
-            settings: composed.settings,
-            requestId,
-          }),
-          libraryPath: joinFolder(library, folder),
-        });
-        try {
-          validateMediaGenerationSelection(command.settings);
-        } catch (cause) {
-          if (!(cause instanceof MediaSettingsError)) throw cause;
-          return methodRefusalSchema.parse({
-            error: "INVALID_ARGUMENT",
-            message: cause.message,
-            stage: "settings",
-            retryable: false,
-          });
-        }
+          selectedLibrary(context, computerId) ?? defaultMediaLibraryPath;
         const actor: MethodActor =
           caller.actor.kind === "agent"
             ? { kind: "agent", id: caller.actor.agentId }
             : { kind: "member", id: caller.actor.memberId };
-        const remembered = rememberMethodGeneration(
-          context.ctx.storage,
-          actor,
-          caller.computerId,
-          command,
-        );
-        if ("error" in remembered) return refusal("conflict");
+        let captured: ReturnType<typeof captureMethodGeneration>;
+        try {
+          captured = captureMethodGeneration(
+            context.ctx.storage,
+            actor,
+            computerId,
+            requestId,
+            JSON.stringify(
+              generateImageInputSchema.parse({ ...input, requestId }),
+            ),
+            () => {
+              const composed = composeGeneration(
+                context.ctx.storage.sql,
+                computerId,
+                { style, characters: characterNames },
+                imageInput.settings,
+              );
+              const command = mediaImageBindingInputSchema.parse({
+                kind: "image",
+                ...generateImageCommandSchema.parse({
+                  ...imageInput,
+                  settings: composed.settings,
+                  requestId,
+                }),
+                libraryPath: joinFolder(library, folder),
+              });
+              validateMediaGenerationSelection(command.settings);
+              return { command, characters: composed.characters };
+            },
+          );
+        } catch (cause) {
+          if (!(cause instanceof MediaSettingsError)) throw cause;
+          return refuseArgument(cause.message);
+        }
+        if ("error" in captured) return refusal("conflict");
+        const command = mediaImageBindingInputSchema.parse(captured.command);
         // Always re-enter Media admission on replay; it owns provider/Billing idempotency.
         const reply = await bindingCall(() =>
           context.env.MEDIA.generate(command),
@@ -1733,7 +1742,7 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
         recordPrintCharacters(
           context.ctx.storage.sql,
           command.requestId,
-          composed.characters,
+          captured.characters,
         );
         context.ctx.storage.sql.exec(
           "INSERT OR IGNORE INTO media_library_folders(computer_id,path) VALUES (?,?)",

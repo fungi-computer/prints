@@ -11,6 +11,9 @@ import { generationLimitReason } from "./generation-limit.js";
 import {
   modelFor,
   storedFailureRetryable,
+  maybeUnsent,
+  UNFINISHED_RUN,
+  UNSENT_RUN,
   type MediaModel,
 } from "./generation-model.js";
 
@@ -224,7 +227,8 @@ export function noticesFor({
       )
     )
       continue;
-    const kind = modelFor(models, record.input.settings.model)?.kind ?? "media";
+    const modelKind = modelFor(models, record.input.settings.model)?.kind;
+    const kind = modelKind ?? "media";
     // A remembered command with no run behind it did not finish, so it is a
     // failure the person can retry or dismiss, not work that is still going.
     const failure = `${kindNames[kind]} failed`;
@@ -234,10 +238,7 @@ export function noticesFor({
       tone: "error",
       blocking: true,
       short: failure,
-      title: `${failure}: ${
-        record.failure?.message ??
-        "Stopped when Prints closed. Retry to run it again."
-      }`,
+      title: `${failure}: ${record.failure?.message ?? (maybeUnsent(modelKind, record.started) ? UNSENT_RUN : UNFINISHED_RUN)}`,
       detail:
         record.reference.computerId !== computerId
           ? `${record.typed.prompt} · select the original Computer to retry`

@@ -66,7 +66,7 @@ import {
   useComposerLayout,
 } from "./media-composer-size.js";
 import { useGalleryControls } from "./gallery-controls.js";
-import { libraryRailFrom } from "./library-view.js";
+import { libraryRailFrom, type RelativeFolder } from "./library-view.js";
 import { usePaneWidth } from "./use-pane-width.js";
 import { useLibrary } from "./use-library.js";
 import { folderStatusItem } from "./folder-status.js";
@@ -156,6 +156,9 @@ import {
   SIZE_PRESETS,
   storedFailureRetryable,
   storedFailureTile,
+  maybeUnsent,
+  UNFINISHED_TILE,
+  UNSENT_TILE,
 } from "./generation-model.js";
 import { registerGenerationCommands } from "./generation-commands.js";
 import { usePromptCommands } from "./prompt-commands.js";
@@ -1521,6 +1524,21 @@ export function MediaPane({
     entries: gallery.entries,
     canWrite,
   });
+  /** The wide rail and the narrow Collections window edit the same tree. */
+  const treeEdits = {
+    onDrop: (paths: readonly string[], target: RelativeFolder | undefined) => {
+      void library.move(paths, target);
+    },
+    onRename: (path: string, name: string) => {
+      void library.move(
+        [path],
+        library.folderOf(folder.destination ?? "", path),
+        { name },
+      );
+    },
+    onMoveRows: library.setMoving,
+    gone: library.gone,
+  };
   const [foldersOpen, setFoldersOpen] = useState(false);
   const [railOpen, setRailOpen] = useState(true);
   const paneWidth = usePaneWidth(pane);
@@ -1659,9 +1677,16 @@ export function MediaPane({
   const [previewLoading, setPreviewLoading] = useState<ReadonlySet<string>>(
     new Set(),
   );
+  // Another window (or one closed just after saving) may have put the picture
+  // on the wall already: the file is the result, so nothing is unfinished.
+  const savedPaths = useMemo(
+    () => new Set(gallery.entries.map((entry) => entry.path)),
+    [gallery.entries],
+  );
   const generation = useMediaGeneration({
     connection,
     folder,
+    savedPaths,
     styles: promptStyles.styles,
     characters: promptCharacters.characters,
     charactersReady: promptCharacters.ready,
@@ -2025,6 +2050,7 @@ export function MediaPane({
           (record) =>
             record.reference.computerId === folder.computerId &&
             !activeRuns.split("|").includes(record.reference.requestId) &&
+            !savedPaths.has(record.input.destination.path) &&
             !gallerySlots.some(
               (slot) =>
                 slot.computerId === record.reference.computerId &&
@@ -2041,9 +2067,14 @@ export function MediaPane({
           pending: true,
           // The remembered reason stays in Activity; the tile keeps it quiet.
           error:
-            record.failure === undefined
-              ? "Stopped when Prints closed. Retry to run it again."
-              : storedFailureTile(record.failure),
+            record.failure !== undefined
+              ? storedFailureTile(record.failure)
+              : maybeUnsent(
+                    modelFor(models, record.input.settings.model)?.kind,
+                    record.started,
+                  )
+                ? UNSENT_TILE
+                : UNFINISHED_TILE,
           prompt: record.typed.prompt,
           onOpen: () => undefined,
           onRetry:
@@ -2057,7 +2088,14 @@ export function MediaPane({
             generationRef.current.discard(record);
           },
         })),
-    [pendingGenerations, folder.computerId, activeRuns, gallerySlots],
+    [
+      pendingGenerations,
+      folder.computerId,
+      activeRuns,
+      gallerySlots,
+      savedPaths,
+      models,
+    ],
   );
   const runAndListedItems = useMemo(
     () => [
@@ -2087,9 +2125,10 @@ export function MediaPane({
                 record.input.destination.path === slot.path,
             )?.typed.prompt ?? generation.promptAt(slot.path),
           pendingLabel:
-            upload?.status === "complete" || previewLoading.has(slot.key)
+            previewLoading.has(slot.key) ||
+            (slot.uploadId !== undefined && upload === undefined)
               ? "Loading preview…"
-              : slot.uploadId
+              : upload
                 ? "Uploading image…"
                 : slot.startedAt !== undefined
                   ? generationPendingLabel(
@@ -2106,12 +2145,10 @@ export function MediaPane({
                 }
               : undefined,
           onRetry:
-            error &&
-            generation.canRetryPath(slot.path) &&
-            (canRead || (upload && upload.status !== "complete"))
+            error && generation.canRetryPath(slot.path) && (canRead || upload)
               ? () => {
                   clearSlotError(slot.key);
-                  if (upload && upload.status !== "complete") {
+                  if (upload) {
                     galleryActions.current.uploads.retry(upload.id);
                     return;
                   }
@@ -2134,6 +2171,7 @@ export function MediaPane({
                 removeSlot(slot.key);
                 if (slot.uploadId)
                   galleryActions.current.uploads.remove(slot.uploadId);
+                else generationRef.current.dismissPath(slot.path);
               }
             : undefined,
         };
@@ -2218,7 +2256,12 @@ export function MediaPane({
     canWrite,
     generationErrors,
     recoveryError,
-    pendingGenerations,
+    pendingGenerations: pendingGenerations.filter(
+      (record) =>
+        record.failure !== undefined ||
+        record.reference.computerId !== folder.computerId ||
+        !savedPaths.has(record.input.destination.path),
+    ),
     activeGenerations,
     atGenerationLimit: generation.atLimit,
     gallerySlots,
@@ -2588,17 +2631,7 @@ export function MediaPane({
               onNewFolder={(parent) => {
                 library.setNewFolder({ parent });
               }}
-              onDrop={(paths, target) => {
-                void library.move(paths, target);
-              }}
-              onRename={(path, name) => {
-                void library.move(
-                  [path],
-                  library.folderOf(folder.destination ?? "", path),
-                  { name },
-                );
-              }}
-              onMoveRows={library.setMoving}
+              {...treeEdits}
             />
           </Suspense>
         ) : null}
@@ -2949,7 +2982,7 @@ export function MediaPane({
                 setFoldersOpen(false);
                 library.setNewFolder({ parent });
               }}
-              onMoveRows={library.setMoving}
+              {...treeEdits}
             />
           </DeferredPanel>
         </>

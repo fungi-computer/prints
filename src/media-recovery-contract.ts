@@ -37,6 +37,8 @@ export const pendingGenerationSchema = Schema.Struct({
   characters: Schema.optional(Schema.Array(characterName)),
   /** Set once the run failed, so the reason survives a reload; cleared by a retry. */
   failure: Schema.optional(generationFailureSchema),
+  /** Set once the host took the request and works on it by itself. */
+  started: Schema.optional(Schema.Literal(true)),
 });
 
 export type PendingGenerationWire = Schema.Schema.Type<
@@ -51,14 +53,27 @@ export type PendingGeneration = Readonly<{
   style?: string | undefined;
   characters?: readonly string[] | undefined;
   failure?: GenerationFailure | undefined;
+  started?: true | undefined;
 }>;
 
 export const rememberGenerationInputSchema = Schema.Struct({
   record: pendingGenerationSchema,
 });
+/** The request that took the place of the one asked about. */
+export const generationSuccessorSchema = Schema.Struct({
+  successor: mediaGenerationReferenceSchema,
+});
+export const replaceGenerationInputSchema = Schema.Struct({
+  reference: mediaGenerationReferenceSchema,
+  /** The id to use if this request has no successor yet. */
+  successor: mediaGenerationReferenceSchema,
+});
 export const failGenerationInputSchema = Schema.Struct({
   reference: mediaGenerationReferenceSchema,
   failure: generationFailureSchema,
+});
+export const startGenerationInputSchema = Schema.Struct({
+  reference: mediaGenerationReferenceSchema,
 });
 export const forgetGenerationInputSchema = Schema.Struct({
   reference: mediaGenerationReferenceSchema,
@@ -77,5 +92,6 @@ export function normalizePendingGeneration(
     style: record.style,
     characters: record.characters,
     failure: record.failure,
+    started: record.started,
   };
 }

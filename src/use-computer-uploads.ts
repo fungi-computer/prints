@@ -13,11 +13,16 @@ type Upload = {
   dimensions?: { width: number; height: number };
   path: string;
   app: AppRoot;
-  status: "queued" | "sending" | "complete" | "error" | "cancelled";
+  status: "queued" | "sending" | "error" | "cancelled";
   message: string;
 };
 
-/** Media owns queue facts; a lost completion is never reported as a rolled-back write. */
+/**
+ * Media owns queue facts; a lost completion is never reported as a rolled-back
+ * write. Files go one at a time, so however many are added only one is decoded
+ * and sent at once; a waiting file is a handle to a file on disk. A written
+ * file leaves the queue and frees its preview.
+ */
 export function useComputerUploads(
   onComplete: (path: string, app: AppRoot, computerId: string) => Promise<void>,
   onPrepared: (upload: {
@@ -31,6 +36,8 @@ export function useComputerUploads(
 ) {
   const [items, setItems] = useState<Upload[]>([]);
   const retained = useRef(new Map<string, Upload>());
+  /** Paths written by this window, so a later file never takes one's name. */
+  const written = useRef(new Set<string>());
   const tail = useRef(Promise.resolve());
   const [error, setError] = useState<string | null>(null);
   const pending = useRef(new Map<string, AbortController>());
@@ -41,6 +48,12 @@ export function useComputerUploads(
   const update = (id: string, status: Upload["status"], message: string) => {
     const row = retained.current.get(id);
     if (row) retained.current.set(id, { ...row, status, message });
+    setItems([...retained.current.values()]);
+  };
+  const drop = (id: string) => {
+    const row = retained.current.get(id);
+    if (row) URL.revokeObjectURL(row.previewUrl);
+    retained.current.delete(id);
     setItems([...retained.current.values()]);
   };
   const start = useCallback(
@@ -100,12 +113,12 @@ export function useComputerUploads(
           { path: item.path, content: item.file.slice() },
           { signal: controller.signal },
         );
-        update(item.id, "complete", "Written to Computer");
+        written.current.add(item.path);
+        drop(item.id);
         try {
           await completion.current(item.path, item.app, item.computerId);
         } catch (cause) {
           reportCatchFailure("refresh-upload-preview", cause);
-          update(item.id, "complete", "Written; fresh preview unavailable");
         }
       } catch (cause) {
         if (!isCancelled()) reportCatchFailure("write-computer-upload", cause);
@@ -150,23 +163,10 @@ export function useComputerUploads(
       taken: ReadonlySet<string> = new Set(),
     ) {
       setError(null);
-      let retainedBytes = [...retained.current.values()].reduce(
-        (sum, row) => sum + row.file.size,
-        0,
-      );
       for (const file of files) {
         if (!file.type.startsWith("image/")) {
           setError("Only image files can be uploaded here");
           continue;
-        }
-        if (
-          retained.current.size >= 8 ||
-          retainedBytes + file.size > 64 * 1024 * 1024
-        ) {
-          setError(
-            "Upload queue limit: eight files and 64 MiB. Remove finished rows before adding more.",
-          );
-          break;
         }
         const computerId = app.context.get().computerId;
         if (!computerId) {
@@ -179,7 +179,9 @@ export function useComputerUploads(
           directory,
           normalizeUploadFilename(file.name),
           (candidate) =>
-            taken.has(candidate) || retained.current.has(candidate),
+            taken.has(candidate) ||
+            written.current.has(candidate) ||
+            retained.current.has(candidate),
         );
         const row: Upload = {
           computerId,
@@ -192,7 +194,6 @@ export function useComputerUploads(
           message: "Queued",
         };
         retained.current.set(row.id, row);
-        retainedBytes += file.size;
         enqueue(row);
       }
     },
@@ -204,12 +205,7 @@ export function useComputerUploads(
       if (item && !pending.current.has(id)) enqueue(item);
     },
     remove(id: string) {
-      if (!pending.current.has(id)) {
-        const item = retained.current.get(id);
-        if (item) URL.revokeObjectURL(item.previewUrl);
-        retained.current.delete(id);
-        setItems([...retained.current.values()]);
-      }
+      if (!pending.current.has(id)) drop(id);
     },
   };
 }

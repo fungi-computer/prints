@@ -13,10 +13,17 @@ const staleMarginMs = 3 * 60_000;
 
 /**
  * How long a run holds its place under the limit, from when it started.
- * Stopping a run only stops waiting for it: the provider call is not
- * cancelled, so a stopped run holds its place for the same time.
+ * Stopping a run ends what was not sent yet; a provider call already running
+ * goes on, so a stopped run holds its place for the same time.
  */
 export const generationHoldMs = backgroundProviderTimeoutMs + staleMarginMs;
+
+/**
+ * How long after pressing Retry an answer that the old request is over may
+ * start a new one. Later than this the person was only waiting for the old
+ * result, and a new paid request takes a new press.
+ */
+export const retryPressMs = 10_000;
 
 /** Short reason shown on the disabled Generate key. */
 export const generationLimitReason = `${String(MAX_GENERATIONS_IN_FLIGHT)} generations are running. Wait for one to finish.`;

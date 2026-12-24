@@ -1,4 +1,4 @@
-# One upstream gap left in pi-ai 1.10.0. Remove it with the first pi-ai release that fixes it.
+# Two upstream gaps left in pi-ai 1.11.0. Remove each with the first pi-ai release that fixes it.
 #
 # The Anthropic and pi-messages SSE readers release their reader without cancelling the body when
 # they stop early: pi-messages returns at its terminal `done` event, Anthropic throws on a bad or
@@ -7,8 +7,10 @@
 # (spore-v1-07; runtimes/local/test/model-stream-sockets.bun.test.ts). Each reader now cancels in
 # its `finally`, as pi-ai's own Codex and Mistral readers already do.
 #
-# Dropped at 1.10.0 (upstream now ships them): the openai.json and openai-codex.json catalog
-# entries for gpt-6.2-sol and gpt-6.2-astra. 1.10.0 also adds gpt-6.3-astra.
+# openai-responses never shows a stream's `error` event to onProviderStreamEvent: the OpenAI SDK
+# throws it first, and its code is lost. That is how a used-up ChatGPT subscription arrives. The
+# observer now gets the event before the error continues. Still missing in pi-ai 1.11.0
+# (packages/mule/test/provider-status.test.ts, "named SSE error event").
 diff --git a/dist/api/anthropic-messages.js b/dist/api/anthropic-messages.js
 --- a/dist/api/anthropic-messages.js
 +++ b/dist/api/anthropic-messages.js
@@ -41,6 +43,24 @@ diff --git a/dist/api/anthropic-messages.js b/dist/api/anthropic-messages.js
          }
          catch (error) {
              const message = error instanceof Error ? error.message : String(error);
+diff --git a/dist/api/openai-responses.js b/dist/api/openai-responses.js
+--- a/dist/api/openai-responses.js
++++ b/dist/api/openai-responses.js
+@@ -160,6 +160,14 @@ export const stream = (model, context, options) => {
+                 serviceTier: options?.serviceTier,
+                 grammarToolInputProperties,
+                 applyServiceTierPricing: (usage, serviceTier) => applyServiceTierPricing(usage, serviceTier, model),
++            }).catch(async (error) => {
++                // The SDK throws a stream's error event instead of yielding it.
++                // Observers must see it here, or its code (a used-up ChatGPT
++                // subscription, for one) is lost.
++                if (error instanceof OpenAI.APIError && error.status === undefined && error.error !== undefined) {
++                    await options?.onProviderStreamEvent?.({ type: "error", error: error.error }, model);
++                }
++                throw error;
+             });
+             if (options?.signal?.aborted) {
+                 throw new Error("Request was aborted");
 diff --git a/dist/api/pi-messages.js b/dist/api/pi-messages.js
 --- a/dist/api/pi-messages.js
 +++ b/dist/api/pi-messages.js

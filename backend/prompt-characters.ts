@@ -42,8 +42,19 @@ export function ensurePromptCharacterTables(sql: SqlStorage): void {
     "CREATE TABLE IF NOT EXISTS prompt_character_voices (voice_ref TEXT PRIMARY KEY, label TEXT NOT NULL) STRICT",
   );
   sql.exec(
-    "CREATE TABLE IF NOT EXISTS prompt_character_references (character_id INTEGER NOT NULL, position INTEGER NOT NULL, path TEXT NOT NULL, PRIMARY KEY(character_id,position)) STRICT",
+    "CREATE TABLE IF NOT EXISTS prompt_character_references (character_id INTEGER NOT NULL, position INTEGER NOT NULL, path TEXT NOT NULL, computer_id TEXT, PRIMARY KEY(character_id,position)) STRICT",
   );
+  // The Computer whose moves a reference follows. Null on a reference saved
+  // before it was recorded, which follows a move on any Computer.
+  const referenceColumns = z
+    .array(z.object({ name: z.string() }))
+    .parse(
+      sql.exec("PRAGMA table_info(prompt_character_references)").toArray(),
+    );
+  if (!referenceColumns.some((column) => column.name === "computer_id"))
+    sql.exec(
+      "ALTER TABLE prompt_character_references ADD COLUMN computer_id TEXT",
+    );
   sql.exec(
     "CREATE TABLE IF NOT EXISTS print_characters (print_id TEXT NOT NULL, position INTEGER NOT NULL, character_name TEXT NOT NULL, PRIMARY KEY(print_id,position)) STRICT",
   );
@@ -96,6 +107,7 @@ export function savePromptCharacter(
     references: readonly { path: string }[];
     voice?: string | undefined;
   }>,
+  computerId: string,
 ): SaveCharacterOutcome {
   if (input.voice !== undefined) {
     const owned = sql
@@ -115,6 +127,16 @@ export function savePromptCharacter(
   if (sameName !== undefined && sameName.id !== input.id)
     return { kind: "name-taken" };
   let characterId = input.id;
+  // An edit made on another Computer leaves an unchanged picture where it is.
+  const homes = new Map(
+    sql
+      .exec<{ path: string; computer_id: string | null }>(
+        "SELECT path,computer_id FROM prompt_character_references WHERE character_id=?",
+        characterId ?? null,
+      )
+      .toArray()
+      .map((row) => [row.path, row.computer_id]),
+  );
   if (characterId === undefined) {
     const count = sql
       .exec<{ total: number }>(
@@ -153,10 +175,11 @@ export function savePromptCharacter(
   }
   input.references.forEach((reference, position) => {
     sql.exec(
-      "INSERT INTO prompt_character_references(character_id,position,path) VALUES (?,?,?)",
+      "INSERT INTO prompt_character_references(character_id,position,path,computer_id) VALUES (?,?,?,?)",
       characterId,
       position,
       reference.path,
+      homes.has(reference.path) ? homes.get(reference.path) : computerId,
     );
   });
   return { kind: "saved" };

@@ -23,6 +23,8 @@ export const memberMethods = {
   readFolder: "member.readFolder",
   selectFolder: "member.selectFolder",
   rememberGeneration: "member.rememberGeneration",
+  replaceGeneration: "member.replaceGeneration",
+  startGeneration: "member.startGeneration",
   failGeneration: "member.failGeneration",
   forgetGeneration: "member.forgetGeneration",
   completeGeneration: "member.completeGeneration",
