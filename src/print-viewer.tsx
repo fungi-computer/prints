@@ -1,6 +1,13 @@
+import {
+  FILE_HANDOFF_NOTICE_KEY,
+  typedFailureNotice,
+} from "@fungi.computer/agar/notices";
 import { Badge } from "@fungi.computer/caps/components/badge";
 import { readComputerFile } from "@fungi.computer/agar/computer";
-import { describeAppError } from "@fungi.computer/agar/errors";
+import {
+  describeAppError,
+  typedFailureMessage,
+} from "@fungi.computer/agar/errors";
 import {
   lazy,
   Suspense,
@@ -360,10 +367,22 @@ function useInkcapOpen(
       void openInInkcap(source)
         .catch((cause: unknown) => {
           reportCatchFailure("open-print-in-inkcap", cause);
-          notifyPrintsError(
-            `Could not open ${source.path} in Inkcap.`,
-            "prints-inkcap-open",
-          );
+          const title = "Inkcap couldn't open the file";
+          // The desktop's notice, so it can go once the file does open.
+          void source.connection.app.ui
+            .notify(
+              typedFailureNotice(title, cause, {
+                key: FILE_HANDOFF_NOTICE_KEY,
+                reach: "desktop",
+              }),
+            )
+            .catch((error: unknown) => {
+              reportCatchFailure("open-print-in-inkcap-notice", error);
+              notifyPrintsError(
+                typedFailureMessage(title, cause),
+                "prints-inkcap-open",
+              );
+            });
         })
         .finally(() => {
           setPending(false);

@@ -7,9 +7,9 @@ import type { PendingGeneration } from "./media-recovery-contract.js";
 import type { GallerySlot } from "./gallery-slots.js";
 import type { useComputerUploads } from "./use-computer-uploads.js";
 import type { PrintsNotice } from "./prints-activity.js";
-import { generationLimitReason } from "./generation-limit.js";
 import {
   modelFor,
+  storedFailureNeedsCredit,
   storedFailureRetryable,
   maybeUnsent,
   UNFINISHED_RUN,
@@ -44,13 +44,13 @@ export type NoticeState = {
   pendingGenerations: readonly PendingGeneration[];
   activeGenerations: ReadonlySet<string>;
   /** The person has as many runs going as they may, so Generate is off. */
-  atGenerationLimit: boolean;
   gallerySlots: readonly GallerySlot[];
   computerId: string | null;
   failed: readonly string[];
   uploadError: string | null;
   uploads: ReturnType<typeof useComputerUploads>["items"];
   chooseComputer: () => void;
+  openBilling: () => void;
   permissions: () => void;
   resume: (record: PendingGeneration) => void;
   discard: (record: PendingGeneration) => void;
@@ -80,13 +80,13 @@ export function noticesFor({
   recoveryError,
   pendingGenerations,
   activeGenerations,
-  atGenerationLimit,
   gallerySlots,
   computerId,
   failed,
   uploadError,
   uploads,
   chooseComputer,
+  openBilling,
   permissions,
   resume,
   discard,
@@ -187,28 +187,19 @@ export function noticesFor({
       detail: generationError.prompt,
       blocking: generationError.dismiss !== undefined,
       actions: [
+        // Adding credit and then retrying are two steps, so both are offered.
         ...(generationError.billing
           ? [{ label: "Open Billing", run: generationError.billing }]
-          : generationError.retry
-            ? [{ label: "Retry", run: generationError.retry }]
-            : []),
+          : []),
+        ...(generationError.retry
+          ? [{ label: "Retry", run: generationError.retry }]
+          : []),
         ...(generationError.dismiss
           ? [{ label: "Dismiss", run: generationError.dismiss }]
           : []),
       ],
     });
   }
-  if (atGenerationLimit)
-    notices.push({
-      key: "generation-limit",
-      group: "Images",
-      tone: "info",
-      short: "At the limit",
-      title: "At the limit",
-      detail: generationLimitReason,
-      // It explains the disabled Generate key, so it cannot be dismissed.
-      blocking: true,
-    });
   if (recoveryError !== null)
     notices.push({
       key: `recovery:${recoveryError}`,
@@ -244,6 +235,9 @@ export function noticesFor({
           ? `${record.typed.prompt} · select the original Computer to retry`
           : record.typed.prompt,
       actions: [
+        ...(record.failure && storedFailureNeedsCredit(record.failure)
+          ? [{ label: "Open Billing", run: openBilling }]
+          : []),
         ...(record.reference.computerId === computerId &&
         (record.failure === undefined || storedFailureRetryable(record.failure))
           ? [

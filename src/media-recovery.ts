@@ -7,10 +7,6 @@ import { AppError, type CapabilityDirectory } from "@fungi.computer/agar";
 import type { MediaGenerationReference } from "@fungi.computer/agar/media";
 import * as Schema from "effect/Schema";
 import {
-  GenerationLimitError,
-  generationLimitRefusalSchema,
-} from "./generation-limit.js";
-import {
   type GenerationFailure,
   normalizePendingGeneration,
   generationSuccessorSchema,
@@ -31,11 +27,7 @@ export async function rememberGeneration(
   })(record);
   const expected = normalizePendingGeneration(expectedWire);
   const answer = Schema.decodeUnknownSync(
-    Schema.Union([
-      pendingGenerationSchema,
-      generationSuccessorSchema,
-      generationLimitRefusalSchema,
-    ]),
+    Schema.Union([pendingGenerationSchema, generationSuccessorSchema]),
     { onExcessProperty: "error" },
   )(
     await callMemberMethod(
@@ -46,7 +38,6 @@ export async function rememberGeneration(
       }),
     ),
   );
-  if ("error" in answer) throw new GenerationLimitError(answer.message);
   if ("successor" in answer) return answer;
   const confirmedWire = answer;
   const confirmed = normalizePendingGeneration(confirmedWire);

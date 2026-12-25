@@ -1,5 +1,61 @@
 # @fungi.computer/prints
 
+## 0.30.0
+
+### Minor Changes
+
+- Changes since 0.29.1:
+
+  - fix(tourtois): show a refused file's whole reason and retry at once
+  - fix(apps): name the true cause in three refusals
+  - fix(apps): say what happened when an App refuses
+  - fix(hub): answer the review of the plain failure words
+  - fix(prints): say try again once, and match tests to the new words
+  - fix(tourtois): name each file hand-off's real cause and replay it
+  - fix(tourtois): give each refused window request its own cause
+  - fix(hub): plain words for failures and styled pages where a person lands
+  - fix(tourtois): say why the editor's window did not open
+  - fix(readmes): name the starter Apps instead of counting seven
+  - fix(errors): a blocked copy or a dropped stream is not a page bug
+  - fix(tourtois): end a file hand-off the editor's window never takes
+  - fix(errors): say why a failure happened and whether it was charged
+  - fix(prints): lead an out-of-credit card with billing
+  - fix(prints): credit wording, Activity keys under their sentence, a lone
+    print under its heading
+  - fix: what the reviews found in mails, holder credit and the unpaid image
+    provider
+  - fix(inkcap): store macOS screenshot names as they can be typed
+  - fix(prints): tell an operator when a Team has many runs in flight
+  - fix(prints): a price that never arrives no longer blocks the next send
+  - fix(prints): always show the price; a slow video is not a failed video
+  - fix: name the cause and a next step that works in refusals
+  - fix(readmes): commands that work and claims that are true
+  - fix(caps): keep buttons and loading screens the same size while they work
+  - fix(apps): use one plain name for things in buttons, menus and hints
+  - fix(workbench): declare bonsai readme dependency
+  - feat(workbench): make readme screenshots repeatable
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.5.2
+  - @fungi.computer/agar@0.52.0
+  - @fungi.computer/cairn@0.1.3
+  - @fungi.computer/caps@0.28.0
+  - @fungi.computer/computer-contract@0.7.2
+  - @fungi.computer/darkroom@0.15.6
+  - @fungi.computer/parakeet@0.30.0
+  - @fungi.computer/sigils@0.5.0
+  - @fungi.computer/whistle@0.7.1
+
 ## 0.29.1
 
 ### Patch Changes

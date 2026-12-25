@@ -1,7 +1,10 @@
-import { normalizeUploadFilename, uniqueUploadPath } from "./upload-path.js";
+import { uniqueUploadPath } from "./upload-path.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AppRoot } from "@fungi.computer/agar";
-import { writeComputerFile } from "@fungi.computer/agar/computer";
+import {
+  normalizeUploadFilename,
+  writeComputerFile,
+} from "@fungi.computer/agar/computer";
 import { decodeLocalMedia } from "./local-images.js";
 import { reportCatchFailure } from "./log-event.js";
 

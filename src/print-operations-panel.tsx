@@ -7,7 +7,6 @@ import {
   TabsTrigger,
 } from "@fungi.computer/caps/components/tabs";
 import { Eraser, Maximize2 } from "lucide-react";
-import { generationLimitReason } from "./generation-limit.js";
 import {
   useGenerationQuoteStatus,
   type QuoteStatus,
@@ -26,8 +25,6 @@ import {
 /** What the drawer needs to run an image action; absent when none can run. */
 export type PrintOperations = Readonly<{
   session: Pick<MediaGenerationSession, "computerId" | "quote"> | undefined;
-  /** Runs at the cap of simultaneous generations cannot start another. */
-  atLimit: boolean;
   /**
    * Start the action. Anything that stops it from starting is the owner's to
    * report as a toast, so this only resolves once it has started or been refused.
@@ -96,8 +93,6 @@ export function PrintOperationsPanel({
       setBusy(false);
     });
   };
-  const blocked = busy || operations.atLimit;
-  const why = operations.atLimit ? generationLimitReason : undefined;
   const refused = choices.filter((choice) => choice.disabledReason);
   return (
     <section
@@ -113,12 +108,12 @@ export function PrintOperationsPanel({
           )}
           icon={<Eraser />}
           disabled={
-            blocked ||
+            busy ||
             removeRefusal !== undefined ||
             removeQuote.state === "loading"
           }
           aria-busy={removeQuote.state === "loading"}
-          title={removeRefusal ?? why}
+          title={removeRefusal}
           data-operation="remove_background"
           onClick={() => {
             start("remove_background", undefined);
@@ -161,7 +156,7 @@ export function PrintOperationsPanel({
             )}
             icon={<Maximize2 />}
             disabled={
-              blocked ||
+              busy ||
               upscaleRefusal !== undefined ||
               megapixels === undefined ||
               upscaleQuote.state === "loading"
@@ -171,7 +166,7 @@ export function PrintOperationsPanel({
               upscaleRefusal ??
               (megapixels === undefined
                 ? "This image is already larger than any size offered."
-                : why)
+                : undefined)
             }
             data-operation="upscale"
             onClick={() => {

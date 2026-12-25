@@ -47,6 +47,9 @@ class PrintsFacet extends DurableObject<PrintsEnv, unknown> {
     sql.exec(
       "CREATE INDEX IF NOT EXISTS pending_actor_holds ON pending_generations(actor_id,created_at)",
     );
+    sql.exec(
+      "CREATE INDEX IF NOT EXISTS pending_recent ON pending_generations(created_at)",
+    );
     // The one request that took the place of each request that was over.
     sql.exec(
       "CREATE TABLE IF NOT EXISTS generation_successors (actor_id TEXT NOT NULL, request_id TEXT NOT NULL, successor_id TEXT NOT NULL, PRIMARY KEY(actor_id,request_id)) STRICT",

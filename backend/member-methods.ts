@@ -1,4 +1,7 @@
-import { AppMethodRefusal } from "@fungi.computer/agar/backend-definition";
+import {
+  AppMethodFault,
+  AppMethodRefusal,
+} from "@fungi.computer/agar/backend-definition";
 import { defineAppMethod } from "@fungi.computer/agar/backend-definition";
 import { voiceKeepReplySchema } from "@fungi.computer/darkroom/media-binding";
 import { bindingCall } from "./binding-call.js";
@@ -16,11 +19,7 @@ import type { AppMethodCallContext } from "@fungi.computer/puffball/app-method-r
 import * as Schema from "effect/Schema";
 import * as z from "zod";
 import { defaultMediaLibraryPath } from "../library-folder.js";
-import {
-  MAX_GENERATIONS_IN_FLIGHT,
-  generationHoldMs,
-  generationLimitRefusal,
-} from "../src/generation-limit.js";
+import { generationHoldMs } from "../src/generation-limit.js";
 import { completeGenerationRequestSchema } from "../src/media-completion-contract.js";
 import {
   failGenerationInputSchema,
@@ -97,20 +96,26 @@ function decode<S extends Schema.Decoder<unknown>>(
     onExcessProperty: "error",
   })(value);
   if (decoded._tag === "None")
-    throw new AppMethodRefusal("invalid", "Invalid Prints request");
+    throw new AppMethodRefusal(
+      "invalid",
+      "Prints couldn't read that request. Check what you entered and try again.",
+    );
   return decoded.value;
 }
 
 /** The attested member and Computer; a named Computer must be that one. */
 function admitted(caller: AppMethodCallContext, computerId?: string) {
   if (caller.actor.kind !== "member")
-    throw new AppMethodRefusal("forbidden", "App actor unavailable");
+    throw new AppMethodRefusal(
+      "forbidden",
+      "Only a signed-in person can do this, not an Agent or a key.",
+    );
   if (caller.computerId === null)
     throw new AppMethodRefusal("invalid", noComputerSelectedMessage);
   if (computerId !== undefined && caller.computerId !== computerId)
     throw new AppMethodRefusal(
       "forbidden",
-      "Computer is not admitted for this request",
+      "This is on a different Computer from the one open in Prints. Switch to that Computer and try again.",
     );
   return { memberId: caller.actor.memberId, computerId: caller.computerId };
 }
@@ -171,6 +176,37 @@ function latestRequest(sql: Sql, memberId: string, requestId: string): string {
       memberId,
     )
     .one().id;
+}
+
+/** Past this many runs at once for one Team, someone should look. */
+const manyInFlight = 20;
+
+/**
+ * Nothing refuses a Team for running a lot: each run is paid for, so credit is
+ * the limit. One line per admitted run past the mark is what an alert reads.
+ */
+function reportManyInFlight(
+  sql: Sql,
+  now: number,
+  scope: AppMethodCallContext["scope"],
+) {
+  const { total } = sql
+    .exec<{ total: number }>(
+      `SELECT COUNT(*) AS total FROM pending_generations
+       WHERE created_at>? AND (json_extract(record_json,'$.failure') IS NULL
+         OR json_extract(record_json,'$.failure.reason')='CANCELLED')`,
+      now - generationHoldMs,
+    )
+    .one();
+  if (total > manyInFlight)
+    console.warn(
+      JSON.stringify({
+        event: "many_prints_generations",
+        // An Oyster has no Teams; its own name stands in.
+        teamId: scope.kind === "team" ? scope.teamId : scope.tenant,
+        inFlight: total,
+      }),
+    );
 }
 
 export const memberBackendMethods = {
@@ -541,34 +577,11 @@ export const memberBackendMethods = {
       if (latest !== record.reference.requestId)
         return { successor: { ...record.reference, requestId: latest } };
       const encoded = JSON.stringify(record);
-      // A run that is already in flight is a replay; a new or retried run
-      // needs room under the person's limit, whichever tab asks. A run holds
-      // its place until it finishes or fails, or until no run can still be
-      // going. A stopped run holds it too: Stop ends the waiting, not the
-      // paid provider call.
       const now = Date.now();
       sql.exec(
         "DELETE FROM pending_generations WHERE dismissed=1 AND created_at<=?",
         now - generationHoldMs,
       );
-      const counted = sql
-        .exec<{ others: number; self: number }>(
-          `SELECT
-             COALESCE(SUM(request_id<>?),0) AS others,
-             COALESCE(SUM(request_id=?),0) AS self
-           FROM pending_generations
-           WHERE actor_id=? AND created_at>?
-             AND ((json_extract(record_json,'$.failure') IS NULL AND dismissed=0)
-               OR json_extract(record_json,'$.failure.reason')='CANCELLED')`,
-          record.reference.requestId,
-          record.reference.requestId,
-          memberId,
-          now - generationHoldMs,
-        )
-        .one();
-      if (counted.self === 0 && counted.others >= MAX_GENERATIONS_IN_FLIGHT)
-        // A value, not a refusal: the caller shows this copy as it is.
-        return generationLimitRefusal;
       sql.exec(
         "INSERT OR IGNORE INTO pending_generations(actor_id,request_id,computer_id,record_json,created_at) VALUES (?,?,?,?,?)",
         memberId,
@@ -594,8 +607,9 @@ export const memberBackendMethods = {
           started: undefined,
         }) !== encoded
       )
-        throw new AppMethodRefusal(
+        throw new AppMethodFault(
           "conflict",
+          "the print wasn't started",
           "Generation reference already has another input",
         );
       const kept = { ...record, started: previous.started };
@@ -605,14 +619,14 @@ export const memberBackendMethods = {
         memberId,
         record.reference.requestId,
       );
-      // Remembering again means the run starts now. Only an accepted
-      // remember restarts the window, never one refused above.
+      // Remembering again means the run starts now.
       sql.exec(
         "UPDATE pending_generations SET created_at=?, dismissed=0 WHERE actor_id=? AND request_id=?",
         now,
         memberId,
         record.reference.requestId,
       );
+      reportManyInFlight(sql, now, caller.scope);
       return plain(kept);
     },
   }),
@@ -671,8 +685,9 @@ export const memberBackendMethods = {
           )
           .toArray();
         if (used.length > 0)
-          throw new AppMethodRefusal(
+          throw new AppMethodFault(
             "conflict",
+            "the print wasn't started",
             "The replacement request is already in use",
           );
         // The record moves in one step, so its tile and prompt never vanish.
@@ -820,7 +835,10 @@ export const memberBackendMethods = {
       const { memberId } = admitted(caller, input.reference.computerId);
       const outcome = completeGeneration(context.ctx.storage, memberId, input);
       if (outcome.kind === "actor-mismatch")
-        throw new AppMethodRefusal("forbidden", "Generation actor mismatch");
+        throw new AppMethodRefusal(
+          "forbidden",
+          "Another member started this print, so only they can save it.",
+        );
       if (outcome.kind === "no-pending-generation")
         throw new AppMethodRefusal(
           "invalid",

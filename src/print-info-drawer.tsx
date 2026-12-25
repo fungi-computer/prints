@@ -368,7 +368,7 @@ export function PrintInfoDrawer({
           </div>
           <IconButton
             className="prints-info-close"
-            aria-label="Close image information"
+            aria-label={`Close ${mediaKindLabel(image.file.name).toLowerCase()} information`}
             icon={<X />}
             onClick={onClose}
           />

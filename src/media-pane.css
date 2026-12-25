@@ -483,11 +483,28 @@ span.prints-reference-role {
   display: grid;
   gap: var(--spacing-xs);
 }
+/* Where the sentence and its keys do not fit side by side, the keys take their
+   own line under it instead of squeezing the sentence. */
+.prints-notice-group .caps-status-tray-item {
+  flex-wrap: wrap;
+}
+.prints-notice-group .caps-status-tray-text {
+  flex-basis: 14rem;
+}
+.prints-notice-group .caps-status-tray-actions {
+  margin-inline-start: auto;
+}
 .prints-notice-actions {
   display: flex;
   flex-direction: row;
   align-items: center;
   gap: var(--spacing-2xs);
+}
+@media (pointer: coarse) {
+  .prints-notice-actions button {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
 }
 .prints-panel-footer {
   flex: none;
@@ -1269,6 +1286,9 @@ span.prints-reference-role {
   white-space: nowrap;
   color: var(--color-base-content);
   opacity: 0.8;
+}
+.prints-generate-price[data-updating] {
+  opacity: 0.5;
 }
 
 /* Touch targets grow outside the compact library row, which supplies its own

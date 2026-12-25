@@ -27,30 +27,30 @@ workbench; see [photo credits](docs/media/CREDITS.md).</sub>
 ## Quick start
 
 Prints is one of the starter Apps of
-[Oyster](https://github.com/fungi-computer/oyster), the open App host that runs
-on your own Cloudflare account. On Oyster, Prints generates with Workers AI and
-saves every file to a folder on the Computer. On a deployed Oyster (see the
-[Oyster quick start](https://github.com/fungi-computer/oyster#deploy-to-cloudflare)):
+[Oyster](https://github.com/fungi-computer/oyster), the open-source App host you
+run yourself. To try it on your own machine you need Node 24.2 or newer and Git:
+
+```sh
+npx @fungi.computer/oyster try
+```
+
+Open the sign-in link it prints. The desktop opens first; Prints appears in the
+launcher once it has built. A local trial shows the gallery; generating images
+needs a deployed Oyster with Workers AI.
+
+On an Oyster deployed to your Cloudflare account (see
+[Deploy to Cloudflare](https://github.com/fungi-computer/oyster#deploy-to-cloudflare)):
 
 ```sh
 export OYSTER_URL=https://oyster.<your-subdomain>.workers.dev
 export OYSTER_OWNER_KEY=<your owner key>
-npx oyster install-apps
+npx @fungi.computer/oyster install-apps
 ```
 
-Sign in at `$OYSTER_URL/login` with the owner key and open Prints from the
-Tourtois desktop. Prints waits for its host connection before rendering the
-gallery when it opens or reloads. To look around first, run the real UI with
-sample data from a Fungi monorepo checkout with dependencies installed:
-
-```sh
-pnpm workbench:prepare
-pnpm exec ladle serve --port 61983
-```
-
-Then open
-<http://localhost:61983/?story=prints--photo-wall&mode=preview&theme=light>.
-This is sample data (nothing is generated), not a live Oyster.
+It builds the starter Apps (Tourtois, Bonsai, Shed, Inkcap, Trellis, Prints,
+Grove and Settings), shows the permissions they ask for and installs them when
+you confirm. Sign in at `$OYSTER_URL/login` with the owner key and open Prints
+from the launcher.
 
 ## Common tasks
 
@@ -59,13 +59,13 @@ This is sample data (nothing is generated), not a live Oyster.
   otherwise, MP4 for video.
 - Add your own images as style references, on models that accept them.
 - Upload files into the same folder, or choose another folder for the gallery.
-- Organize inside your folder. The Library rail shows the folder as a tree, with
-  **All prints** and **Favorites** above it. Make folders such as Characters and
-  Locations, drag prints and folders onto them, rename them from the row menu,
-  or choose **Select** and **Move to…**; **Undo** puts a move back. A heart
-  favorites a print for your whole Team. Folders are real folders on the
-  Computer, so Inkcap and your Agents see them too. New prints and uploads land
-  in the folder you are viewing.
+- Organize inside your folder. The Library sidebar shows the folder as a tree,
+  with **All prints** and **Favorites** above it. Make folders such as
+  Characters and Locations, drag prints and folders onto them, rename them from
+  the row menu, or choose **Select** and **Move to…**; **Undo** puts a move
+  back. A heart favorites a print for your whole Team. Folders are real folders
+  on the Computer, so Inkcap and your Agents see them too. New prints and
+  uploads land in the folder you are viewing.
 - Browse the gallery newest first. Click a picture to see it fitted inside
   Prints; **Left** and **Right** step through the loaded wall, and **Esc**
   returns to the last-viewed tile. **Open in Inkcap** is an explicit editing
@@ -127,7 +127,7 @@ run:
 ```sh
 export OYSTER_URL=https://oyster.<your-subdomain>.workers.dev
 export OYSTER_OWNER_KEY=<your owner key>
-npx oyster install-apps
+npx @fungi.computer/oyster install-apps
 ```
 
 The installer clones this repository and the six others, seeds each on your
@@ -156,14 +156,14 @@ replace the running Prints, or at a new id to keep both.
 
 To work from GitHub instead, fork this repository and point the installer at
 your forks with `--repositories <base URL>` and `--ref <branch or tag>`. The
-installer reads all seven starter Apps from that base, so fork them under one
-account.
+installer reads every starter App from that base, so fork them all under one
+account. The Settings App's repository is called `terrarium`.
 
 ### Agent tools
 
 Agents call Prints through Oyster's MCP endpoint, or at
 `POST $OYSTER_URL/apps/prints/methods/<name>` with a key; see
-[Git, keys and MCP](https://github.com/fungi-computer/oyster#git-keys-and-mcp).
+[Git, keys and MCP](https://github.com/fungi-computer/oyster#connect-your-agents).
 
 | Method            | What it does                                                                                                                                                   |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -180,6 +180,10 @@ Agents call Prints through Oyster's MCP endpoint, or at
 | `moveFiles`       | Moves files or folders into a library folder (`createFolder` makes it). Use it instead of `mv`: prints keep their prompt, references and favorite.             |
 | `describeFiles`   | For up to 24 paths: whether Prints made each file, its model, a video's duration and whether it is a favorite.                                                 |
 | `setFavorite`     | Favorites or unfavorites files for the whole Team. `listFavorites` lists them.                                                                                 |
+| `generateSound`   | Generates one MP3, speech or music, with an audio model from `listModels`.                                                                                     |
+| `speakDialogue`   | Speaks up to 40 lines with each saved character's assigned voice.                                                                                              |
+| `combineAudio`    | Lays a speech or dialogue print under a generated MP4.                                                                                                         |
+| `deleteFiles`     | Deletes files from the library. This cannot be undone.                                                                                                         |
 
 `generateImage` and `generateVideo` take an optional `folder`, relative to the
 library folder (`Characters/Mira`), and save there; it is created if missing.

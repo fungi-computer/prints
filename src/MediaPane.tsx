@@ -18,6 +18,7 @@ import {
   APP_NAVIGATION_LABEL_MAX,
   type AppRoot,
 } from "@fungi.computer/agar";
+import { normalizeUploadFilename } from "@fungi.computer/agar/computer";
 import {
   AudioLines,
   ChevronDown,
@@ -83,13 +84,13 @@ import { useMediaFolder } from "./media-folder.js";
 import { activityStatusItem, type PrintsNotice } from "./prints-activity.js";
 import { noticesFor } from "./prints-notices.js";
 import { useNoticeDismissals } from "./notice-dismissals.js";
-import { generationLimitReason } from "./generation-limit.js";
 import { reportCatchFailure } from "./log-event.js";
 import type { UploadQueueProps } from "@fungi.computer/caps/blocks/upload-queue";
 
 import {
   lazy,
   Suspense,
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -121,7 +122,11 @@ import {
   referenceLabel,
 } from "./reference-mentions.js";
 import type { ReferenceSlide } from "./reference-lightbox.js";
-import { quoteSettingsFor, useGenerationQuote } from "./generation-quote.js";
+import {
+  quoteSettingsFor,
+  useGenerationQuote,
+  type GenerationQuote,
+} from "./generation-quote.js";
 import { usePromptCharacters } from "./use-prompt-characters.js";
 import {
   addedPromptLength,
@@ -130,7 +135,6 @@ import {
   type PromptCharacter,
   type ReferenceOption,
 } from "./prompt-characters.js";
-import { normalizeUploadFilename } from "./upload-path.js";
 import {
   DEFAULT_MODEL_ID,
   audioModelsOf,
@@ -155,6 +159,7 @@ import {
   type SizeChoice,
   sizeForModel,
   SIZE_PRESETS,
+  storedFailureNeedsCredit,
   storedFailureRetryable,
   storedFailureTile,
   maybeUnsent,
@@ -596,6 +601,31 @@ function guidanceText(notice: PrintsNotice): string {
     : `${notice.title}. ${notice.detail}`;
 }
 
+/** The price beside Generate: it stays while a changed draft is priced again. */
+function GeneratePrice({ quote }: { quote: GenerationQuote }) {
+  const { price, updating, unavailable } = quote;
+  const text = unavailable
+    ? "Price unavailable"
+    : price === null
+      ? updating
+        ? "≈ …"
+        : null
+      : price.startsWith("<")
+        ? price
+        : `≈ ${price}`;
+  if (text === null) return null;
+  return (
+    <span
+      className="prints-generate-price"
+      data-generation-price
+      data-updating={updating || undefined}
+      title={updating ? "Updating price" : "Estimated price"}
+    >
+      {text}
+    </span>
+  );
+}
+
 function GenerationComposer({
   actions,
   guidance,
@@ -605,13 +635,12 @@ function GenerationComposer({
   modelsLoading,
   mediaCapability,
   submitting,
-  generateLimitReason,
   values,
   computerId,
   mediaDirectory,
   referenceImages,
   referenceLabels,
-  price,
+  quote,
   characters,
   characterDialog,
   onSubmit,
@@ -643,8 +672,6 @@ function GenerationComposer({
   mediaCapability: boolean;
   /** Why generating is off until the person connects a model; shown on the controls. */
   submitting: boolean;
-  /** Set while the person is at the in-flight limit: why Generate is off. */
-  generateLimitReason: string | undefined;
   values: GenerationDraft;
   computerId: string | null;
   mediaDirectory: string | null;
@@ -652,7 +679,7 @@ function GenerationComposer({
   /** Label number of each attached reference, as `@imageN` names it. */
   referenceLabels: readonly number[];
   /** The host's estimate for this draft, such as "$1.16"; null shows none. */
-  price: string | null;
+  quote: GenerationQuote;
   onSubmit: () => Promise<boolean>;
 }): React.JSX.Element {
   const selected = modelFor(models, values.model);
@@ -1364,15 +1391,7 @@ function GenerationComposer({
         ),
         action: (
           <span className="prints-generate-action">
-            {price === null ? null : (
-              <span
-                className="prints-generate-price"
-                data-generation-price
-                title="Estimated price"
-              >
-                {price.startsWith("<") ? price : `≈ ${price}`}
-              </span>
-            )}
+            <GeneratePrice quote={quote} />
             <GenerateButton
               busy={submitting}
               draft={values.prompt}
@@ -1380,10 +1399,9 @@ function GenerationComposer({
                 !mediaCapability ||
                 modelsLoading ||
                 models.length === 0 ||
-                submitting ||
-                generateLimitReason !== undefined
+                submitting
               }
-              disabledReason={generateLimitReason ?? promptOverReason}
+              disabledReason={promptOverReason}
               label={generateActionLabel(selected)}
               onGenerate={() => {
                 void onSubmit();
@@ -1767,7 +1785,22 @@ export function MediaPane({
     generation.submit(draft, referenceLabelsRef.current),
   );
   generationSubmit.current = async (draft) => {
-    const accepted = await generation.submit(draft, referenceLabelsRef.current);
+    const sentFrom = connectionRef.current;
+    try {
+      // Money is spent on send, so the price is on screen first.
+      await quote.priced(quoteSettingsOf(draft));
+    } catch (cause) {
+      notifyPrintsError(
+        `Nothing was sent: ${readFailureMessage(cause)} Generate again to send without a price.`,
+        "prints:price",
+      );
+      return false;
+    }
+    if (connectionRef.current !== sentFrom) return false;
+    const accepted = await generationRef.current.submit(
+      draft,
+      referenceLabelsRef.current,
+    );
     if (accepted) setIterationNotice(null);
     return accepted;
   };
@@ -1801,17 +1834,19 @@ export function MediaPane({
   referenceLabelsRef.current = referenceLabels;
   // What the host would charge for this draft, asked while the form settles.
   const selectedModel = modelFor(models, values.model);
-  const quoteSettings = quoteSettingsFor({
-    draft: values,
-    model: selectedModel,
-    styleText: promptStyles.styles.find((entry) => entry.name === values.style)
-      ?.text,
-    characters: promptCharacters.characters,
-    charactersReady: promptCharacters.ready,
-    labels: referenceLabels,
-    computerId: folder.computerId,
-  });
-  const price = useGenerationQuote(generation.session, quoteSettings);
+  const quoteSettingsOf = (draft: GenerationDraft) =>
+    quoteSettingsFor({
+      draft,
+      model: modelFor(models, draft.model),
+      styleText: promptStyles.styles.find((entry) => entry.name === draft.style)
+        ?.text,
+      characters: promptCharacters.characters,
+      charactersReady: promptCharacters.ready,
+      labels: referenceLabelsRef.current,
+      computerId: folder.computerId,
+    });
+  const quoteSettings = quoteSettingsOf(values);
+  const quote = useGenerationQuote(generation.session, quoteSettings);
   const aiCharacterReferences =
     selectedModel?.video?.provider === "seedance"
       ? (quoteSettings?.references ?? values.references)
@@ -1831,8 +1866,7 @@ export function MediaPane({
         const current = draftRef.current;
         if (patch.model !== undefined) {
           const model = modelFor(modelsRef.current, patch.model);
-          if (!model)
-            throw new Error("Choose a model from the granted registry.");
+          if (!model) throw new Error("Choose a model from the list.");
           const modelDraft = draftForModel(current.read().values, model);
           const previousModel = modelFor(
             modelsRef.current,
@@ -1870,8 +1904,7 @@ export function MediaPane({
         if (patch.width !== undefined) current.change({ width: patch.width });
       },
       submit: () => {
-        if (draftRef.current.read().submitting || generationRef.current.atLimit)
-          return Promise.resolve(false);
+        if (draftRef.current.read().submitting) return Promise.resolve(false);
         return draftRef.current.submit();
       },
     });
@@ -2058,6 +2091,15 @@ export function MediaPane({
   const failedSlots = gallerySlots.filter(
     (slot) => slot.error !== undefined,
   ).length;
+  const openBilling = useCallback(() => {
+    const current = connectionRef.current;
+    if (!current) return;
+    void current.app.ui.openTeamBilling().catch((cause: unknown) => {
+      reportCatchFailure("open-team-billing", cause);
+      if (connectionRef.current === current)
+        generationRef.current.reportRecoveryError(cause);
+    });
+  }, []);
   // A remembered command with no run behind it did not finish. It stays on the
   // wall as a failed tile, across reloads, until it is retried or dismissed.
   const interruptedItems = useMemo(
@@ -2104,6 +2146,10 @@ export function MediaPane({
           onDismiss: () => {
             generationRef.current.discard(record);
           },
+          onBilling:
+            record.failure && storedFailureNeedsCredit(record.failure)
+              ? openBilling
+              : undefined,
         })),
     [
       pendingGenerations,
@@ -2112,6 +2158,7 @@ export function MediaPane({
       gallerySlots,
       savedPaths,
       models,
+      openBilling,
     ],
   );
   const runAndListedItems = useMemo(
@@ -2161,6 +2208,14 @@ export function MediaPane({
                   generationRef.current.stopPath(slot.path);
                 }
               : undefined,
+          onBilling:
+            error &&
+            generation.failures.some(
+              (failure) =>
+                failure.path === slot.path && failure.action === "billing",
+            )
+              ? openBilling
+              : undefined,
           onRetry:
             error && generation.canRetryPath(slot.path) && (canRead || upload)
               ? () => {
@@ -2202,6 +2257,8 @@ export function MediaPane({
       previewLoading,
       listedItems,
       gallerySlots,
+      generation.failures,
+      openBilling,
       uploads.items,
       canRead,
       models,
@@ -2224,14 +2281,6 @@ export function MediaPane({
   const currentUploads = uploads.items.filter(
     (item) => item.computerId === folder.computerId,
   );
-  const openBilling = () => {
-    if (!connection) return;
-    void connection.app.ui.openTeamBilling().catch((cause: unknown) => {
-      reportCatchFailure("open-team-billing", cause);
-      if (connectionRef.current === connection)
-        generation.reportRecoveryError(cause);
-    });
-  };
   // A refused admission, then one entry per failed run so none hides another.
   const generationErrors = [
     ...(generationState.kind === "error" && modelsError === null
@@ -2280,12 +2329,12 @@ export function MediaPane({
         !savedPaths.has(record.input.destination.path),
     ),
     activeGenerations,
-    atGenerationLimit: generation.atLimit,
     gallerySlots,
     computerId: folder.computerId,
     failed,
     uploadError: uploads.error,
     uploads: currentUploads,
+    openBilling,
     chooseComputer: () => {
       void connection?.app.ui
         .requestComputerChoice()
@@ -2533,7 +2582,6 @@ export function MediaPane({
         canAnimate={animateModelFor(models) !== undefined}
         operations={{
           session: generation.session,
-          atLimit: generation.atLimit,
           onRun: async (operation, megapixels) => {
             if (image.source.kind !== "computer") return;
             const reason = await generation.operate(
@@ -2750,6 +2798,7 @@ export function MediaPane({
                 {wallItems.length > 0 ? (
                   <MediaMosaic
                     tileSize={tileSize}
+                    headed={collectionsShown}
                     items={
                       libraryVisible ? wallItems.map(library.enrich) : wallItems
                     }
@@ -3114,10 +3163,7 @@ export function MediaPane({
                     presets:
                       models.find((model) => model.audio?.mode === "speech")
                         ?.audio?.voices ?? [],
-                    disabled:
-                      promptCharacters.busy ||
-                      !generation.canGenerate ||
-                      generation.atLimit,
+                    disabled: promptCharacters.busy || !generation.canGenerate,
                     writeLine: async (character, signal) => {
                       if (!connection) throw new Error("Prints disconnected");
                       const { writeCharacterVoiceSample } =
@@ -3211,9 +3257,6 @@ export function MediaPane({
             modelsLoading={modelsLoading}
             onSubmit={draft.submit}
             submitting={submitting}
-            generateLimitReason={
-              generation.atLimit ? generationLimitReason : undefined
-            }
             values={values}
             computerId={folder.computerId}
             mediaDirectory={mediaDirectory}
@@ -3221,7 +3264,7 @@ export function MediaPane({
             referenceLabels={referenceLabels}
             aiCharacterDefault={aiCharacterDefault}
             hasAICharacterReferences={aiCharacterReferences.length > 0}
-            price={price}
+            quote={quote}
           />
         )}
         {/* The host tray has no footer row; its anchor must not add a pane gap. */}

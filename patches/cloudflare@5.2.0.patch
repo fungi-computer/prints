@@ -1,0 +1,13 @@
+diff --git a/_shims/index.d.ts b/_shims/index.d.ts
+index e393716f8ab68c33c6e7c36be5407ae0409994c4..34b1c48be779473497b0c12892cefb5b4910a9b1 100644
+--- a/_shims/index.d.ts
++++ b/_shims/index.d.ts
+@@ -72,8 +72,6 @@ export function getMultipartRequestOptions<T = Record<string, unknown>>(
+ 
+ export function getDefaultAgent(url: string): any;
+ 
+-// @ts-ignore
+-export type FileFromPathOptions = SelectType<manual.FileFromPathOptions, auto.FileFromPathOptions>;
+ 
+ export function fileFromPath(path: string, options?: FileFromPathOptions): Promise<File>;
+ export function fileFromPath(path: string, filename?: string, options?: FileFromPathOptions): Promise<File>;

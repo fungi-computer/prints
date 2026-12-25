@@ -1339,7 +1339,7 @@ export function createPrintsFixture(
             failure: {
               code: "INSUFFICIENT_CREDIT",
               message:
-                "Media generation needs Team credits. Add credits in Billing, then retry.",
+                "Media generation needs Team credit. Add credit in Billing, then retry.",
               retryable: false,
             },
           } satisfies MediaGenerationOutcome;
