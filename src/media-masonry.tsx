@@ -67,6 +67,8 @@ export type MediaMasonryItem = {
   prompt?: string | undefined;
   onRetry?: () => void;
   onDismiss?: () => void;
+  /** Present on a run Team credit refused: the tile's first key. */
+  onBilling?: (() => void) | undefined;
   /** Stops this run only, while its tile is still generating. */
   onStop?: () => void;
   /** Where the print came from: its model and a clip's seconds, or an upload. */
@@ -201,6 +203,12 @@ const TileBody = memo(function TileBody({
                 <FailureLine
                   density="tile"
                   message={item.error}
+                  {...(item.onBilling && {
+                    action: {
+                      label: "Open Billing",
+                      onClick: item.onBilling,
+                    },
+                  })}
                   onRetry={item.onRetry}
                   onDismiss={item.onDismiss}
                 />
@@ -713,18 +721,20 @@ const MediaMasonryWall = memo(function MediaMasonryWall({
   scrollRef,
   focus,
   tileSize,
+  headed,
 }: {
   items: MediaMasonryItem[];
   scrollRef: MediaScrollRef;
   focus?: MediaFocus;
   tileSize: TileSize;
+  headed: boolean;
 }): React.JSX.Element {
   const regionBox = useMediaRegionBox(scrollRef, items.length);
   const width = regionBox.width || MASONRY_FALLBACK_WIDTH;
   // One layout for every count: the same inset and gutter, tiles at their own
-  // aspect. A lone picture is the only wall that is centred and fitted to the
-  // window; every other wall starts at the top, newest first.
-  const sole = items.length === 1 && regionBox.height > 0;
+  // aspect. A lone picture with nothing above it is the only wall that is centred
+  // and fitted to the window; every other wall starts at the top, newest first.
+  const sole = !headed && items.length === 1 && regionBox.height > 0;
   const layout = useMediaRows(items, width, regionBox.height, tileSize);
   const revealTarget = useRef<number | null>(null);
   const scrollTop = useMediaRegionScroll(scrollRef, revealTarget);
@@ -1009,12 +1019,15 @@ export function MediaMosaic({
   scrollRef,
   focus,
   tileSize = "m",
+  headed = false,
 }: {
   items: MediaMasonryItem[];
   scrollRef: MediaScrollRef;
   focus?: MediaFocus;
   /** The person's thumbnail size: a column bias on the justified rows. */
   tileSize?: TileSize;
+  /** Something sits above the wall, so its first print starts under it. */
+  headed?: boolean;
 }): React.JSX.Element {
   return (
     <section data-media-mosaic>
@@ -1023,6 +1036,7 @@ export function MediaMosaic({
         scrollRef={scrollRef}
         focus={focus}
         tileSize={tileSize}
+        headed={headed}
       />
     </section>
   );

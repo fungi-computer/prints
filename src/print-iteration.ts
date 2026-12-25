@@ -121,7 +121,7 @@ export function iterationDraft(
   if (model === undefined)
     return {
       kind: "refused",
-      message: "Choose a model from the granted registry.",
+      message: "Choose a model from the list.",
     };
   const notice =
     animateModel === undefined && recorded === undefined

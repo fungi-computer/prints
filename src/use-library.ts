@@ -426,7 +426,7 @@ export function useLibrary({
       if (outcome.failed.length > 0)
         withToast((toast) => {
           toast.error(
-            `Couldn't ${change.favorite ? "favorite" : "unfavorite"} ${String(outcome.failed.length)} of ${String(change.paths.length)} prints: ${outcome.cause ?? "No reason was given"}.`,
+            `Couldn't ${change.favorite ? "favorite" : "unfavorite"} ${String(outcome.failed.length)} of ${String(change.paths.length)} prints: ${outcome.cause ?? "We don't know why. Try again"}.`,
             { toasterId: TOASTER, id: "prints-favorite-error" },
           );
         });

@@ -9,6 +9,9 @@ overrides:
   "@modelcontextprotocol/client>zod": 4.4.3
   "@modelcontextprotocol/core>zod": 4.4.3
   "@modelcontextprotocol/server>zod": 4.4.3
+  better-auth>zod: 4.4.3
+  "@better-auth/core>zod": 4.4.3
+  "@better-auth/oauth-provider>zod": 4.4.3
   "@better-auth/mcp@1.7.2>@better-auth/oauth-provider": 1.7.2
   "@effect/platform-node-shared": 4.0.2
 allowBuilds:
@@ -37,4 +40,5 @@ allowBuilds:
   workerd: true
 patchedDependencies:
   "@earendil-works/pi-ai@1.11.0": patches/@earendil-works__pi-ai@1.11.0.patch
+  cloudflare@5.2.0: patches/cloudflare@5.2.0.patch
   isomorphic-git@1.42.2: patches/isomorphic-git@1.42.2.patch

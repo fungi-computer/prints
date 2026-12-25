@@ -228,7 +228,7 @@ function presentRefusal(value: z.output<typeof methodRefusalSchema>) {
     return {
       ...value,
       message:
-        "Cloudflare AI Gateway couldn't fund this request. Check the account's credits and billing in the Cloudflare dashboard under AI Gateway, or choose a Workers AI model such as Flux. Nothing was charged.",
+        "The image and video provider couldn't be paid for this request. The account that pays the provider is out of credit, not your Team. Choose a Workers AI model such as Flux. On your own Oyster, add credit in Cloudflare under AI Gateway. On Fungi, write to support@fungi.computer if it keeps happening. Nothing was charged.",
       retryable: false,
     };
   return value;
@@ -407,6 +407,7 @@ function removeFailure(
 }
 
 export const appBackend = defineAppBackend<PrintsMethodContext>({
+  app: "prints",
   gills: [recentOutputsGill],
   methods: {
     ...memberBackendMethods,

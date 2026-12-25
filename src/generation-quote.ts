@@ -2,7 +2,12 @@ import type {
   MediaGenerationInput,
   MediaGenerationSession,
 } from "@fungi.computer/agar";
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  queryOptions,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import {
   generationInputFor,
@@ -12,6 +17,7 @@ import {
   type MediaModel,
 } from "./generation-model.js";
 import { formatPrintCost } from "./print-cost.js";
+import { withReadDeadline } from "./read-deadline.js";
 import {
   plainPlan,
   planSpeech,
@@ -26,6 +32,8 @@ import {
 
 /** How long the draft must hold still before the host is asked for a price. */
 const QUOTE_DELAY_MS = 400;
+/** How long a send waits for its price before saying the host did not answer. */
+const QUOTE_DEADLINE_MS = 10_000;
 
 /**
  * The settings a send would hand the host for this draft: the same composed
@@ -104,12 +112,15 @@ type Settled = Readonly<{
   settings: MediaGenerationInput["settings"] | null;
 }>;
 
+const quoteKeyOf = (settings: MediaGenerationInput["settings"] | null) =>
+  settings === null ? null : JSON.stringify(settings);
+
 /** The settings, once their key has held still for `delay` milliseconds. */
 function useSettled(
   settings: MediaGenerationInput["settings"] | null,
   delay: number,
 ): Settled {
-  const key = settings === null ? null : JSON.stringify(settings);
+  const key = quoteKeyOf(settings);
   const latest = useRef(settings);
   latest.current = settings;
   const [settled, setSettled] = useState<Settled>({ key, settings });
@@ -144,9 +155,11 @@ function generationQuoteQuery(
 /** Where a price stands: nothing to price, on its way, known, or the host could not give one. */
 export type QuoteStatus =
   | Readonly<{ state: "idle" }>
-  | Readonly<{ state: "loading" }>
+  /** `price` is the last one known, for the settings before these. */
+  | Readonly<{ state: "loading"; price: string | null }>
   | Readonly<{ state: "ready"; price: string | null }>
-  | Readonly<{ state: "unavailable" }>;
+  /** `failed` when asking went wrong; a host that cannot price has not failed. */
+  | Readonly<{ state: "unavailable"; failed: boolean }>;
 
 /**
  * The host's price for the settings and how far along it is, so a control can
@@ -157,24 +170,75 @@ export function useGenerationQuoteStatus(
   session: Pick<MediaGenerationSession, "computerId" | "quote"> | undefined,
   settings: MediaGenerationInput["settings"] | null,
 ): QuoteStatus {
-  const key = settings === null ? null : JSON.stringify(settings);
+  const key = quoteKeyOf(settings);
   const settled = useSettled(settings, QUOTE_DELAY_MS);
-  const query = useQuery(generationQuoteQuery(session, settled));
+  const query = useQuery({
+    ...generationQuoteQuery(session, settled),
+    placeholderData: keepPreviousData,
+  });
   if (settings === null || session === undefined) return { state: "idle" };
-  if (settled.key !== key || query.isPending) return { state: "loading" };
-  if (query.isError || query.data == null) return { state: "unavailable" };
-  return { state: "ready", price: formatPrintCost(query.data.costMilliunits) };
+  const price =
+    query.data == null ? null : formatPrintCost(query.data.costMilliunits);
+  if (settled.key !== key || query.isPending || query.isPlaceholderData)
+    return { state: "loading", price };
+  if (query.isError || query.data == null)
+    return { state: "unavailable", failed: query.isError };
+  return { state: "ready", price };
 }
 
-/**
- * The host's price for the draft as "$1.16", or null: nothing to price, the
- * draft is still changing, the host cannot quote, the request failed, or the
- * price is zero. A free or unknown price shows nothing, never "$0".
- */
+/** The price beside a key that spends, and the wait a send owes it. */
+export type GenerationQuote = Readonly<{
+  /** "$1.16"; null when there is nothing to show. */
+  price: string | null;
+  /** The new settings are still being priced; `price` is the earlier one. */
+  updating: boolean;
+  /** Asking for the price of these settings failed. */
+  unavailable: boolean;
+  /**
+   * Resolves once the host has priced these settings, so nothing is sent
+   * before its price is on screen. Rejects with the cause the first time; a
+   * send after that failure was shown goes ahead without a price.
+   */
+  priced: (settings: MediaGenerationInput["settings"] | null) => Promise<void>;
+}>;
+
+/** The host's price for the draft, kept on screen while the draft changes. */
 export function useGenerationQuote(
   session: Pick<MediaGenerationSession, "computerId" | "quote"> | undefined,
   settings: MediaGenerationInput["settings"] | null,
-): string | null {
+): GenerationQuote {
+  const client = useQueryClient();
   const status = useGenerationQuoteStatus(session, settings);
-  return status.state === "ready" ? status.price : null;
+  // A price that never answers stays pending, so the failure shown is kept here.
+  const [shownFailure, setShownFailure] = useState<string | null>(null);
+  return {
+    price:
+      status.state === "ready" || status.state === "loading"
+        ? status.price
+        : null,
+    updating: status.state === "loading",
+    unavailable:
+      (status.state === "unavailable" && status.failed) ||
+      (status.state === "loading" && shownFailure === quoteKeyOf(settings)),
+    priced: async (sent) => {
+      if (session === undefined || sent === null) return;
+      const key = quoteKeyOf(sent);
+      const options = generationQuoteQuery(session, { key, settings: sent });
+      if (
+        key === shownFailure ||
+        client.getQueryState(options.queryKey)?.status === "error"
+      )
+        return;
+      try {
+        await withReadDeadline(
+          "The price",
+          () => client.query(options),
+          QUOTE_DEADLINE_MS,
+        );
+      } catch (cause) {
+        setShownFailure(key);
+        throw cause;
+      }
+    },
+  };
 }

@@ -126,9 +126,10 @@ export function CharacterVoiceControls({
               onClick={() => {
                 void play(preset);
               }}
+              loading={playing === preset.id}
             >
               <Play aria-hidden="true" size={12} />
-              {playing === preset.id ? "Making sample…" : "Play"}
+              Play
             </Button>
           </span>
         ))}

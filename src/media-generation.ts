@@ -46,13 +46,7 @@ import {
 } from "./generation-model.js";
 import { modelName } from "./model-name.js";
 
-import {
-  MAX_GENERATIONS_IN_FLIGHT,
-  GenerationLimitError,
-  generationHoldMs,
-  generationLimitReason,
-  retryPressMs,
-} from "./generation-limit.js";
+import { retryPressMs } from "./generation-limit.js";
 import {
   operationInputFor,
   operationModelFor,
@@ -152,6 +146,20 @@ const readReference = Schema.decodeUnknownOption(
   Schema.Struct({ reference: mediaGenerationReferenceSchema }),
 );
 
+/** Failures that say Prints stopped hearing, not how the work ended. */
+const unheard: ReadonlySet<string> = new Set([
+  "HOST_FAILURE",
+  "DISCONNECTED",
+  "TIMEOUT",
+]);
+/**
+ * Whether a failed run's result may still be waiting: the host took it and the
+ * remembered failure is not its verdict. The next opening asks again with the
+ * same request, which collects a late result and starts nothing new.
+ */
+const mayStillArrive = (record: PendingGeneration) =>
+  record.started === true && unheard.has(record.failure?.reason ?? "");
+
 /** Query owns durable recovery pages and mutations; native attempts own cancellation. */
 export function useMediaGeneration({
   connection,
@@ -188,7 +196,7 @@ export function useMediaGeneration({
   const modelsError = modelQuery.error
     ? readFailureMessage(modelQuery.error)
     : session?.models.length === 0
-      ? "The granted Media model registry is empty."
+      ? "No models are available for this Computer."
       : null;
   const pending = useInfiniteQuery<
     RecoveryPage,
@@ -235,13 +243,6 @@ export function useMediaGeneration({
   const commands = useRef(new Map<string, Command>());
   /** Runs the person stopped, so their abort records a Retry-able failure. */
   const stopping = useRef(new Map<string, Promise<boolean>>());
-  /**
-   * When each stopped run was stopped. Stop does not end a provider call
-   * already running, so a stopped run keeps its place until the hold passes.
-   */
-  const stoppedAt = useRef(new Map<string, number>());
-  const holdTimers = useRef(new Set<ReturnType<typeof setTimeout>>());
-  const [, setHoldTick] = useState(0);
   const [failures, setFailures] = useState<readonly RunFailure[]>([]);
   const [admissionError, setAdmissionError] = useState<Extract<
     GenerationState,
@@ -480,16 +481,6 @@ export function useMediaGeneration({
         );
         return;
       }
-      if (cause instanceof GenerationLimitError) {
-        // The backend refused before remembering anything, so there is no run
-        // to keep: say so once in the toast and drop the reserved tile.
-        commands.current.delete(run.reference.requestId);
-        callbacks.current.release(
-          `${run.reference.computerId}:${run.input.destination.path}`,
-        );
-        if (selected(run)) callbacks.current.notifyFailure(cause.message);
-        return;
-      }
       const model = modelFor(run.session.models, run.input.settings.model);
       const context = {
         model: model === undefined ? undefined : modelName(model),
@@ -522,8 +513,10 @@ export function useMediaGeneration({
       ]);
       folder.recheck();
       // Say why once when the run fails; the tile and Activity keep the cause
-      // available after the toast disappears.
-      callbacks.current.notifyFailure(described.message);
+      // available after the toast disappears. Out of credit needs no toast: the
+      // tile and its Activity row already say it and open Billing.
+      if (described.action !== "billing")
+        callbacks.current.notifyFailure(described.message);
       callbacks.current.failed(
         `${run.reference.computerId}:${run.input.destination.path}`,
         storedFailureTile(failure),
@@ -550,7 +543,7 @@ export function useMediaGeneration({
       // and be paid for, with nothing left here to show it.
       if (!session)
         throw new AppError(
-          "Media is not available, so this print can’t be stopped yet. Try again.",
+          "Prints isn't connected yet, so this can't be stopped. Try again.",
           { code: "DISCONNECTED", retryable: true },
         );
       await withStopDeadline(() => session.cancelAttempt(run.reference));
@@ -578,26 +571,12 @@ export function useMediaGeneration({
         .requestId,
   });
   const activeGenerations = new Set(running.filter((id) => id !== undefined));
-  // Runs going now, and runs stopped here within the hold, count. A remembered
-  // run with nothing behind it (Prints was closed) shows Retry and Dismiss and
-  // holds no place here; the backend lets it go once no run can still be alive.
-  const now = Date.now();
-  const inFlight = new Set([
-    ...activeGenerations,
-    ...[...stoppedAt.current]
-      .filter(([, at]) => now - at < generationHoldMs)
-      .map(([id]) => id),
-  ]);
-  const atLimit = inFlight.size >= MAX_GENERATIONS_IN_FLIGHT;
   useEffect(() => {
     autoResumed.current.clear();
     setAdmissionError(null);
     setRecoveryError(null);
     commands.current.clear();
     stopping.current.clear();
-    stoppedAt.current.clear();
-    for (const timer of holdTimers.current) clearTimeout(timer);
-    holdTimers.current.clear();
     setFailures([]);
     const selectedRecoveryKey = queryKeys.of(
       app,
@@ -635,8 +614,6 @@ export function useMediaGeneration({
       lifecycle?.();
       grants?.();
       stop();
-      for (const timer of holdTimers.current) clearTimeout(timer);
-      holdTimers.current.clear();
     };
   }, [app, computerId, connection, client]);
   /** Forget one failed run: its remembered command, its error and its record. */
@@ -647,7 +624,7 @@ export function useMediaGeneration({
     active.current.set(requestId, controller);
     discard.mutate({ ...command, controller, recoveryKey });
   };
-  /** Start one admitted run; the caller has checked Computer and limit. */
+  /** Start one admitted run; the caller has checked its Computer. */
   const begin = (
     command: Omit<Run, "controller" | "ticket" | "recoveryKey">,
   ) => {
@@ -655,7 +632,6 @@ export function useMediaGeneration({
     const controller = new AbortController();
     active.current.set(id, controller);
     commands.current.set(id, command);
-    stoppedAt.current.delete(id);
     setFailures((previous) =>
       previous.filter((entry) => entry.requestId !== id),
     );
@@ -680,11 +656,6 @@ export function useMediaGeneration({
       failRecovery("Media access is unavailable for the original Computer.");
       return false;
     }
-    // A run already counted (resumed after a reload) fits by definition.
-    if (!inFlight.has(id) && atLimit) {
-      failRecovery(generationLimitReason);
-      return false;
-    }
     begin({ ...command, session });
     return true;
   };
@@ -693,7 +664,7 @@ export function useMediaGeneration({
     for (const record of records) {
       const id = record.reference.requestId;
       if (
-        record.failure !== undefined ||
+        (record.failure !== undefined && !mayStillArrive(record)) ||
         autoResumed.current.has(id) ||
         record.reference.computerId !== computerId
       )
@@ -704,7 +675,7 @@ export function useMediaGeneration({
         draft: draftFromInput(record.input),
       };
       // Prints closed between the save and the record of it. The same request
-      // answers with what it was and cost; it takes no place under the limit.
+      // answers with what it was and cost.
       if (
         savedPaths.has(record.input.destination.path) &&
         session.computerId === computerId &&
@@ -742,16 +713,12 @@ export function useMediaGeneration({
       folder.setEditing(true);
       return false;
     }
-    if (atLimit) {
-      callbacks.current.notifyFailure(generationLimitReason);
-      return false;
-    }
     const model = modelFor(models, draft.model);
     if (model === undefined) {
       refuseAdmission({
         kind: "error",
         mediaKind: null,
-        message: "Choose a model from the granted registry.",
+        message: "Choose a model from the list.",
       });
       return false;
     }
@@ -936,8 +903,8 @@ export function useMediaGeneration({
     });
   };
   /**
-   * Start an image action on a print: one run, counted against the cap like any
-   * generation, that saves a new print beside the source. Resolves to the
+   * Start an image action on a print: one run, like any generation, that
+   * saves a new print beside the source. Resolves to the
    * reason it could not start, or null once it has (a later failure shows on
    * the run's own tile).
    */
@@ -949,7 +916,6 @@ export function useMediaGeneration({
     if (!connection?.app.capabilities.has(computerWriteFile) || !canGenerate)
       return GENERATION_UNAVAILABLE_REASON;
     if (!session) return GENERATION_UNAVAILABLE_REASON;
-    if (atLimit) return generationLimitReason;
     const model = operationModelFor(models, operation);
     if (model === undefined)
       return `${OPERATION_LABELS[operation]} is not available on this Computer.`;
@@ -1016,7 +982,6 @@ export function useMediaGeneration({
     },
     submit,
     operate,
-    atLimit,
     /** Stop the run whose tile sits at `path`; the others keep going. */
     stopPath: (path: string) => {
       for (const [id, command] of commands.current) {
@@ -1039,13 +1004,6 @@ export function useMediaGeneration({
             },
           ),
         );
-        stoppedAt.current.set(id, Date.now());
-        // Re-render when the hold ends, so Generate comes back on its own.
-        const timer = setTimeout(() => {
-          holdTimers.current.delete(timer);
-          setHoldTick((tick) => tick + 1);
-        }, generationHoldMs + 1000);
-        holdTimers.current.add(timer);
         controller.abort();
       }
     },

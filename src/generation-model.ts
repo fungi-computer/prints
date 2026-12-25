@@ -1,6 +1,5 @@
 import { modelName } from "./model-name.js";
 import { AUDIO_TILE_SIZE } from "./audio-media.js";
-import { GenerationLimitError } from "./generation-limit.js";
 import {
   appErrorCodes,
   describeAppError,
@@ -307,8 +306,9 @@ function providerCause(
       };
     case "credits_exhausted":
       return {
-        tile: "Gateway out of credits",
-        cause: "Cloudflare AI Gateway credits are used up",
+        tile: "Provider unpaid",
+        cause:
+          "the account that pays the provider is out of credit, not your Team",
         next: "Choose a Workers AI model such as Flux.",
         retryable: false,
       };
@@ -389,10 +389,13 @@ function providerFailureCopy(
   context: GenerationFailureContext,
 ): ErrorDescription {
   const named = namedProviderCause(cause);
-  const uncharged =
-    cause.code === "MEDIA_PROVIDER_FAILURE_UNCHARGED"
+  const charge =
+    cause.code === "MEDIA_PROVIDER_FAILURE_UNCHARGED" ||
+    cause.reason === "media_refused_uncharged"
       ? " You weren’t charged."
-      : "";
+      : cause.reason === "media_refused_maybe_charged"
+        ? " It may still have been charged."
+        : "";
   return {
     title: named.title ?? "Generation failed",
     message:
@@ -400,7 +403,7 @@ function providerFailureCopy(
       "reason" in cause.provider &&
       cause.provider.reason === "gateway_not_configured"
         ? cause.message
-        : `${context.model ?? "The model"} stopped: ${named.cause}.${uncharged}${
+        : `${context.model ?? "The model"} stopped: ${named.cause}.${charge}${
             named.next === "" ? "" : ` ${named.next}`
           }${named.unexplained === true ? refOf(context) : ""}`,
     retryable: named.retryable,
@@ -445,9 +448,9 @@ const closedProviderFacts: readonly MediaGenerationError["provider"][] = [
   ).map((reason) => ({ category: "Error" as const, code: null, reason })),
 ];
 
-/** The gateway-credits sentence both copy and stored-failure reading name. */
+/** The unpaid-provider sentence both copy and stored-failure reading name. */
 const GATEWAY_CREDITS_SENTENCE =
-  "Cloudflare AI Gateway couldn't fund this request.";
+  "The image and video provider couldn't be paid for this request.";
 
 /** What a failed tile shows and whether Retry can help, read from the failure itself. */
 type StoredFailureReading = Readonly<{ tile: string; retryable: boolean }>;
@@ -467,8 +470,14 @@ function readStoredFailure(failure: GenerationFailure): StoredFailureReading {
     );
   if (unnamed !== null)
     return { tile: `Provider error ${unnamed[1]}`, retryable: false };
-  if (failure.message.includes(GATEWAY_CREDITS_SENTENCE))
-    return { tile: "Gateway out of credits", retryable: false };
+  // Prints saved before the sentence changed keep their reason.
+  if (
+    failure.message.includes(GATEWAY_CREDITS_SENTENCE) ||
+    failure.message.includes(
+      "Cloudflare AI Gateway couldn't fund this request.",
+    )
+  )
+    return { tile: "Provider unpaid", retryable: false };
   if (failure.message.includes("couldn’t be downloaded"))
     return { tile: "Download failed", retryable: true };
   // Pre-PR1 saved failures used this complete, model-specific sentence for
@@ -501,8 +510,9 @@ function readStoredFailure(failure: GenerationFailure): StoredFailureReading {
       return { tile: named.tile, retryable: named.retryable };
   }
   switch (failure.reason) {
+    // The refused request is kept as admitted: after adding credit it runs.
     case "INSUFFICIENT_CREDIT":
-      return { tile: "Out of credits", retryable: false };
+      return { tile: "Out of credit", retryable: true };
     case "DAILY_LIMIT_REACHED":
       return { tile: "Daily limit reached", retryable: false };
     case "SAFETY_FILTER_REFUSED":
@@ -525,6 +535,11 @@ export function storedFailureTile(failure: GenerationFailure): string {
   return readStoredFailure(failure).tile;
 }
 
+/** Whether only adding Team credit lets this stored run succeed. */
+export function storedFailureNeedsCredit(failure: GenerationFailure): boolean {
+  return failure.reason === "INSUFFICIENT_CREDIT";
+}
+
 /** Whether Retry can help: false when the same request would fail the same way. */
 export function storedFailureRetryable(failure: GenerationFailure): boolean {
   return readStoredFailure(failure).retryable;
@@ -535,16 +550,10 @@ export function describeGenerationError(
   cause: unknown,
   context: GenerationFailureContext = {},
 ): ErrorDescription {
-  if (cause instanceof GenerationLimitError)
-    return {
-      title: "Too many generations",
-      message: cause.message,
-      retryable: true,
-    };
   if (needsGatewayCredits(cause))
     return {
-      title: "AI Gateway credits unavailable",
-      message: `${GATEWAY_CREDITS_SENTENCE} Check the account's credits and billing in the Cloudflare dashboard under AI Gateway, or choose a Workers AI model such as Flux.${
+      title: "Provider out of credit",
+      message: `${GATEWAY_CREDITS_SENTENCE} The account that pays the provider is out of credit, not your Team. Choose a Workers AI model such as Flux. On your own Oyster, add credit in Cloudflare under AI Gateway. On Fungi, write to support@fungi.computer if it keeps happening.${
         cause.code === "MEDIA_PROVIDER_FAILURE_UNCHARGED"
           ? " You weren't charged."
           : ""
@@ -572,11 +581,6 @@ export function describeGenerationError(
     };
   const unexplained = `${model} stopped: the media service didn’t say why.`;
   return describeAppError(cause, {
-    INSUFFICIENT_CREDIT: {
-      title: "Couldn’t create image",
-      message:
-        "Media generation needs Team credits. Add credits in Billing, then retry.",
-    },
     DAILY_LIMIT_REACHED: {
       title: "Couldn’t create image",
       message:
@@ -648,7 +652,8 @@ export function requestIsOver(cause: unknown): boolean {
       cause.stage === "normalization" ||
       cause.reason === "media_interrupted" ||
       // Never the whole "artifact" stage: it can still hold a paid result.
-      cause.reason === "media_format_mismatch")
+      cause.reason === "media_format_mismatch" ||
+      cause.reason === "media_output_unusable")
   );
 }
 
@@ -1408,7 +1413,7 @@ export function validationMessage(
           ? "Describe the music to generate."
           : "Write what the voice should say."
         : "Describe the image to generate.";
-  if (model === undefined) return "Choose a model from the granted registry.";
+  if (model === undefined) return "Choose a model from the list.";
   const over = promptOverflow(draft.prompt, model);
   if (over !== null)
     return `${modelName(model)} accepts prompts up to ${String(model.maxPromptLength)} characters; this one is ${String(over.length)}. Shorten it by ${String(over.excess)}.`;
