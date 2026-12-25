@@ -1,5 +1,26 @@
 # @fungi.computer/prints
 
+## 0.29.1
+
+### Patch Changes
+
+- Changes since 0.29.0:
+
+  - fix(prints): draw picture tiles only for a library that is there
+  - perf(prints): leave the page's error texts out of the backend
+  - fix(ui): say what is not available without naming an operator
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.5.1
+  - @fungi.computer/agar@0.51.0
+  - @fungi.computer/darkroom@0.15.5
+  - @fungi.computer/parakeet@0.29.0
+  - @fungi.computer/computer-contract@0.7.1
+  - @fungi.computer/caps@0.27.9
+
 ## 0.29.0
 
 ### Minor Changes

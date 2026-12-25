@@ -1,4 +1,4 @@
-import { AppMethodRefusal } from "@fungi.computer/agar/backend";
+import { AppMethodRefusal } from "@fungi.computer/agar/backend-definition";
 import {
   speakDialogueInputSchema,
   combineAudioInputSchema,

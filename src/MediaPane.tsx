@@ -2916,7 +2916,10 @@ export function MediaPane({
                     ]}
                   />
                 ) : (
-                  <MediaGalleryLoading tileSize={tileSize} />
+                  <MediaGalleryLoading
+                    tileSize={tileSize}
+                    known={folder.destination !== null}
+                  />
                 )}
                 {gallery.hasNextPage ? (
                   <Suspense fallback={null}>

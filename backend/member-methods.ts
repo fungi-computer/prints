@@ -1,4 +1,4 @@
-import { AppMethodRefusal } from "@fungi.computer/agar/backend";
+import { AppMethodRefusal } from "@fungi.computer/agar/backend-definition";
 import { defineAppMethod } from "@fungi.computer/agar/backend-definition";
 import { voiceKeepReplySchema } from "@fungi.computer/darkroom/media-binding";
 import { bindingCall } from "./binding-call.js";
