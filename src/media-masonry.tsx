@@ -941,12 +941,37 @@ const loadingTiles: LayoutItem[] = Array.from({ length: 6 }, () => ({
   height: 3,
 }));
 
-/** First-load placeholders use the wall's own row and viewport geometry. */
+/**
+ * The wait for the wall. Picture tiles stand only for a library that is there:
+ * until that is known (`known`), a new Team sees two plain lines rather than
+ * six pictures that never come.
+ */
 export function MediaGalleryLoading({
   tileSize,
+  known,
 }: {
   tileSize: TileSize;
+  known: boolean;
 }): React.JSX.Element {
+  return known ? (
+    <WallLoading tileSize={tileSize} />
+  ) : (
+    <section
+      data-media-loading="asking"
+      aria-busy="true"
+      role="status"
+      aria-label="Loading prints"
+      className="grid gap-sm p-xl"
+    >
+      <span className="sr-only">Loading prints…</span>
+      <Skeleton className="block h-4 w-24 motion-reduce:animate-none" />
+      <Skeleton className="block h-4 w-1/2 motion-reduce:animate-none" />
+    </section>
+  );
+}
+
+/** First-load placeholders use the wall's own row and viewport geometry. */
+function WallLoading({ tileSize }: { tileSize: TileSize }): React.JSX.Element {
   const regionRef = useRef<HTMLElement>(null);
   const region = useMediaRegionBox(regionRef, loadingTiles.length);
   const layout = useMediaRows(

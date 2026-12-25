@@ -280,7 +280,7 @@ function providerCause(
       return {
         tile: "AI disabled here",
         cause: "Workers AI is disabled in this local runtime",
-        next: "Ask the operator to enable the remote AI binding, then retry.",
+        next: "Turn on the remote AI binding, then retry.",
         retryable: false,
       };
     case "provider_unavailable":
