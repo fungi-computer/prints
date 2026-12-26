@@ -1,5 +1,13 @@
 # @fungi.computer/prints
 
+## 0.30.3
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/parakeet@0.30.3
+  - @fungi.computer/darkroom@0.15.8
+
 ## 0.30.2
 
 ### Patch Changes
