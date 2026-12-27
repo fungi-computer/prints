@@ -1,5 +1,24 @@
 # @fungi.computer/prints
 
+## 0.31.0
+
+### Minor Changes
+
+- Changes since 0.30.8:
+
+  - fix(approvals): keep the real input on an app's card beside the app's words
+  - feat(approvals): let an app say in plain words what its approval card asks
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.57.0
+  - @fungi.computer/parakeet@0.33.0
+  - @fungi.computer/agar-browser@0.5.9
+  - @fungi.computer/darkroom@0.15.14
+  - @fungi.computer/computer-contract@0.7.9
+
 ## 0.30.8
 
 ### Patch Changes

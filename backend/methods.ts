@@ -1,4 +1,9 @@
-import { AppMethodRefusal } from "@fungi.computer/agar/backend-definition";
+import {
+  AppMethodRefusal,
+  appApproval,
+  appPrecheckResultSchema,
+  type AppPrecheckResult,
+} from "@fungi.computer/agar/backend-definition";
 import {
   speakDialogueInputSchema,
   combineAudioInputSchema,
@@ -11,6 +16,7 @@ import { bindingCall } from "./binding-call.js";
 import { coverCount, summarizeCollection } from "./collections.js";
 import { resultRows } from "@fungi.computer/agar/method-presentation";
 import { formatMoney } from "@fungi.computer/caps/lib/format-money";
+import { formatPrintCost } from "../src/print-cost.js";
 import { mediaCatalogModelSchema } from "@fungi.computer/darkroom/app-media-contracts";
 import { recentOutputsGill } from "./gills.js";
 import { memberBackendMethods } from "./member-methods.js";
@@ -461,6 +467,70 @@ function removeFailure(
   const known = removeRefusals.find((error) => error === refused.data.error);
   return known ?? "unavailable";
 }
+
+const catalogFacts = z
+  .array(catalogModel.pick({ id: true, label: true, priceEstimate: true }))
+  .max(128);
+
+/**
+ * The chosen model's name and usual price. The catalogue prices one example at
+ * the model's default settings, so it is worded as that and never as a charge.
+ * A host that cannot list its models leaves both out.
+ */
+async function modelFacts(context: PrintsMethodContext, modelId: string) {
+  const reply = catalogFacts.safeParse(
+    await bindingCall(() => context.env.MEDIA.models({})),
+  );
+  const chosen = reply.success
+    ? reply.data.find((entry) => entry.id === modelId)
+    : undefined;
+  const estimate = chosen?.priceEstimate;
+  const price =
+    estimate === undefined ? null : formatPrintCost(estimate.costMilliunits);
+  return {
+    model: chosen?.label,
+    price:
+      price === null
+        ? undefined
+        : estimate?.basis === "team-price"
+          ? `About ${price} of Team credit at usual settings`
+          : `About ${price} from your provider at usual settings`,
+  };
+}
+
+/** The card words for one thing Prints is about to make. */
+async function describeMaking(
+  context: PrintsMethodContext,
+  summary: string,
+  settings: Readonly<{ model: string; prompt: string }>,
+  extra?: Readonly<{ label: string; value: string | undefined }>,
+): Promise<AppPrecheckResult> {
+  const { model, price } = await modelFacts(context, settings.model);
+  return appApproval(summary, [
+    { label: "Prompt", value: settings.prompt },
+    ...(extra === undefined ? [] : [extra]),
+    { label: "Usual price", value: price },
+    { label: "Model", value: model },
+  ]);
+}
+
+/** A hidden read that only puts a generation's words on its approval card. */
+const describesMaking = <I extends z.ZodType>(
+  input: I,
+  words: (
+    input: z.output<I>,
+    context: PrintsMethodContext,
+  ) => Promise<AppPrecheckResult>,
+) =>
+  defineAppMethod({
+    description: "Say what this will make, before anyone is asked.",
+    effect: "read",
+    hidden: true,
+    requires: ["media.generation"],
+    input,
+    output: appPrecheckResultSchema,
+    handler: words,
+  });
 
 export const appBackend = defineAppBackend<PrintsMethodContext>({
   app: "prints",
@@ -1070,7 +1140,22 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
         return { printId: item.print.printId, ...bytes };
       },
     }),
+    checkVideo: describesMaking(generateVideoInputSchema, (input, context) =>
+      describeMaking(
+        context,
+        "Makes one short video and saves it to your library.",
+        input.settings,
+        {
+          label: "Length",
+          value:
+            input.settings.durationSeconds === undefined
+              ? undefined
+              : `${String(input.settings.durationSeconds)} seconds`,
+        },
+      ),
+    ),
     generateVideo: defineAppMethod({
+      precheck: "checkVideo",
       description:
         "Generate one short MP4 in this App's library with a video model from listModels. Resolution, aspect, duration, audio and path-only frame references follow that model's catalog. @imageN in the prompt names the Nth reference sent; frames read as first or last frame. The host chooses the Computer path. Agents and Workflows omit requestId: the host keys the call. If a refusal names one, pass exactly that. Pending means retry the same inputs, and the id if you passed one, after retryAfterMs. Existing billing and attachment budgets apply; the Workflow owns human review.",
       effect: "write",
@@ -1559,7 +1644,22 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
         };
       },
     }),
+    checkSound: describesMaking(generateSoundInputSchema, (input, context) =>
+      describeMaking(
+        context,
+        "Makes one sound, such as speech or music, and saves it to your library.",
+        input.settings,
+        {
+          label: "Length",
+          value:
+            input.settings.durationSeconds === undefined
+              ? undefined
+              : `${String(input.settings.durationSeconds)} seconds`,
+        },
+      ),
+    ),
     generateSound: defineAppMethod({
+      precheck: "checkSound",
       description:
         "Generate one MP3 in this App's library: speech or music, with an audio model from listModels (kind audio). A speech model reads the prompt aloud in settings.voice (default: the model's defaultVoiceId); a music model composes the prompt as a track of settings.durationSeconds (its audio.seconds bounds). Speech accepts saved characters or @mentions: exactly one assigned character locks its voice and mentions are removed from the spoken text. Use speakDialogue for multiple voices. Music takes no characters; audio takes no references or styles. The host chooses the Computer path. Agents and Workflows omit requestId: the host keys the call. If a refusal names one, pass exactly that. Pending means retry the same inputs, and the id if you passed one, after retryAfterMs. Existing billing and attachment budgets apply.",
       effect: "write",
@@ -1707,7 +1807,19 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
         };
       },
     }),
+    checkImage: describesMaking(generateImageInputSchema, (input, context) =>
+      describeMaking(
+        context,
+        "Makes one picture and saves it to your library.",
+        input.settings,
+        {
+          label: "Size",
+          value: `${String(input.settings.width)} × ${String(input.settings.height)} pixels`,
+        },
+      ),
+    ),
     generateImage: defineAppMethod({
+      precheck: "checkImage",
       description:
         "One image. Call listModels, listCharacters and listStyles first; prefer default. Input {characters,style,settings:{model,prompt,width,height,steps?,references?}}. steps: omit for fixed models; obey input.maxSteps. References {computerId?,path}: ANY attached Computer with its own read grant; omit computerId for selected. @imageN = Nth ref. characters/style compose the prompt. priceEstimate is an estimate for stated settings, not the charge. Omit requestId; if a refusal names one, pass exactly that, one per image. For up to 8 panels, await one call per panel in ONE execute, same characters/style. On attachment_budget_exceeded wait retryAfterMs, reuse any id you passed. Never retry retryable:false (AI Gateway credits). Return results in panel order, printId, receipt, summed costMilliunits; if env.computers exists, files.read destination.path first. Never fetch image bytes.",
       effect: "write",
