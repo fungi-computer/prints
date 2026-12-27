@@ -3,6 +3,7 @@ import {
   type MethodCommand,
 } from "./composition-contracts.js";
 import type { WhistleJsonValue } from "@fungi.computer/whistle";
+import { Equal } from "effect";
 import * as z from "zod";
 import { validateMediaVideoSelection } from "@fungi.computer/darkroom";
 import {
@@ -129,7 +130,8 @@ export function captureMethodGeneration(
         previous?.actor_kind !== author.kind ||
         previous.actor_id !== author.id ||
         previous.computer_id !== computerId ||
-        selected.caller_json !== callerJson
+        // By value: passing back a derived id moves its key, nothing else.
+        !Equal.equals(json(selected.caller_json), json(callerJson))
       )
         return { error: "conflict" };
       return {

@@ -190,7 +190,9 @@ library folder (`Characters/Mira`), and save there; it is created if missing.
 
 Each generation carries a request id (`media_request_` and 21 lowercase letters
 or digits). Retrying with the same id and inputs recovers the same generation
-instead of paying for another. References are file paths, such as
+instead of paying for another. Agents and Workflows omit it: the host's own key
+for the call names the generation. When a host gives no key, the refusal hands
+over a ready id to pass. References are file paths, such as
 `[{ path: "/canon/style.png" }]`. In a host with Agent Computer attachments,
 `{ computerId: "computer-b", path: "/canon/style.png" }` reads from any attached
 Computer using that Computer's own read authorization. Omit `computerId` for the

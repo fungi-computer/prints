@@ -1,7 +1,21 @@
 import { defineAppGill, type AppBackendGill } from "@fungi.computer/agar/gills";
-import { relativeTime } from "@fungi.computer/gills/presentation";
+import { playLength, relativeTime } from "@fungi.computer/gills/presentation";
 import { methodRefusalSchema } from "./method-contracts.js";
 import { outputPageInputSchema, outputPageSchema } from "./output-page.js";
+
+const titleLimit = 60;
+const kindNames = { image: "Image", video: "Video", audio: "Audio" } as const;
+
+/** The first words of what the person asked for; never the stored file name. */
+function promptTitle(prompt: string, kind: keyof typeof kindNames): string {
+  const text = prompt.replace(/\s+/g, " ").trim();
+  if (text.length === 0) return `Untitled ${kindNames[kind].toLowerCase()}`;
+  if (text.length <= titleLimit) return text;
+  const cut = text.slice(0, titleLimit);
+  const word = cut.lastIndexOf(" ");
+  // Keep a surrogate pair intact when no space offers a cleaner end.
+  return `${(word > 0 ? cut.slice(0, word) : cut).replace(/[\uD800-\uDBFF]$/, "")}…`;
+}
 
 /** Saved output records only; opening the App validates the live file. */
 export const recentOutputsGill = defineAppGill({
@@ -47,14 +61,29 @@ export const recentOutputsGill = defineAppGill({
           };
     const page = outputPageSchema.parse(output);
     if (page.items.length === 0)
-      return { ...identity, state: "empty", rows: [] };
-    const rows = page.items.map(({ print, path }) => {
-      const name = path.split("/").at(-1);
+      return {
+        ...identity,
+        state: "empty",
+        rows: [],
+        emptyText: "Nothing made yet. Make your first image in Prints.",
+        action: { kind: "open" },
+      };
+    const rows = page.items.map(({ print, path, typed }) => {
+      const duration = print.durationSeconds;
+      const length =
+        print.kind === "image" || duration === null
+          ? ""
+          : ` · ${playLength(duration)}`;
+      const picture = { format: `fungi:${print.kind}` as const };
+      const timed =
+        duration === null ? picture : { ...picture, durationSeconds: duration };
+      // Only an image has a small picture; a widget never downloads a video.
+      const media = print.kind === "image" ? { ...timed, path } : timed;
       return {
         id: print.printId,
-        title:
-          name === undefined || name.length === 0 ? "Recorded output" : name,
-        detail: `${print.kind === "image" ? "Image" : "Video"}${print.width === null || print.height === null ? "" : ` · ${String(print.width)} × ${String(print.height)}`} · ${relativeTime(print.createdAt)}`,
+        title: promptTitle(typed.prompt, print.kind),
+        detail: `${relativeTime(print.createdAt)} · ${kindNames[print.kind]}${length}`,
+        media,
         open: { params: [{ key: "print", value: print.printId }] },
       };
     });
