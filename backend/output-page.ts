@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { printRecordSchema } from "./print-records.js";
+import { printRecordSchema } from "../src/print-record-schema.js";
 import { folderArgumentSchema } from "./method-contracts.js";
 
 const cursor = z.strictObject({

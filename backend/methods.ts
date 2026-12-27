@@ -48,7 +48,10 @@ import {
   validateMediaGenerationSelection,
   validateMediaVideoSelection,
 } from "@fungi.computer/darkroom";
-import { mediaRequestIdSchema } from "@fungi.computer/agar/media-request-id";
+import {
+  mediaRequestIds,
+  mediaRequestIdSchema,
+} from "@fungi.computer/agar/media-request-id";
 import { mediaLibraryPathSchema } from "@fungi.computer/agar/media-library";
 import {
   defineAppBackend,
@@ -70,6 +73,7 @@ import {
   methodRefusalDetail,
   methodRefusalSchema,
   noComputerSelectedMessage,
+  repeatNote,
 } from "./method-contracts.js";
 import {
   rememberMethodGeneration,
@@ -164,10 +168,14 @@ async function requestIdForCaller(
   return mediaRequestIdSchema.parse(`media_request_${suffix}`);
 }
 
-/** A missing identity cannot be retried safely until the caller supplies one. */
+/**
+ * This host gave the call no key, so nothing ran: a retry could not be told
+ * from a second generation. The refusal hands over a valid id to pass, since a
+ * model miscounts one it makes up.
+ */
 function missingGenerationIdentity() {
   return refuseArgument(
-    "Supply requestId as media_request_ followed by 21 random lowercase letters or digits. Reuse it when retrying the same generation.",
+    `Nothing was made. Call again with the same inputs and requestId "${mediaRequestIds.request.generate()}", and keep that id when retrying this one generation.`,
   );
 }
 
@@ -232,6 +240,54 @@ function presentRefusal(value: z.output<typeof methodRefusalSchema>) {
       retryable: false,
     };
   return value;
+}
+
+/** The host passes 512 characters on, and puts the App's name before them. */
+const refusalWordsLimit = 480;
+
+/**
+ * A generation refused after it reached Media. An Agent's next call gets a new
+ * host key, which Media would charge as new work, so when something was paid or
+ * the same attempt may still recover, the refusal names the id to keep.
+ */
+function refuseGeneration(
+  value: z.output<typeof methodRefusalSchema>,
+  attempt: Readonly<{
+    requestId: string;
+    /** The caller already holds the id it passed. */
+    given: string | undefined;
+    actor: MethodActor;
+    paid?: boolean;
+  }>,
+): z.output<typeof methodRefusalSchema> {
+  const refused = presentRefusal(value);
+  if (attempt.actor.kind !== "agent" || attempt.given !== undefined)
+    return refused;
+  // The host asks again under the same key only for a call a person approved.
+  // One allowed without asking hands the wait to the Agent, so once something
+  // was paid the refusal names the id there too.
+  const waits = "retryAfterMs" in refused;
+  if (waits && attempt.paid !== true) return refused;
+  const recoverable = waits
+    ? true
+    : "retryable" in refused
+      ? refused.retryable || refused.stage.startsWith("destination")
+      : refused.error === "unavailable" ||
+        refused.error === "library_unavailable";
+  if (attempt.paid !== true && !recoverable) return refused;
+  const note = repeatNote(attempt.requestId);
+  const words = methodRefusalDetail(refused).slice(
+    0,
+    refusalWordsLimit - note.length,
+  );
+  return "message" in refused
+    ? { ...refused, message: words + note }
+    : {
+        error: refused.error,
+        message: words + note,
+        stage: "generation",
+        retryable: recoverable,
+      };
 }
 
 /** Only the admitted Media charge belongs on a saved-image receipt. */
@@ -1016,7 +1072,7 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
     }),
     generateVideo: defineAppMethod({
       description:
-        "Generate one short MP4 in this App's library with a video model from listModels. Resolution, aspect, duration, audio and path-only frame references follow that model's catalog. @imageN in the prompt names the Nth reference sent; frames read as first or last frame. The host chooses the Computer path. Workflows may omit requestId to derive it from the trusted caller key; otherwise use media_request_ followed by 21 random lowercase letters or digits. Pending means retry the same inputs and key after retryAfterMs. Existing billing and attachment budgets apply; the Workflow owns human review.",
+        "Generate one short MP4 in this App's library with a video model from listModels. Resolution, aspect, duration, audio and path-only frame references follow that model's catalog. @imageN in the prompt names the Nth reference sent; frames read as first or last frame. The host chooses the Computer path. Agents and Workflows omit requestId: the host keys the call. If a refusal names one, pass exactly that. Pending means retry the same inputs, and the id if you passed one, after retryAfterMs. Existing billing and attachment budgets apply; the Workflow owns human review.",
       effect: "write",
       label: "Generate a video",
       requires: ["media.generation", "computer.writeFile"],
@@ -1111,7 +1167,12 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
           context.env.MEDIA.generate(command),
         );
         const refused = methodRefusalSchema.safeParse(reply);
-        if (refused.success) return presentRefusal(refused.data);
+        if (refused.success)
+          return refuseGeneration(refused.data, {
+            requestId,
+            given: input.requestId,
+            actor,
+          });
         const working = pendingSchema.safeParse(reply);
         if (working.success) return pending(working.data.retryAfterMs);
         const result = generatedVideoSchema.parse(reply);
@@ -1144,7 +1205,7 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
     }),
     speakDialogue: defineAppMethod({
       description:
-        "Speak up to 40 lines using each saved character's assigned AI voice. Only text is spoken. Samples and lines use Team credit. Retries reuse captured voices and paid child operations. Returns actual line timings and duration; gapMs defaults to 250. Workflows may omit requestId and use their trusted caller key.",
+        "Speak up to 40 lines using each saved character's assigned AI voice. Only text is spoken. Samples and lines use Team credit. Retries reuse captured voices and paid child operations. Returns actual line timings and duration; gapMs defaults to 250. Agents and Workflows omit requestId: the host keys the call. If a refusal names one, pass exactly that.",
       effect: "write",
       label: "Speak dialogue",
       pending: true,
@@ -1271,7 +1332,13 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
             context.env.MEDIA.generate(child),
           );
           const refused = methodRefusalSchema.safeParse(reply);
-          if (refused.success) return presentRefusal(refused.data);
+          if (refused.success)
+            return refuseGeneration(refused.data, {
+              requestId,
+              given: input.requestId,
+              actor,
+              paid: costMilliunits > 0,
+            });
           const working = pendingSchema.safeParse(reply);
           if (working.success) return pending(working.data.retryAfterMs);
           const result = generatedAudioSchema.parse(reply);
@@ -1301,7 +1368,13 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
           }),
         );
         const refused = methodRefusalSchema.safeParse(reply);
-        if (refused.success) return presentRefusal(refused.data);
+        if (refused.success)
+          return refuseGeneration(refused.data, {
+            requestId,
+            given: input.requestId,
+            actor,
+            paid: costMilliunits > 0,
+          });
         const working = pendingSchema.safeParse(reply);
         if (working.success) return pending(working.data.retryAfterMs);
         const assembled = appMediaAssemblyResultSchema.parse(reply);
@@ -1309,7 +1382,12 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
           assembled.assembly.kind !== "dialogue" ||
           assembled.assembly.timings.length !== command.lines.length
         )
-          return refusal("unavailable");
+          return refuseGeneration(refusal("unavailable"), {
+            requestId,
+            given: input.requestId,
+            actor,
+            paid: costMilliunits > 0,
+          });
         const result = generatedAudioSchema.parse({
           ...assembled,
           model: command.settings.model,
@@ -1483,7 +1561,7 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
     }),
     generateSound: defineAppMethod({
       description:
-        "Generate one MP3 in this App's library: speech or music, with an audio model from listModels (kind audio). A speech model reads the prompt aloud in settings.voice (default: the model's defaultVoiceId); a music model composes the prompt as a track of settings.durationSeconds (its audio.seconds bounds). Speech accepts saved characters or @mentions: exactly one assigned character locks its voice and mentions are removed from the spoken text. Use speakDialogue for multiple voices. Music takes no characters; audio takes no references or styles. The host chooses the Computer path. Workflows may omit requestId to derive it from the trusted caller key; otherwise use media_request_ followed by 21 random lowercase letters or digits. Pending means retry the same inputs and key after retryAfterMs. Existing billing and attachment budgets apply.",
+        "Generate one MP3 in this App's library: speech or music, with an audio model from listModels (kind audio). A speech model reads the prompt aloud in settings.voice (default: the model's defaultVoiceId); a music model composes the prompt as a track of settings.durationSeconds (its audio.seconds bounds). Speech accepts saved characters or @mentions: exactly one assigned character locks its voice and mentions are removed from the spoken text. Use speakDialogue for multiple voices. Music takes no characters; audio takes no references or styles. The host chooses the Computer path. Agents and Workflows omit requestId: the host keys the call. If a refusal names one, pass exactly that. Pending means retry the same inputs, and the id if you passed one, after retryAfterMs. Existing billing and attachment budgets apply.",
       effect: "write",
       label: "Generate a sound",
       requires: ["media.generation", "computer.writeFile"],
@@ -1595,7 +1673,12 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
           context.env.MEDIA.generate(command),
         );
         const refused = methodRefusalSchema.safeParse(reply);
-        if (refused.success) return presentRefusal(refused.data);
+        if (refused.success)
+          return refuseGeneration(refused.data, {
+            requestId,
+            given: input.requestId,
+            actor,
+          });
         const working = pendingSchema.safeParse(reply);
         if (working.success) return pending(working.data.retryAfterMs);
         const result = generatedAudioSchema.parse(reply);
@@ -1626,7 +1709,7 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
     }),
     generateImage: defineAppMethod({
       description:
-        "One image. Call listModels, listCharacters and listStyles first; prefer default. Input {requestId,characters,style,settings:{model,prompt,width,height,steps?,references?}}. steps: omit for fixed models; obey input.maxSteps. References {computerId?,path}: ANY attached Computer with its own read grant; omit computerId for selected. @imageN = Nth ref. characters/style compose the prompt. priceEstimate is an estimate for stated settings, not the charge. requestId: media_request_ + 21 random [a-z0-9]; reuse for recovery. For up to 8 panels, await one call per panel in ONE execute, distinct ids, same characters/style. On attachment_budget_exceeded wait retryAfterMs, reuse id. Never retry retryable:false (AI Gateway credits). Return results in panel order, printId, receipt, summed costMilliunits; if env.computers exists, files.read destination.path first. Never fetch image bytes.",
+        "One image. Call listModels, listCharacters and listStyles first; prefer default. Input {characters,style,settings:{model,prompt,width,height,steps?,references?}}. steps: omit for fixed models; obey input.maxSteps. References {computerId?,path}: ANY attached Computer with its own read grant; omit computerId for selected. @imageN = Nth ref. characters/style compose the prompt. priceEstimate is an estimate for stated settings, not the charge. Omit requestId; if a refusal names one, pass exactly that, one per image. For up to 8 panels, await one call per panel in ONE execute, same characters/style. On attachment_budget_exceeded wait retryAfterMs, reuse any id you passed. Never retry retryable:false (AI Gateway credits). Return results in panel order, printId, receipt, summed costMilliunits; if env.computers exists, files.read destination.path first. Never fetch image bytes.",
       effect: "write",
       label: "Generate an image",
       requires: ["media.generation", "computer.writeFile"],
@@ -1727,7 +1810,12 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
           context.env.MEDIA.generate(command),
         );
         const refused = methodRefusalSchema.safeParse(reply);
-        if (refused.success) return presentRefusal(refused.data);
+        if (refused.success)
+          return refuseGeneration(refused.data, {
+            requestId,
+            given: input.requestId,
+            actor,
+          });
         const result = generatedImageSchema.parse(reply);
         const completed = completeMethodGeneration(
           context.ctx.storage,

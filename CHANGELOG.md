@@ -1,5 +1,29 @@
 # @fungi.computer/prints
 
+## 0.30.7
+
+### Patch Changes
+
+- Changes since 0.30.6:
+
+  - fix(prints): widget pictures are small re-encodes and videos are never read
+  - fix(prints): show pictures and prompt titles in the recent outputs widget
+  - fix(prints): name the paid dialogue when a busy Computer refuses a later
+    line
+  - fix(prints): name the paid generation in a refusal so a retry reuses it
+  - fix(prints): stop asking Agents to invent a request id
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.55.0
+  - @fungi.computer/darkroom@0.15.12
+  - @fungi.computer/gills@0.4.3
+  - @fungi.computer/parakeet@0.32.0
+  - @fungi.computer/agar-browser@0.5.7
+  - @fungi.computer/computer-contract@0.7.7
+
 ## 0.30.6
 
 ### Patch Changes

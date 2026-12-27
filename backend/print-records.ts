@@ -1,6 +1,5 @@
 import * as z from "zod";
 import { printRecordSchema } from "../src/print-record-schema.js";
-export { printRecordSchema } from "../src/print-record-schema.js";
 import type { MediaGenerationInput } from "@fungi.computer/agar/media";
 import type { CompleteGenerationRequest } from "../src/media-completion-contract.js";
 import { printStyle, recordPrintStyle } from "./prompt-styles.js";

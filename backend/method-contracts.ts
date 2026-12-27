@@ -163,6 +163,12 @@ export const methodRefusalSchema = z.union([
   appMediaBrokerFailureSchema,
 ]);
 
+/** What an Agent needs to ask for the same generation again; never for a person. */
+export const repeatNote = (requestId: string) =>
+  ` If you make this same call again, pass requestId "${requestId}" so nothing already paid is paid twice.`;
+const repeatNotePattern =
+  / If you make this same call again, pass requestId "media_request_[a-z0-9]{21}" so nothing already paid is paid twice\.$/u;
+
 /**
  * The one sentence a refused Prints method shows: the library's or media
  * broker's own message, or the plain words for a Computer refusal.
@@ -170,6 +176,7 @@ export const methodRefusalSchema = z.union([
 export function methodRefusalDetail(
   refusal: z.output<typeof methodRefusalSchema>,
 ): string {
-  if ("message" in refusal) return refusal.message;
+  if ("message" in refusal)
+    return refusal.message.replace(repeatNotePattern, "");
   return computerRefusalMessage(refusal.error);
 }
