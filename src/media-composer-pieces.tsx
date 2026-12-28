@@ -1,5 +1,6 @@
 import type { WhistleCommandKey } from "@fungi.computer/whistle";
 import { SendAction } from "@fungi.computer/caps/components/send-action";
+import { expectsHardwareKeyboard } from "@fungi.computer/caps/lib/hardware-keyboard";
 import { isImeComposing } from "@fungi.computer/caps/lib/ime";
 import {
   completionFieldProps,
@@ -310,9 +311,14 @@ export function MediaComposerTextarea({
           }
           // A touch keyboard has no Shift+Enter: there Return makes a new line,
           // and only Generate spends credit.
-          if (event.key === "Enter" && !event.shiftKey && !layout.coarse) {
+          if (
+            event.key === "Enter" &&
+            !event.shiftKey &&
+            expectsHardwareKeyboard()
+          ) {
             event.preventDefault();
-            void send();
+            // A held key must not spend twice.
+            if (!event.repeat) void send();
             return;
           }
           if (
