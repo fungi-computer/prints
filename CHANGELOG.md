@@ -1,5 +1,21 @@
 # @fungi.computer/prints
 
+## 0.31.4
+
+### Patch Changes
+
+- Changes since 0.31.3:
+
+  - fix(prints): put the collection actions on one compact row
+  - fix(parakeet): keep the new line on phones that claim a mouse
+  - fix(parakeet): send on enter on a touchscreen pc
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/caps@0.28.2
+  - @fungi.computer/parakeet@0.33.4
+  - @fungi.computer/agar-browser@0.5.12
+
 ## 0.31.3
 
 ### Patch Changes

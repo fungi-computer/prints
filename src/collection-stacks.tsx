@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@fungi.computer/caps/components/button";
-import { FolderPlus, ImagePlus } from "lucide-react";
+import { FolderCog, FolderPlus, ImagePlus } from "lucide-react";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { AppRoot } from "@fungi.computer/agar";
 import { useComputerId } from "@fungi.computer/agar/react";
@@ -237,35 +237,55 @@ export function CollectionStacks({
   );
   return (
     <section className="prints-collections" aria-label="Collections">
-      <div className="prints-collections-grid">
-        {[...folders].sort().map((name) => (
-          <CollectionStack
-            key={name}
-            app={app}
-            name={name}
-            summary={byName.get(name) ?? null}
-            onOpen={() => {
-              onOpen(parent === undefined ? name : `${parent}/${name}`);
-            }}
-          />
-        ))}
-        {newCollection ? (
-          <div className="prints-collection-create">
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={newCollection.disabled}
-              onClick={newCollection.onCreate}
-            >
-              <FolderPlus aria-hidden="true" /> New collection
-            </Button>
-            <Button size="sm" variant="ghost" onClick={newCollection.onManage}>
-              Manage collections
-            </Button>
-          </div>
-        ) : null}
-      </div>
-      {prints ? <div className="prints-section-head">Loose prints</div> : null}
+      {folders.length > 0 ? (
+        <div className="prints-collections-grid">
+          {[...folders].sort().map((name) => (
+            <CollectionStack
+              key={name}
+              app={app}
+              name={name}
+              summary={byName.get(name) ?? null}
+              onOpen={() => {
+                onOpen(parent === undefined ? name : `${parent}/${name}`);
+              }}
+            />
+          ))}
+        </div>
+      ) : null}
+      {prints || newCollection ? (
+        <div className="prints-collections-head">
+          {prints ? (
+            <span className="prints-section-head">Loose prints</span>
+          ) : null}
+          {newCollection ? (
+            <span className="prints-collections-actions">
+              <Button
+                size="sm"
+                variant="ghost"
+                title="New collection"
+                disabled={newCollection.disabled}
+                onClick={newCollection.onCreate}
+              >
+                <FolderPlus aria-hidden="true" />
+                <span className="prints-collections-action-label">
+                  New collection
+                </span>
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                title="Manage collections"
+                onClick={newCollection.onManage}
+              >
+                <FolderCog aria-hidden="true" />
+                <span className="prints-collections-action-label">
+                  Manage collections
+                </span>
+              </Button>
+            </span>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }

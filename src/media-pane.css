@@ -1390,15 +1390,42 @@ span.prints-reference-role {
 .prints-collections {
   padding: var(--spacing-sm) var(--spacing-sm) 0;
 }
-.prints-section-head {
+/* One row: the loose prints' heading, with the collection actions at its end.
+   The row supplies its own 32px touch target, as the library bar does. */
+.prints-collections-head {
+  --caps-touch-target: 2rem;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: var(--spacing-xs);
   min-height: 2rem;
-  max-height: 2rem;
   padding-inline: var(--spacing-xs);
+}
+.prints-section-head {
   color: var(--stipe-fg-muted);
   font-size: var(--text-xs);
   font-weight: 650;
+}
+.prints-collections-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--spacing-xs);
+  margin-inline-start: auto;
+}
+/* Beside the heading on a narrow pane, the actions keep their icons; the labels
+   stay their accessible names. */
+@container (max-width: 420px) {
+  .prints-section-head
+    + .prints-collections-actions
+    .prints-collections-action-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 .prints-collections-grid {
   display: grid;
@@ -1808,12 +1835,4 @@ span.prints-reference-role {
   .prints-viewer-details .prints-info-actions {
     --caps-keycap-height: 2.75rem;
   }
-}
-
-.prints-collection-create {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
 }
