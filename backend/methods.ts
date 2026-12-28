@@ -337,7 +337,7 @@ export function composeGeneration<
   const { style } = choices;
   const savedStyle = style === undefined ? null : promptStyleNamed(sql, style);
   if (style !== undefined && savedStyle === null)
-    throw new MediaSettingsError(`No style named "${style}".`);
+    throw new MediaSettingsError("unavailable", `No style named "${style}".`);
   const saved = listPromptCharacters(sql);
   const unknown = (choices.characters ?? []).filter(
     (name) =>
@@ -345,6 +345,7 @@ export function composeGeneration<
   );
   if (unknown.length > 0)
     throw new MediaSettingsError(
+      "unavailable",
       `No character named ${unknown.map((name) => `"${name}"`).join(", ")}.`,
     );
   const model = listMediaModels().find((entry) => entry.id === settings.model);
@@ -361,7 +362,8 @@ export function composeGeneration<
         ? undefined
         : { label: model.label, maxReferences: model.input.maxReferences },
   });
-  if (plan.kind === "refused") throw new MediaSettingsError(plan.message);
+  if (plan.kind === "refused")
+    throw new MediaSettingsError("invalid_settings", plan.message);
   const characters = plan.characters.map((entry) => entry.name);
   const prompt = composePrompt(savedStyle?.text, plan.prompt);
   // Nothing added: the command's own settings validation names the limit.
@@ -373,7 +375,7 @@ export function composeGeneration<
     style,
     characters,
   );
-  if (tooLong !== undefined) throw new MediaSettingsError(tooLong);
+  if (tooLong !== undefined) throw new MediaSettingsError("too_large", tooLong);
   return {
     settings:
       characters.length === 0
@@ -1355,9 +1357,13 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
                   saved,
                 });
                 if (speech.kind === "refused")
-                  throw new MediaSettingsError(speech.message);
+                  throw new MediaSettingsError(
+                    "invalid_settings",
+                    speech.message,
+                  );
                 if (!speech.voice)
                   throw new MediaSettingsError(
+                    "invalid_settings",
                     `Assign a voice to ${line.character} before speaking dialogue.`,
                   );
                 return {
@@ -1570,6 +1576,7 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
                 audio?.print.kind !== "audio"
               )
                 throw new MediaSettingsError(
+                  "invalid_settings",
                   "Choose a saved video and speech print from this library.",
                 );
               return {
@@ -1719,6 +1726,7 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
               const audio = getMediaModel(soundInput.settings.model)?.audio;
               if (audio?.mode === "music" && (characterNames?.length ?? 0) > 0)
                 throw new MediaSettingsError(
+                  "invalid_settings",
                   "Characters apply to speech; choose a speech model.",
                 );
               const speech =
@@ -1730,7 +1738,10 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
                     })
                   : null;
               if (speech?.kind === "refused")
-                throw new MediaSettingsError(speech.message);
+                throw new MediaSettingsError(
+                  "invalid_settings",
+                  speech.message,
+                );
               const settings =
                 speech === null
                   ? soundInput.settings

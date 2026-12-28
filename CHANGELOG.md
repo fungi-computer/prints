@@ -1,5 +1,17 @@
 # @fungi.computer/prints
 
+## 0.31.6
+
+### Patch Changes
+
+- Changes since 0.31.5:
+
+  - fix(hub): name why a picture could not be viewed
+
+- Updated dependencies
+  - @fungi.computer/darkroom@0.16.1
+  - @fungi.computer/parakeet@0.33.6
+
 ## 0.31.5
 
 ### Patch Changes
