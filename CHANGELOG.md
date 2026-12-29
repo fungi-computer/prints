@@ -1,5 +1,23 @@
 # @fungi.computer/prints
 
+## 0.31.7
+
+### Patch Changes
+
+- Changes since 0.31.6:
+
+  - fix(approvals): show the exact price on a paid card and hold approve to it
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.6.0
+  - @fungi.computer/agar@0.59.0
+  - @fungi.computer/darkroom@0.16.2
+  - @fungi.computer/parakeet@0.34.0
+  - @fungi.computer/computer-contract@0.7.13
+
 ## 0.31.6
 
 ### Patch Changes
