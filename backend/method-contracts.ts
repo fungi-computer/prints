@@ -137,6 +137,11 @@ export type GeneratedMedia = z.output<typeof generatedMediaSchema>;
 export const noComputerSelectedMessage =
   "No Computer selected. Choose a Computer for this window, or create one in Grove.";
 
+export const libraryUnavailableSchema = z.strictObject({
+  error: z.literal("library_unavailable"),
+  message: z.string().max(4096),
+});
+
 export const methodRefusalSchema = z.union([
   z.strictObject({
     error: z.enum([
@@ -151,10 +156,7 @@ export const methodRefusalSchema = z.union([
       "not_found",
     ]),
   }),
-  z.strictObject({
-    error: z.literal("library_unavailable"),
-    message: z.string().max(4096),
-  }),
+  libraryUnavailableSchema,
   z.strictObject({
     error: z.literal("attachment_budget_exceeded"),
     kind: z.enum(["media", "write", "exec"]),

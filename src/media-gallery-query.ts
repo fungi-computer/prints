@@ -119,8 +119,8 @@ export function orderLibraryEntries(
 }
 /** How the wall orders its prints. */
 export type GallerySort = "newest" | "oldest" | "favorites";
-/** Which kinds of print the wall shows. */
-export type GalleryShow = "all" | "images" | "videos";
+/** Which kinds of print the wall shows; "audio" is the Music view's list. */
+export type GalleryShow = "all" | "images" | "videos" | "audio";
 export type GalleryArrangement = Readonly<{
   sort: GallerySort;
   show: GalleryShow;
@@ -149,7 +149,9 @@ export function arrangeEntries(
       ? isVideoPath(entry.path)
       : arrangement.show === "images"
         ? !isVideoPath(entry.path) && !isAudioPath(entry.path)
-        : true,
+        : arrangement.show === "audio"
+          ? isAudioPath(entry.path)
+          : true,
   );
   if (arrangement.sort === "oldest") return shown.reverse();
   if (arrangement.sort === "favorites")
@@ -380,6 +382,7 @@ export function useMediaGallery(
     listing.hasNextPage,
     listing.isFetching,
     listing.error,
+    listing.data,
     fetchNextListingPage,
   ]);
   // Offset pages are not a display order. Keep the last complete catalog while
@@ -468,8 +471,9 @@ export function useMediaGallery(
   );
   // Incoming prints may join above or among revealed ones; they never consume
   // the allowance that already made an older print reachable.
+  // A track list holds no pictures to page in, and its queue is the whole list.
   const revealedCount = Math.max(
-    previous?.count ?? pageSize,
+    show === "audio" ? ordered.length : (previous?.count ?? pageSize),
     ordered.reduce(
       (end, entry, index) => (admitted.has(entry.path) ? index + 1 : end),
       0,

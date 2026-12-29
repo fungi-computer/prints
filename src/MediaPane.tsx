@@ -80,7 +80,7 @@ import {
   modelsForAudioMode,
 } from "./audio-composer-mode.js";
 import { GenerationModelKey } from "./generation-model-key.js";
-import { useMediaFolder } from "./media-folder.js";
+import { useMediaFolder, type LibrarySection } from "./media-folder.js";
 import { activityStatusItem, type PrintsNotice } from "./prints-activity.js";
 import { noticesFor } from "./prints-notices.js";
 import { useNoticeDismissals } from "./notice-dismissals.js";
@@ -106,6 +106,13 @@ import {
   type MediaMasonryItem,
 } from "./media-masonry.js";
 import { isAudioPath } from "./audio-media.js";
+import {
+  useAudioPlayerState,
+  useCreateAudioPlayer,
+  type AudioPlayerFailure,
+  type AudioPlayerState,
+} from "@fungi.computer/caps/lib/audio-player";
+import { trackId, type PrintTrack } from "./music-track.js";
 import { galleryWithSlots } from "./gallery-slots.js";
 import {
   MediaComposerTextarea,
@@ -253,6 +260,14 @@ const LibraryFoldersDialog = lazy(async () => {
   return { default: module.LibraryFoldersDialog };
 });
 
+const MusicView = lazy(async () => {
+  const module = await import("./music-view.js");
+  return { default: module.MusicView };
+});
+const MusicPlayerBar = lazy(async () => {
+  const module = await import("./music-player-bar.js");
+  return { default: module.MusicPlayerBar };
+});
 const LibraryRail = lazy(async () => {
   const module = await import("./library-rail.js");
   return { default: module.LibraryRail };
@@ -297,6 +312,22 @@ const promptSuggestions = [
 type GenerationSubmit = (draft: GenerationDraft) => Promise<boolean>;
 
 /** One generation-failure surface, using the existing Caps/Sonner owner. */
+const hasTrack = (state: AudioPlayerState<PrintTrack>) => state.track !== null;
+function TracksLoading() {
+  return (
+    <div className="prints-tracks-loading">
+      <Loader label="Loading tracks" variant="bloom" />
+    </div>
+  );
+}
+function notifyTrackFailure({ track, cause }: AudioPlayerFailure<PrintTrack>) {
+  reportCatchFailure("play-audio", cause);
+  notifyPrintsError(
+    `Couldn't play “${track.title}”: ${failureCause(cause)}`,
+    "prints-playback-error",
+  );
+}
+
 function notifyGenerationFailure(message: string) {
   withToast((toast) => {
     toast.error(message, {
@@ -648,7 +679,12 @@ function GenerationComposer({
   addedLength,
   aiCharacterDefault,
   hasAICharacterReferences,
+  music,
+  onLeaveMusic,
 }: {
+  /** The Music view is open: the composer makes music under its list. */
+  music: boolean;
+  onLeaveMusic: () => void;
   /** Characters the picked style and expanded `@characters` add to the prompt. */
   addedLength: number;
   aiCharacterDefault: boolean;
@@ -930,6 +966,27 @@ function GenerationComposer({
     if (target) applyModel(target);
   };
   const audioMode = selected !== undefined ? audioModeOfModel(selected) : null;
+  // Opening Music picks a music model; leaving gives the picture model back,
+  // unless the composer was already making audio.
+  const sawMusic = useRef(false);
+  const switchedForMusic = useRef(false);
+  useEffect(() => {
+    if (audioChoices.length === 0 || sawMusic.current === music) return;
+    sawMusic.current = music;
+    if (!music) {
+      if (switchedForMusic.current && isAudio) toggleAudio();
+      switchedForMusic.current = false;
+      return;
+    }
+    if (audioMode === "music") return;
+    const target = modelFor(
+      models,
+      modelsForAudioMode(audioChoices, "music").at(0)?.id ?? "",
+    );
+    if (!target) return;
+    switchedForMusic.current = !isAudio;
+    applyModel(target);
+  });
   const audioInMode =
     audioMode === null ? [] : modelsForAudioMode(audioChoices, audioMode);
   const speechPlan =
@@ -1350,7 +1407,12 @@ function GenerationComposer({
                 tone={isAudio ? "accent" : "neutral"}
                 title={isAudio ? "Back to pictures" : "Make audio"}
                 disabled={modelsLoading || !mediaCapability}
-                onClick={toggleAudio}
+                onClick={() => {
+                  toggleAudio();
+                  if (!music) return;
+                  switchedForMusic.current = false;
+                  onLeaveMusic();
+                }}
               />
             ) : null}
             {isAudio ? (
@@ -1466,7 +1528,18 @@ export function MediaPane({
   const pane = useRef<HTMLElement>(null);
   const connectionRef = useRef(connection);
   connectionRef.current = connection;
-  const folder = useMediaFolder(connection?.app ?? null);
+  const [section, setSection] = useState<LibrarySection>("library");
+  const music = section === "music";
+  const folder = useMediaFolder(connection?.app ?? null, section);
+  const player = useCreateAudioPlayer(notifyTrackFailure);
+  const playerShown = useAudioPlayerState(player, hasTrack);
+  // A queue belongs to the Computer its files are on.
+  useEffect(
+    () => () => {
+      player.close();
+    },
+    [player, connection?.app, folder.computerId],
+  );
   // The host says up front whether a provider is connected; no send is wasted finding out.
   const mediaSetupMissing =
     useAppContext(connection?.app ?? null)?.setup?.media === "missing";
@@ -1527,7 +1600,11 @@ export function MediaPane({
   const mediaDirectory = folder.path;
   const [sort, setSort] = useState<GallerySort>("newest");
   const [show, setShow] = useState<GalleryShow>("all");
-  const arrangement = useMemo(() => ({ sort, show }), [sort, show]);
+  const arrangement = useMemo(
+    () =>
+      music ? ({ sort: "newest", show: "audio" } as const) : { sort, show },
+    [music, sort, show],
+  );
   // The toolbar reads and saves the person's size; the wall follows it.
   const [tileSize, setTileSize] = useState<TileSize>("m");
   const galleryMedia = useGalleryMedia(connection, folder, arrangement);
@@ -1554,11 +1631,24 @@ export function MediaPane({
   const library = useLibrary({
     app: connection?.app ?? null,
     destination: folder.destination,
-    view: folder.view,
+    views: folder.views,
+    section,
     setView: folder.setView,
     entries: gallery.entries,
     canWrite,
   });
+  const openSection = (next: LibrarySection) => {
+    library.setSelecting(false);
+    setInfoImage(null);
+    setSection(next);
+  };
+  useEffect(() => {
+    if (folder.computerId === null || library.hidden.size === 0) return;
+    const computerId = folder.computerId;
+    player.drop(
+      new Set([...library.hidden].map((path) => trackId(computerId, path))),
+    );
+  }, [player, library.hidden, folder.computerId]);
   /** The wide rail and the narrow Collections window edit the same tree. */
   const treeEdits = {
     onDrop: (paths: readonly string[], target: RelativeFolder | undefined) => {
@@ -1584,11 +1674,15 @@ export function MediaPane({
     gallery.entries.length > 0 ||
     galleryMedia.gallery.folders.length > 0;
   // The host owns the only view row. Keep folder paths in its bounded trail;
-  // every ancestor remains reachable through the Collections tree.
-  const path =
-    folder.view.kind === "folder" && folder.view.folder !== undefined
-      ? library.crumbs
-      : [];
+  // every ancestor remains reachable through the Collections tree. Without the
+  // rail, the trail also says when All prints or Favorites is open.
+  const path = (
+    folder.view.kind === "folder"
+      ? folder.view.folder !== undefined
+      : !railVisible && !(music && folder.view.kind === "all")
+  )
+    ? library.crumbs
+    : [];
   const headerPath =
     path.length > APP_NAVIGATION_CRUMBS_MAX
       ? [path[0], ...path.slice(1 - APP_NAVIGATION_CRUMBS_MAX)]
@@ -1596,25 +1690,21 @@ export function MediaPane({
   useHostNavigation(libraryVisible ? connection.app.window.navigation : null, {
     canGoBack: library.history.canGoBack,
     canGoForward: library.history.canGoForward,
-    views: railVisible
-      ? []
-      : [
-          { id: "folder", label: "Collections" },
-          { id: "all", label: "All" },
-          { id: "favorites", label: "Favorites" },
-        ],
-    view: folder.view.kind,
+    views: [
+      { id: "library", label: "Library" },
+      { id: "music", label: "Music" },
+    ],
+    view: section,
     onView: (id) => {
-      if (id === "all" || id === "favorites")
-        library.history.open({ kind: id });
-      else if (id === "folder")
-        library.history.open({ kind: "folder", folder: library.lastFolder });
+      if (id === "library" || id === "music") openSection(id);
     },
     crumbs: headerPath.map((crumb, index) => ({
       id: `folder-${String(index)}`,
       label: crumb.label.slice(0, APP_NAVIGATION_LABEL_MAX),
     })),
     onCrumb: (id) => {
+      // All prints and Favorites are one level: their crumb leads nowhere.
+      if (folder.view.kind !== "folder") return;
       const crumb = headerPath.find(
         (_crumb, index) => `folder-${String(index)}` === id,
       );
@@ -1625,18 +1715,14 @@ export function MediaPane({
         });
     },
     primary: [
-      ...(paneWidth >= libraryRailFrom
-        ? [
-            {
-              id: "collections",
-              label: "Collections",
-              variant: "ghost" as const,
-              icon: "folder" as const,
-              hint: railOpen ? "Hide collections" : "Show collections",
-            },
-          ]
-        : []),
-      ...(selectable
+      {
+        id: "collections",
+        label: "Collections",
+        variant: "ghost" as const,
+        icon: "folder" as const,
+        hint: railVisible ? "Hide collections" : "Show collections",
+      },
+      ...(selectable && !music
         ? [{ id: "select", label: "Select", variant: "outline" as const }]
         : []),
     ],
@@ -1673,6 +1759,8 @@ export function MediaPane({
   useLayoutEffect(() => {
     setViewerFocus(undefined);
     if (printNavigation.target) {
+      // The opened print is found on the wall, whatever kind it is.
+      setSection("library");
       // Reset before Mosaic's passive focus callback opens a cached output.
       setInfoImage(null);
       setViewerKey(null);
@@ -2076,6 +2164,7 @@ export function MediaPane({
       : null;
   // The collections of the open folder show as stacks above its loose prints.
   const collectionsShown =
+    !music &&
     connection !== null &&
     libraryVisible &&
     !library.selecting &&
@@ -2268,7 +2357,10 @@ export function MediaPane({
   // Favorites lists hearted prints only: no running or failed generation, which
   // return in All prints and the folders.
   const favoritesOnly = folder.view.kind === "favorites";
-  const wallItems = favoritesOnly ? listedItems : runAndListedItems;
+  const shownItems = favoritesOnly ? listedItems : runAndListedItems;
+  const wallItems = music
+    ? shownItems.filter((item) => isAudioPath(item.path))
+    : shownItems;
   const startersEnabled =
     !mediaSetupMissing &&
     mediaCapability &&
@@ -2435,7 +2527,10 @@ export function MediaPane({
     onShow: setShow,
   });
   const galleryControlsShown =
-    libraryVisible && !library.selecting && toolbarShown;
+    !music && libraryVisible && !library.selecting && toolbarShown;
+  const trackCount = gallery.entries.filter(
+    (entry) => !library.hidden.has(entry.path),
+  ).length;
   const activityItem = activityStatusItem(
     visibleNotices,
     activity,
@@ -2459,7 +2554,9 @@ export function MediaPane({
             {
               kind: "text" as const,
               id: "prints",
-              text: `${String(printCount)} ${printCount === 1 ? "print" : "prints"}`,
+              text: music
+                ? `${String(trackCount)} ${trackCount === 1 ? "track" : "tracks"}`
+                : `${String(printCount)} ${printCount === 1 ? "print" : "prints"}`,
             },
           ]
         : []),
@@ -2687,6 +2784,7 @@ export function MediaPane({
             }
           >
             <LibraryRail
+              music={music}
               app={connection.app}
               root={folder.destination}
               view={folder.view}
@@ -2795,7 +2893,28 @@ export function MediaPane({
                     }}
                   />
                 ) : null}
-                {wallItems.length > 0 ? (
+                {wallItems.length > 0 && music && libraryVisible ? (
+                  <Suspense fallback={<TracksLoading />}>
+                    <MusicView
+                      app={connection.app}
+                      computerId={folder.computerId ?? ""}
+                      describe={library.describe}
+                      items={wallItems.map(library.enrich)}
+                      modifiedAt={(path) =>
+                        gallery.entries.find((entry) => entry.path === path)
+                          ?.modifiedAt
+                      }
+                      player={player}
+                      sourceFor={(path) =>
+                        images.find(
+                          (image) =>
+                            image.source.kind === "computer" &&
+                            image.source.path === path,
+                        )?.source
+                      }
+                    />
+                  </Suspense>
+                ) : wallItems.length > 0 ? (
                   <MediaMosaic
                     tileSize={tileSize}
                     headed={collectionsShown}
@@ -2867,6 +2986,26 @@ export function MediaPane({
                         : []),
                     ]}
                   />
+                ) : music &&
+                  libraryVisible &&
+                  !(loading || gallery.loading || folder.pending) ? (
+                  <EmptyState
+                    aria-live="polite"
+                    data-absence
+                    data-media-empty
+                    role="status"
+                    variant="list"
+                    title={
+                      favoritesOnly ? "No favorite tracks yet" : "No tracks yet"
+                    }
+                    description={
+                      favoritesOnly
+                        ? "Press the heart on a track and it is kept here."
+                        : "Describe the music below and it lands here."
+                    }
+                  />
+                ) : music ? (
+                  <TracksLoading />
                 ) : (favoritesOnly || show !== "all") &&
                   libraryVisible &&
                   !(loading || gallery.loading || folder.pending) ? (
@@ -3036,6 +3175,7 @@ export function MediaPane({
           </DeferredPanel>
           <DeferredPanel active={foldersOpen}>
             <LibraryFoldersDialog
+              music={music}
               open={foldersOpen}
               onOpenChange={setFoldersOpen}
               app={connection.app}
@@ -3105,6 +3245,10 @@ export function MediaPane({
         </section>
         {mediaSetupMissing ? null : (
           <GenerationComposer
+            music={music}
+            onLeaveMusic={() => {
+              openSection("library");
+            }}
             addedLength={
               selectedModel?.kind === "audio"
                 ? 0
@@ -3267,6 +3411,11 @@ export function MediaPane({
             quote={quote}
           />
         )}
+        {playerShown ? (
+          <Suspense fallback={null}>
+            <MusicPlayerBar app={connection?.app ?? null} player={player} />
+          </Suspense>
+        ) : null}
         {/* The host tray has no footer row; its anchor must not add a pane gap. */}
         {activityItem === null ? null : (
           <DeferredPanel active={noticesOpen}>

@@ -2,9 +2,12 @@ import { createContext, useContext } from "react";
 import { Pause, Play } from "lucide-react";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
 import type { AudioMode } from "./audio-composer-mode.js";
-import { notifyPlaybackFailure } from "./audio-media.js";
-import { useAudioPlayback, type AudioPlayback } from "./audio-playback.js";
-import { AudioWaveformView } from "./audio-waveform-view.js";
+import { reportClipFailure, reportWaveformFailure } from "./audio-media.js";
+import {
+  useAudioPlayback,
+  type AudioPlayback,
+} from "@fungi.computer/caps/lib/audio-playback";
+import { AudioWaveformView } from "@fungi.computer/caps/components/audio-waveform";
 
 /** Facts the viewer shows about a finished audio print. */
 export type AudioTileFacts = Readonly<{
@@ -35,7 +38,7 @@ export function AudioTileScope({
   url: string;
   children: React.ReactNode;
 }): React.JSX.Element {
-  const playback = useAudioPlayback(url, notifyPlaybackFailure);
+  const playback = useAudioPlayback(url, reportClipFailure);
   return (
     <PlaybackContext.Provider value={playback}>
       {children}
@@ -52,7 +55,11 @@ export function AudioTileFace({ url }: { url: string }): React.JSX.Element {
   const { progress } = useTilePlayback();
   return (
     <span className="prints-audio-tile">
-      <AudioWaveformView progress={progress} url={url} />
+      <AudioWaveformView
+        onFailure={reportWaveformFailure}
+        progress={progress}
+        url={url}
+      />
     </span>
   );
 }

@@ -2,6 +2,8 @@ import * as z from "zod";
 import { printRecordSchema } from "../src/print-record-schema.js";
 import type { MediaGenerationInput } from "@fungi.computer/agar/media";
 import type { CompleteGenerationRequest } from "../src/media-completion-contract.js";
+import { ensureEpisodeTables, followEpisodeMoves } from "./episodes.js";
+import { rewritePath, type MovedPath } from "./moved-paths.js";
 import { printStyle, recordPrintStyle } from "./prompt-styles.js";
 import {
   ensurePromptCharacterTables,
@@ -53,6 +55,20 @@ export function printTyped(sql: SqlStorage, printId: string): TypedInput {
       .one(),
   );
   return { prompt: decoded.prompt, references: decoded.own_references };
+}
+
+/**
+ * The words the person typed, or null for a print recorded before Prints kept
+ * them (it has no typed row, so `printTyped` would refuse it).
+ */
+export function typedPrompt(sql: SqlStorage, printId: string): string | null {
+  const [row] = sql
+    .exec(
+      "SELECT prompt, own_references FROM print_typed WHERE print_id=?",
+      printId,
+    )
+    .toArray();
+  return row === undefined ? null : typedRowSchema.parse(row).prompt;
 }
 
 /**
@@ -123,6 +139,7 @@ function migratePrintsIndex(sql: SqlStorage): void {
 
 export function ensurePrintsIndexTables(sql: SqlStorage): void {
   ensurePromptCharacterTables(sql);
+  ensureEpisodeTables(sql);
   sql.exec(`CREATE TABLE IF NOT EXISTS prints (${PRINTS_COLUMNS}) STRICT`);
   migratePrintsIndex(sql);
   sql.exec(
@@ -538,19 +555,13 @@ export function listFavorites(
   };
 }
 
-export type MovedPath = Readonly<{ from: string; to: string }>;
-
-/** SQL that rewrites a column holding a moved path or anything beneath a moved folder. */
-const rewritePath = (table: string, scope: string) =>
-  `UPDATE ${table} SET path = ? || substr(path, length(?) + 1) WHERE (path = ? OR substr(path, 1, length(?) + 1) = ? || '/') ${scope}`;
-
 /**
  * Follow moves the Computer has already made: this Computer's indexed files,
- * references that name this Computer, saved character references and favorites
- * keep pointing at the same bytes. An exact path or a moved folder's whole
- * subtree is rewritten. The Computer proved each destination absent, so a stale
- * row there is dropped rather than allowed to collide. Call inside one
- * transaction.
+ * references that name this Computer, saved character references, favorites,
+ * episode collections and episode songs keep pointing at the same bytes. An
+ * exact path or a moved folder's whole subtree is rewritten. The Computer proved
+ * each destination absent, so a stale row there is dropped rather than allowed
+ * to collide. Call inside one transaction.
  */
 export function rewriteMovedPaths(
   sql: SqlStorage,
@@ -603,6 +614,7 @@ export function rewriteMovedPaths(
       computerId,
     );
   }
+  followEpisodeMoves(sql, computerId, moves);
 }
 
 /**

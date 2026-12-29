@@ -8,7 +8,11 @@ import { capabilityQuery } from "@fungi.computer/agar/query";
 import { computerWriteFile } from "@fungi.computer/agar/computer";
 import { withToast } from "./deferred-toast.js";
 import type { MediaMasonryItem } from "./media-masonry.js";
-import type { LibraryView } from "./media-folder.js";
+import type {
+  LibrarySection,
+  LibraryView,
+  LibraryViews,
+} from "./media-folder.js";
 import { galleryKeys, type GalleryEntry } from "./media-gallery-query.js";
 import type { DeleteFailure, FileDescription } from "./library-methods.js";
 import { deleteSelectionCommand } from "./library-commands.js";
@@ -42,35 +46,47 @@ function deleteFailureMessage(failed: readonly DeleteFailure[]): string {
   return `Couldn't delete ${String(failed.length)} ${failed.length === 1 ? "print" : "prints"}: ${cause}.`;
 }
 
+type ViewStack = Readonly<{
+  entries: readonly LibraryView[];
+  index: number;
+}>;
+const emptyStack: ViewStack = { entries: [], index: -1 };
+
 /** Back and forward through the folders and views a person has opened. */
 function useViewHistory(
-  view: LibraryView,
-  setView: (view: LibraryView) => void,
+  views: LibraryViews,
+  section: LibrarySection,
+  setView: (view: LibraryView, section: LibrarySection) => void,
 ) {
-  const [stack, setStack] = useState<{
-    entries: readonly LibraryView[];
-    index: number;
-  }>({ entries: [], index: -1 });
+  const [stacks, setStacks] = useState<
+    Readonly<Record<LibrarySection, ViewStack>>
+  >({ library: emptyStack, music: emptyStack });
+  const view = views[section];
+  const stack = stacks[section];
   const same = (left: LibraryView, right: LibraryView) =>
     left.kind === right.kind &&
     (left.kind !== "folder" ||
       (right.kind === "folder" && left.folder === right.folder));
   const open = (next: LibraryView) => {
-    setStack((previous) => {
+    setStacks((all) => {
+      const previous = all[section];
       const here = previous.entries[previous.index] ?? view;
-      if (same(here, next)) return previous;
+      if (same(here, next)) return all;
       const kept = previous.entries.slice(0, previous.index + 1);
       const base = kept.length === 0 ? [view] : kept;
-      return { entries: [...base, next], index: base.length };
+      return {
+        ...all,
+        [section]: { entries: [...base, next], index: base.length },
+      };
     });
-    setView(next);
+    setView(next, section);
   };
   const go = (delta: -1 | 1): boolean => {
     const index = stack.index + delta;
     if (index < 0 || index >= stack.entries.length) return false;
     const target = stack.entries[index];
-    setStack({ ...stack, index });
-    setView(target);
+    setStacks((all) => ({ ...all, [section]: { ...stack, index } }));
+    setView(target, section);
     return true;
   };
   /** The open folder, and every one Back and Forward know, moved on the Computer. */
@@ -81,12 +97,18 @@ function useViewHistory(
       entry.kind === "folder" && entry.folder !== undefined
         ? { kind: "folder", folder: folderNow(entry.folder) }
         : entry;
-    setStack((previous) => ({
-      ...previous,
-      entries: previous.entries.map(moved),
+    const movedStack = (from: ViewStack): ViewStack => ({
+      ...from,
+      entries: from.entries.map(moved),
+    });
+    setStacks((all) => ({
+      library: movedStack(all.library),
+      music: movedStack(all.music),
     }));
-    const next = moved(view);
-    if (!same(view, next)) setView(next);
+    for (const each of ["library", "music"] as const) {
+      const next = moved(views[each]);
+      if (!same(views[each], next)) setView(next, each);
+    }
   };
   return {
     open,
@@ -105,28 +127,24 @@ function useViewHistory(
 export function useLibrary({
   app,
   destination,
-  view,
+  views,
+  section,
   setView,
   entries,
   canWrite,
 }: Readonly<{
   app: AppRoot | null;
   destination: string | null;
-  view: LibraryView;
-  setView: (view: LibraryView) => void;
+  views: LibraryViews;
+  section: LibrarySection;
+  setView: (view: LibraryView, section: LibrarySection) => void;
   entries: readonly GalleryEntry[];
   canWrite: boolean;
 }>) {
   const client = useQueryClient();
-  const history = useViewHistory(view, setView);
+  const view = views[section];
+  const history = useViewHistory(views, section, setView);
   const [version, setVersion] = useState(0);
-  // "Folder" returns to the folder you last had open, not the library root.
-  const [lastFolder, setLastFolder] = useState<RelativeFolder | undefined>();
-  const openFolder = view.kind === "folder" ? view.folder : undefined;
-  const folderOpen = view.kind === "folder";
-  useEffect(() => {
-    if (folderOpen) setLastFolder(openFolder);
-  }, [folderOpen, openFolder]);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [moving, setMoving] = useState<readonly string[] | null>(null);
@@ -234,7 +252,6 @@ export function useLibrary({
             const folderNow = (folder: RelativeFolder | undefined) =>
               followMove(destination, folder, moved);
             following.current(folderNow);
-            setLastFolder(folderNow);
           }
           refresh(moved.map(({ from }) => from));
         };
@@ -584,7 +601,6 @@ export function useLibrary({
   return {
     title,
     up,
-    lastFolder,
     history,
     version,
     gone,
@@ -610,6 +626,9 @@ export function useLibrary({
     createFolder,
     enrich,
     isFavorite,
+    /** What Prints recorded about a file, once its page has been described. */
+    describe: (path: string): FileDescription | undefined =>
+      described.get(path),
     folderOf,
   };
 }

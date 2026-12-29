@@ -139,6 +139,10 @@ export type Scenario =
   | "viewer-video"
   | "viewer-resumed";
 export type CaptureOptions = {
+  /** Seed the library with music and speech prints and one uploaded file. */
+  tracks?: boolean;
+  /** With `tracks`, plain sound files added until the library holds this many. */
+  trackCount?: number;
   /** Long, unbroken image facts for inspector layout proofs. */
   longInfo?: boolean;
   /** Existing provenance facts returned by getOutput for the reference proof. */
@@ -440,6 +444,50 @@ function paintedSample(name: string, width: number, height: number): Blob {
   );
 }
 
+/** The library's sounds: three made tracks, one spoken line and one plain file. */
+const fixtureTracks = [
+  {
+    path: "/media/night-rooftop.mp3",
+    mode: "music",
+    seconds: 8,
+    daysAgo: 0,
+    favorite: true,
+    prompt: "Night rooftop, slow city pop with warm synth chords",
+  },
+  {
+    path: "/media/miras-theme.mp3",
+    mode: "music",
+    seconds: 6,
+    daysAgo: 0,
+    favorite: false,
+    prompt: "Mira's theme, music box and strings",
+  },
+  {
+    path: "/media/Rooftop/run-for-it.mp3",
+    mode: "music",
+    seconds: 4,
+    daysAgo: 1,
+    favorite: true,
+    prompt: "Run for it, fast taiko chase",
+  },
+  {
+    path: "/media/narration.mp3",
+    mode: "voice",
+    seconds: 5,
+    daysAgo: 1,
+    favorite: false,
+    prompt: "The rain had not stopped for three days.",
+  },
+  {
+    path: "/media/demo-take-3.mp3",
+    mode: null,
+    seconds: 5,
+    daysAgo: 16,
+    favorite: false,
+    prompt: null,
+  },
+] as const;
+
 const longInfoName = `generated-${"rain-soaked-inkcap-panel-".repeat(9)}final.jpg`;
 
 const outputPathRequest = z.object({ path: z.string() });
@@ -524,6 +572,30 @@ export function createPrintsFixture(
     videos.set("/media/mira-walks.mp4", 5);
     favorites.add("/media/Characters/Mira/mira-gate.jpg");
     favorites.add("/media/coast.jpg");
+    if (opt.tracks) {
+      for (const [index, track] of fixtureTracks.entries()) {
+        let sound: Blob | undefined;
+        files.set(track.path, () =>
+          Promise.resolve(
+            (sound ??= synthClipBlob(
+              track.seconds,
+              track.mode === "voice" ? "speech" : "music",
+              index + 1,
+            )),
+          ),
+        );
+        if (track.favorite) favorites.add(track.path);
+      }
+      let shared: Blob | undefined;
+      for (
+        let index = fixtureTracks.length;
+        index < (opt.trackCount ?? 0);
+        index += 1
+      )
+        files.set(`/media/take-${String(index).padStart(4, "0")}.mp3`, () =>
+          Promise.resolve((shared ??= synthClipBlob(4, "music", 1))),
+        );
+    }
   }
   if (scenario === "images-loading" || scenario === "images-progressive") {
     for (let index = 0; index < 24; index += 1) {
@@ -659,6 +731,7 @@ export function createPrintsFixture(
       : scenario === "library"
         ? [
             "/media",
+            ...(opt.tracks ? ["/media/Rooftop"] : []),
             "/media/Characters",
             "/media/Characters/Mira",
             "/media/Characters/Mira/Winter",
@@ -786,15 +859,34 @@ export function createPrintsFixture(
       return {
         files: paths.map((path) => {
           const known = files.has(path);
-          const model = path.endsWith(".mp3")
-            ? "elevenlabs/eleven-multilingual-v2"
-            : path.endsWith(".mp4")
-              ? "Seedance 2.0"
-              : path.includes("/Characters/") ||
-                  path.endsWith("alpine-lake.jpg") ||
-                  (opt.longInfo && path.endsWith(longInfoName))
-                ? "GPT Image 2"
-                : null;
+          const track = fixtureTracks.find((entry) => entry.path === path);
+          if (known && track?.mode != null) {
+            const label =
+              track.mode === "voice" ? "Multilingual v2" : "Eleven Music v2";
+            return {
+              path,
+              kind: "audio",
+              model: label,
+              modelLabel: label,
+              audioMode: track.mode,
+              durationSeconds: track.seconds,
+              prompt: track.prompt,
+              createdAt: Date.now() - track.daysAgo * 86_400_000,
+              favorite: favorites.has(path),
+            };
+          }
+          const model =
+            track?.mode === null
+              ? null
+              : path.endsWith(".mp3")
+                ? "elevenlabs/eleven-multilingual-v2"
+                : path.endsWith(".mp4")
+                  ? "Seedance 2.0"
+                  : path.includes("/Characters/") ||
+                      path.endsWith("alpine-lake.jpg") ||
+                      (opt.longInfo && path.endsWith(longInfoName))
+                    ? "GPT Image 2"
+                    : null;
           return {
             path,
             kind:
@@ -809,6 +901,8 @@ export function createPrintsFixture(
             modelLabel: model,
             audioMode: known && path.endsWith(".mp3") ? "voice" : null,
             durationSeconds: videos.get(path) ?? null,
+            prompt: null,
+            createdAt: null,
             favorite: favorites.has(path),
           };
         }),

@@ -2,10 +2,13 @@ import { Pause, Play } from "lucide-react";
 import { Badge } from "@fungi.computer/caps/components/badge";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
 import { AUDIO_MODE_LABELS } from "./audio-composer-mode.js";
-import { useAudioPlayback } from "./audio-playback.js";
-import { notifyPlaybackFailure } from "./audio-media.js";
-import { formatDuration, useWaveform } from "./audio-waveform.js";
-import { AudioWaveformView } from "./audio-waveform-view.js";
+import { useAudioPlayback } from "@fungi.computer/caps/lib/audio-playback";
+import { reportClipFailure, reportWaveformFailure } from "./audio-media.js";
+import {
+  formatDuration,
+  useWaveform,
+} from "@fungi.computer/caps/lib/audio-waveform";
+import { AudioWaveformView } from "@fungi.computer/caps/components/audio-waveform";
 import type { AudioTileFacts } from "./audio-tile.js";
 
 /**
@@ -17,8 +20,8 @@ export function AudioViewerStage({
 }: {
   facts: AudioTileFacts;
 }): React.JSX.Element {
-  const playback = useAudioPlayback(facts.url, notifyPlaybackFailure);
-  const waveform = useWaveform(facts.url, 96);
+  const playback = useAudioPlayback(facts.url, reportClipFailure);
+  const waveform = useWaveform(facts.url, 96, reportWaveformFailure);
   const length =
     facts.durationSeconds ??
     (waveform.status === "ready" ? waveform.durationSeconds : undefined);
@@ -50,6 +53,7 @@ export function AudioViewerStage({
         <AudioWaveformView
           bars={96}
           className="prints-audio-stage-waveform"
+          onFailure={reportWaveformFailure}
           progress={playback.progress}
           url={facts.url}
         />

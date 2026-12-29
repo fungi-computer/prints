@@ -1,6 +1,8 @@
 @import "@fungi.computer/caps/tailwind.css";
+@import "@fungi.computer/caps/audio-player.css";
 @import "@fungi.computer/parakeet/completion-menu.css";
 @import "@fungi.computer/parakeet/composer-shell.css";
 @import "./media-pane.css";
 @import "./audio.css";
+@import "./music.css";
 @source "./";

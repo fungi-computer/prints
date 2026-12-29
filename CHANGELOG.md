@@ -1,5 +1,25 @@
 # @fungi.computer/prints
 
+## 0.32.0
+
+### Minor Changes
+
+- Changes since 0.31.9:
+
+  - fix(prints): keep a long Music list quick and its player inside the bar
+  - fix(prints): keep no content in keyed episode saves and close review gaps
+  - feat(prints): add a Music view with a player that keeps playing
+  - fix(prints): keep a saved shot readable, complete and safe to repeat
+  - feat(prints): keep episodes and their shot lists
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/caps@0.30.0
+  - @fungi.computer/parakeet@0.34.3
+  - @fungi.computer/agar-browser@0.6.0
+
 ## 0.31.9
 
 ### Patch Changes
