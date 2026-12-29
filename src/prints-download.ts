@@ -10,11 +10,9 @@ import {
   type ProvenanceExportFailure,
   maximumPrintDownloadBytes,
   ProvenanceExportError,
-  stripPrivateProvenance,
+  exportStoredMedia,
 } from "@fungi.computer/darkroom/provenance";
 import type { GallerySource } from "./media-gallery.js";
-import { isAudioPath } from "./audio-media.js";
-import { isVideoPath } from "./local-images.js";
 
 const tooLargeCopy = {
   title: "Image too large",
@@ -49,32 +47,12 @@ export async function preparePrintDownload(
         )
       : source.file;
   assertCurrent();
-  if (file.size > maximumPrintDownloadBytes)
-    throw new ProvenanceExportError("too-large");
-  const printPath = source.kind === "computer" ? source.path : file.name;
-  const basename = printPath.split("/").at(-1) ?? "print";
-  const stem = basename.replace(/\.[^.]*$/, "") || "print";
-  // Prints never embeds provenance into MP4 (embedProvenance refuses with
-  // "unsupported-format"), so there is nothing to strip. Export the stored
-  // bytes unchanged rather than running the still-image parser on video.
-  if (isVideoPath(printPath)) {
-    assertCurrent();
-    return new File([file], `${stem}.mp4`, { type: "video/mp4" });
-  }
-  // An MP3 carries no image provenance: export its stored bytes unchanged.
-  if (isAudioPath(printPath)) {
-    assertCurrent();
-    return new File([file], `${stem}.mp3`, { type: "audio/mpeg" });
-  }
-  const exported = await stripPrivateProvenance(
-    new Uint8Array(await file.arrayBuffer()),
+  const exported = await exportStoredMedia(
+    file,
+    source.kind === "computer" ? source.path : file.name,
   );
   assertCurrent();
-  return new File(
-    [Uint8Array.from(exported.bytes)],
-    `${stem}.${exported.extension}`,
-    { type: exported.type },
-  );
+  return exported;
 }
 
 /** Typed export refusals use the same trusted-copy shape as F5 SDK failures. */

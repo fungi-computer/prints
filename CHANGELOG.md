@@ -1,5 +1,23 @@
 # @fungi.computer/prints
 
+## 0.34.0
+
+### Minor Changes
+
+- Changes since 0.33.0:
+
+  - feat(grove): download pictures and videos from the chat
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.59.2
+  - @fungi.computer/darkroom@0.17.0
+  - @fungi.computer/agar-browser@0.6.2
+  - @fungi.computer/parakeet@0.35.1
+  - @fungi.computer/computer-contract@0.7.15
+
 ## 0.33.0
 
 ### Minor Changes
