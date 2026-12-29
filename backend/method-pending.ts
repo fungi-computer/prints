@@ -112,9 +112,21 @@ export function captureMethodGeneration(
   compose: () => Readonly<{
     command: MethodCommand;
     characters: readonly string[];
+    /** Kept in place of `callerJson`, when it needs what composing read. */
+    keep?: string;
+  }>,
+  tied?: Readonly<{
+    /** Whether a repeat is the same call as the one whose JSON was kept. */
+    same: (kept: string) => boolean;
+    /** Runs in the capturing transaction, the first time only. */
+    captured: () => void;
   }>,
 ):
-  | Readonly<{ command: MethodCommand; characters: readonly string[] }>
+  | Readonly<{
+      command: MethodCommand;
+      characters: readonly string[];
+      callerJson: string;
+    }>
   | Readonly<{ error: "conflict" }> {
   const author = methodActorSchema.parse(actor);
   return storage.transactionSync(() => {
@@ -131,12 +143,16 @@ export function captureMethodGeneration(
         previous.actor_id !== author.id ||
         previous.computer_id !== computerId ||
         // By value: passing back a derived id moves its key, nothing else.
-        !Equal.equals(json(selected.caller_json), json(callerJson))
+        !(
+          tied?.same(selected.caller_json) ??
+          Equal.equals(json(selected.caller_json), json(callerJson))
+        )
       )
         return { error: "conflict" };
       return {
         command: methodCommandSchema.parse(json(previous.input_json)),
         characters: attributionSchema.parse(json(selected.characters_json)),
+        callerJson: selected.caller_json,
       };
     }
     const resolved = compose();
@@ -149,10 +165,11 @@ export function captureMethodGeneration(
     storage.sql.exec(
       "INSERT INTO method_generation_selections(request_id,caller_json,characters_json) VALUES (?,?,?)",
       requestId,
-      callerJson,
+      resolved.keep ?? callerJson,
       JSON.stringify(characters),
     );
-    return { command, characters };
+    tied?.captured();
+    return { command, characters, callerJson: resolved.keep ?? callerJson };
   });
 }
 

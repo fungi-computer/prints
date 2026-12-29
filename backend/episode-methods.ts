@@ -14,20 +14,25 @@ import {
   episodeInputSchema,
   episodePageSchema,
   episodeSchema,
+  getShotInputSchema,
   listEpisodesInputSchema,
   orderShotsInputSchema,
+  pickTakeInputSchema,
   saveEpisodeInputSchema,
   saveShotInputSchema,
   shotInputSchema,
   shotSchema,
+  shotTakesSchema,
 } from "./episode-contracts.js";
 import {
   deleteEpisode,
   deleteShot,
   episodePage,
   orderShots,
+  pickTake,
   readEpisode,
   readShot,
+  readShotTakes,
   saveEpisode,
   savedOnce,
   saveShot,
@@ -112,15 +117,21 @@ export const episodeMethods = {
     },
   }),
   getShot: defineAppMethod({
-    description: "Read one shot: what it makes, and its revision.",
+    description:
+      "Read one shot: what it makes, its revision, its pick and its takes, newest first.",
     effect: "read",
     requires: [],
-    input: shotInputSchema,
-    output: answer(shotSchema),
+    input: getShotInputSchema,
+    output: answer(shotTakesSchema),
     handler: (input, context: PrintsMethodContext, caller) => {
       const library = libraryOf(context, caller);
       if ("error" in library) return library;
-      return readShot(context.ctx.storage.sql, library, input.shotId);
+      return readShotTakes(
+        context.ctx.storage.sql,
+        library,
+        input.shotId,
+        input.before ?? null,
+      );
     },
   }),
   saveEpisode: defineAppMethod({
@@ -199,6 +210,23 @@ export const episodeMethods = {
           input.episodeId,
           input.shotIds,
         );
+      });
+      return input;
+    },
+  }),
+  pickTake: defineAppMethod({
+    description:
+      "Choose which finished take a shot uses, or null for none. Nothing is generated or charged.",
+    effect: "write",
+    label: "Pick a take",
+    requires: [],
+    input: pickTakeInputSchema,
+    output: answer(pickTakeInputSchema),
+    handler: (input, context: PrintsMethodContext, caller) => {
+      const library = libraryOf(context, caller);
+      if ("error" in library) return library;
+      context.ctx.storage.transactionSync(() => {
+        pickTake(context.ctx.storage.sql, library, input.shotId, input.takeId);
       });
       return input;
     },

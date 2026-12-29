@@ -31,23 +31,23 @@ importers:
         specifier: ^3.1127.0
         version: 3.1197.0
       '@fungi.computer/agar':
-        specifier: 0.59.0
-        version: 0.59.0(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-query@5.102.8(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)
+        specifier: 0.59.1
+        version: 0.59.1(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-query@5.102.8(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)
       '@fungi.computer/agar-browser':
-        specifier: 0.6.0
-        version: 0.6.0(@tanstack/react-query@5.102.8(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(typescript@5.9.3)(web-tree-sitter@0.25.10)
+        specifier: 0.6.1
+        version: 0.6.1(@tanstack/react-query@5.102.8(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(typescript@5.9.3)(web-tree-sitter@0.25.10)
       '@fungi.computer/cairn':
         specifier: 0.1.3
         version: 0.1.3
       '@fungi.computer/caps':
-        specifier: 0.30.0
-        version: 0.30.0(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@types/react@18.3.3)(effect@4.0.2)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+        specifier: 0.30.1
+        version: 0.30.1(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@types/react@18.3.3)(effect@4.0.2)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@fungi.computer/computer-contract':
-        specifier: 0.7.13
-        version: 0.7.13(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)
+        specifier: 0.7.14
+        version: 0.7.14(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)
       '@fungi.computer/darkroom':
-        specifier: 0.16.2
-        version: 0.16.2(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)
+        specifier: 0.16.3
+        version: 0.16.3(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)
       '@fungi.computer/gills':
         specifier: 0.4.3
         version: 0.4.3
@@ -55,8 +55,8 @@ importers:
         specifier: 0.6.44
         version: 0.6.44(@smithy/signature-v4@5.7.6)(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)
       '@fungi.computer/parakeet':
-        specifier: 0.34.3
-        version: 0.34.3(@babel/core@7.29.21(supports-color@10.2.2))(@babel/template@7.29.17)(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/query-core@5.102.8)(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(@types/react@18.3.3)(google-auth-library@10.9.1(supports-color@10.2.2))(hono@4.13.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)
+        specifier: 0.35.0
+        version: 0.35.0(@babel/core@7.29.21(supports-color@10.2.2))(@babel/template@7.29.17)(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/query-core@5.102.8)(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(@types/react@18.3.3)(google-auth-library@10.9.1(supports-color@10.2.2))(hono@4.13.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)
       '@fungi.computer/sigils':
         specifier: 0.5.0
         version: 0.5.0(react@18.3.1)
@@ -119,11 +119,11 @@ importers:
         specifier: 0.12.0-fungi.3
         version: 0.12.0-fungi.3
       '@fungi.computer/nacre':
-        specifier: 0.25.2
-        version: 0.25.2(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/react@18.3.3)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)
+        specifier: 0.25.3
+        version: 0.25.3(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/react@18.3.3)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)
       '@fungi.computer/oyster':
-        specifier: 0.103.0
-        version: 0.103.0(@aws-sdk/client-bedrock-runtime@3.1197.0)(@cloudflare/workers-types@5.20260828.1)(@fungi.computer/cairn@0.1.3)(@fungi.computer/capnweb@0.12.0-fungi.3)(@fungi.computer/mycelium@0.6.44(@smithy/signature-v4@5.7.6)(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4))(@fungi.computer/puffball@0.30.2(supports-color@10.2.2))(@modelcontextprotocol/client@2.6.0)(@modelcontextprotocol/server@2.6.0)(@octokit/webhooks-methods@6.0.0)(@smithy/node-http-handler@4.14.2)(@types/node@24.13.3)(effect@4.0.2)(hono@4.13.28)(http-proxy-agent@9.1.1(supports-color@10.2.2))(https-proxy-agent@9.1.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(unicorn-magic@0.3.0)(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(jsdom@29.0.1)(msw@2.15.0(@types/node@24.13.3)(typescript@5.9.3))(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.12)(yaml@2.9.1)))(zod@4.4.3)
+        specifier: 0.103.1
+        version: 0.103.1(@aws-sdk/client-bedrock-runtime@3.1197.0)(@cloudflare/workers-types@5.20260828.1)(@fungi.computer/cairn@0.1.3)(@fungi.computer/capnweb@0.12.0-fungi.3)(@fungi.computer/mycelium@0.6.44(@smithy/signature-v4@5.7.6)(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4))(@fungi.computer/puffball@0.30.2(supports-color@10.2.2))(@modelcontextprotocol/client@2.6.0)(@modelcontextprotocol/server@2.6.0)(@octokit/webhooks-methods@6.0.0)(@smithy/node-http-handler@4.14.2)(@types/node@24.13.3)(effect@4.0.2)(hono@4.13.28)(http-proxy-agent@9.1.1(supports-color@10.2.2))(https-proxy-agent@9.1.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(unicorn-magic@0.3.0)(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(jsdom@29.0.1)(msw@2.15.0(@types/node@24.13.3)(typescript@5.9.3))(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.12)(yaml@2.9.1)))(zod@4.4.3)
       '@fungi.computer/puffball':
         specifier: 0.30.2
         version: 0.30.2(supports-color@10.2.2)
@@ -937,16 +937,16 @@ packages:
   '@floating-ui/utils@0.2.13':
     resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
 
-  '@fungi.computer/agar-browser@0.6.0':
-    resolution: {integrity: sha512-NKfluPfKyAxq06vDojAlyn+65g0vr15RL1pkbExYKkpPUcFf4Bmi3EiLLy1HgDnFshC3vlFkgwDAOfeU46Tbyg==}
+  '@fungi.computer/agar-browser@0.6.1':
+    resolution: {integrity: sha512-I04j7sX93C224/hJogA7wIThZs/CYWVjPJ+YUzPEd9s1nWkTyLr+gPaSl4XVoqFckzFsO4+MqjRggsDf0n+hDA==}
     engines: {node: '>=24.0.0'}
     peerDependencies:
       '@tanstack/react-query': ^5.102.8
       react: ^18.3.1 || ^19.2.0
       react-dom: ^18.3.1 || ^19.2.0
 
-  '@fungi.computer/agar@0.59.0':
-    resolution: {integrity: sha512-Zf/FGm2UKhVj/PsP5/CMFpmc6vHifB5hMVpMLv0CCIx1+1/ARzpN1vR7nC9AC9VQ90RMMyoer+GdeMEnWAmD3w==}
+  '@fungi.computer/agar@0.59.1':
+    resolution: {integrity: sha512-e6Od1OWN/x7K+7lOAH1ysOPWn7Q2+p7xkrh1ZOygWykU/kjniNZGTtQuHCgdV7ueQbyOnf+wdmNvqTEutocqIg==}
     engines: {node: '>=24.0.0'}
     peerDependencies:
       '@tanstack/react-query': ^5.102.8
@@ -976,8 +976,8 @@ packages:
   '@fungi.computer/capnweb@0.12.0-fungi.3':
     resolution: {integrity: sha512-LsGNUZlQfBsD7v7T5/MOx86oPf4bm10AXSnABtKFOGP45BLUJdPIzGjM8pG2MqS7ihqinmaF7ysTqxRO0BwdJg==}
 
-  '@fungi.computer/caps@0.30.0':
-    resolution: {integrity: sha512-IBRKHeW2JpqLzm8atJo7q9IGYpn5QJPVZygzgG6iH5TRaKLV7kHoFcernMkS8tDoeCVrHfFH9CCDwQwodn65yg==}
+  '@fungi.computer/caps@0.30.1':
+    resolution: {integrity: sha512-AG2FAu6LmPixsAYBqqhoHx2YgQZP/QueSjjBYWjwG35DATcp/7EM3v/sl8NfT7B/SNSxDdvgH38RMxXg/lpnGQ==}
     peerDependencies:
       '@tanstack/react-form': ^1.33.2
       effect: 4.0.2
@@ -987,23 +987,23 @@ packages:
       effect:
         optional: true
 
-  '@fungi.computer/carrier@0.5.7':
-    resolution: {integrity: sha512-tSfSIAnu4vLnWfN3noYllWu0EfPQTm7aleZqB/NJkzlQx844oKdPNluVIjSjQNxVZQbM7etmLD8mXV7lxaK2bA==}
+  '@fungi.computer/carrier@0.5.8':
+    resolution: {integrity: sha512-xx+7ge+9Yp6wdYc7NRrZweYgg76gLoXcFOi9gDP+goMW7NygevPkkCqPOOF1Woq6kUyfNilWoZYzrQD95Q0w7g==}
 
   '@fungi.computer/cloudflare-worker-bundler@0.2.3-fungi.3':
     resolution: {integrity: sha512-v+2c1LWEWSOi4P6ZpErvlpazHnUhHhKWYvcs9FvZBdr0ftpi1zp6wv0+EptQRADhcBX/KUFzjswwx+NGHTNXeQ==}
     engines: {node: '>=22'}
 
-  '@fungi.computer/computer-contract@0.7.13':
-    resolution: {integrity: sha512-8bvetBelPiFwoGRizKap6Vx71pbb8EoWIusc2ZTy4PVVZFeOw0JVojpGUcVQfG6rzxhu8+i37fLOKiZ3HHL44g==}
+  '@fungi.computer/computer-contract@0.7.14':
+    resolution: {integrity: sha512-Z3+6kh+ZN+r8Im+DaG1qqIqXasuKkc08viNmDsN/bdI9LNtdabhbTqb4Vz0kF4nKSC1Yat8PQB+TmisMouNQhg==}
 
   '@fungi.computer/cordyceps@0.5.7':
     resolution: {integrity: sha512-0tBAxrS78d4bpprd6l3gkxoiPVBGW9qftl6JeG11ZLeap6xii/NdoyAckq6YJCQGfuqlPz88hThfWRNoKJPHrw==}
     engines: {node: '>=22.13'}
     hasBin: true
 
-  '@fungi.computer/darkroom@0.16.2':
-    resolution: {integrity: sha512-lNoyZgn/oNP1feMaH8+BrGnnub5dB6xp/jLE00unsveDMFzDBzlRp8P79DQRdJOmceXW2B4c+U9eyO/BTor1bA==}
+  '@fungi.computer/darkroom@0.16.3':
+    resolution: {integrity: sha512-O/DhBRttNl1oCO4XD6pMrXrjr6zZPd7PIt1VaoL+oje/mKikL6qY2PM07AyOaEokN5rgrUiD/vGeTNHKcrMivA==}
 
   '@fungi.computer/ear-tag@0.3.6':
     resolution: {integrity: sha512-qyqX3oNiPF8SCf3sm6ULJUxXKRz1G1C6VBvGdqXRQ313zh+X21wqmcgDiC0a77Ixp6xEWyCbq0WynGxWOXhG4w==}
@@ -1017,8 +1017,8 @@ packages:
   '@fungi.computer/issues@0.4.3':
     resolution: {integrity: sha512-NM/AcewuwUaTrfaXkIPT3kdsX+J2U4QwjbjAVrG6RYj0jPe9zERaQ8zUEyqRB9kYyuXFjX6s21zza9D1XZGt1A==}
 
-  '@fungi.computer/knapsack@0.6.20':
-    resolution: {integrity: sha512-lKSaXJDSBe/75zo5OLG2J+9r1fQCIgsTv3m5nAq/3CitGsi5LfCeZTrACedwOV+lPluMdMXf6yHQ6E6EWPtr/A==}
+  '@fungi.computer/knapsack@0.6.21':
+    resolution: {integrity: sha512-0PtYH8dZgM4YdOkB2MCFdf2mzMq/Ldk9a2lk4l/6OiDruFURx/+ba5al5XlADs9HGBm4TNcEuwQJfHb8wgNTqw==}
 
   '@fungi.computer/mule@0.7.0':
     resolution: {integrity: sha512-xwSN0ZOXZodfa8VdEXWDkGEKPmh2G2UkTic9IlWfBuzP/t6SHWae8/XCRz8iimrR07LvbYIDdvpNMyjeGeSY/w==}
@@ -1026,14 +1026,14 @@ packages:
   '@fungi.computer/mycelium@0.6.44':
     resolution: {integrity: sha512-zPuw7qNT8dXoMAGDRArPK4aTXsBhbZ6kbEksT0fBRTiNTV+CwbblIEj0Eeq6u3ONMe76D0HjWf33H+BCayKUfw==}
 
-  '@fungi.computer/nacre@0.25.2':
-    resolution: {integrity: sha512-h1IakHcK9N+00lbfpz0r1+fqimTnzo2M3a6svH5jHkNwObsBjGo+Blcp+3ccAqFf+DDSvJ8q6F7DQ7j0HF0Few==}
+  '@fungi.computer/nacre@0.25.3':
+    resolution: {integrity: sha512-2Ka99SUOjKI9el99Jtw2JKzES83d+ogyFPM0aVT5xVBs76eu9hc3fAiw9n1CGsHBqn7jGSe7Uyy2HzLRYhFTqg==}
     peerDependencies:
       react: ^18.3.1 || ^19.2.0
       react-dom: ^18.3.1 || ^19.2.0
 
-  '@fungi.computer/oyster@0.103.0':
-    resolution: {integrity: sha512-UZ4D38PGVnEyhQ8gpc6ljiSdoIQg3QmOcRoVYS2Ww4vNHXcn3iBVAyUvaNxs/Q6+fX/2MuX1yjoKNSFi6YnqcQ==}
+  '@fungi.computer/oyster@0.103.1':
+    resolution: {integrity: sha512-yUl/gac789jci99f/c91+wEp5zHnt+AbsuYYl2KzvtK0LDZyGEDQ6me+MXbzLjKjjRRbCFDJ7Sct0xnXcO9Z5g==}
     engines: {node: '>=24.2'}
     hasBin: true
     peerDependencies:
@@ -1086,8 +1086,8 @@ packages:
       zod:
         optional: true
 
-  '@fungi.computer/parakeet@0.34.3':
-    resolution: {integrity: sha512-UF/x/RgZCnKNXegCnB6jUHo3yvAGbbBDKE5iBzeIdYdXMqKZDF5tbwSPQUQi3p4CKcBwrVCOmRDYgomv/gupKA==}
+  '@fungi.computer/parakeet@0.35.0':
+    resolution: {integrity: sha512-NfGh6kMMxf0XBE8xzYo2TGkd8lXmd+uwnBjLe6K8s3yrSGlETZLiqM86ih1mQ0oIxCcrNKvEuBUwuxlApmvFlA==}
     peerDependencies:
       '@tanstack/react-query': ^5.102.8
       react: ^18.2.0 || ^19.2.0
@@ -1096,14 +1096,14 @@ packages:
   '@fungi.computer/puffball@0.30.2':
     resolution: {integrity: sha512-MWqmKVuGsxzxgcJBkZW2avikOmFHCyjOo6NYoH8fy1zME5gQTT3DN1MxHcCiyC6NsmyGYcfhLbO3tvkOtOXI+A==}
 
-  '@fungi.computer/seam@0.2.36':
-    resolution: {integrity: sha512-Q0HuLV8laAbLwAUSZBw/1aR0iIQJlAgStN3pLv2GU3lp8B8HFqUPYcpAm5+wURy3r2FyvLlFyilmUlT57rRSug==}
+  '@fungi.computer/seam@0.2.37':
+    resolution: {integrity: sha512-A1AEWqWO/iIa7VqDjwBD8cj5Xow2q8KjnA6hmPds3Ms/4knu6xSesSOurwHfWNEE+4atcxg4l73qIWWR8/sd4A==}
 
-  '@fungi.computer/session-wire@0.2.6':
-    resolution: {integrity: sha512-o4UMWx9AmGUOOJEelU9gPA7tk7QO7I2D66OyU89YVHicKmbdcnYdf4XP/uj3dJdcFMQ28V2iPIxiafjsk5dWVg==}
+  '@fungi.computer/session-wire@0.2.7':
+    resolution: {integrity: sha512-fo3S6gSA6KgNh4/PI3Uthdnhvj3JLfUmi6kpfc6+uPp3uPs0ClzxxrbAxxSMvcjKGu1SyvzWO8pYKTbqf1wl+Q==}
 
-  '@fungi.computer/shiitake@0.33.9':
-    resolution: {integrity: sha512-anyCmkShTZ3ktZdkIC4pVQ+0xQNApE/eWJgrTD5rLPpNDGRtfCCCyZyxX6t4o+HJXh6Yfea/lX63/9CGgGJ1wQ==}
+  '@fungi.computer/shiitake@0.33.10':
+    resolution: {integrity: sha512-WAfRf0Xv4B+JoTcQ7SsPXEgX2v/2jz26uk3pPU1C1cl5o3cMV099dEMfyhMiRWAyFLp3g12dlZ0p2IuvvIXiuA==}
     engines: {node: '>=22.13'}
     peerDependencies:
       hono: ^4.13.5
@@ -1116,34 +1116,34 @@ packages:
       react:
         optional: true
 
-  '@fungi.computer/spore-native-darwin-arm64@0.35.6':
-    resolution: {integrity: sha512-scfr49VnV6cG4+EQ+jR++7eNQMnKtYPHUxYUjnOTBmd/YJc4pqo9za1AMKgYiSNG8XjembyFEhxm+ep83N5QcA==}
+  '@fungi.computer/spore-native-darwin-arm64@0.35.7':
+    resolution: {integrity: sha512-1pCLH+UZ6k0ogNDDbJWCUuV0COPW9n8PkUs9iRNWZt34+wWknpoPvLbFAy9PpfzXz9RQO1tHMM/Uwh61/uyZUA==}
     cpu: [arm64]
     os: [darwin]
     hasBin: true
 
-  '@fungi.computer/spore-native-darwin-x64@0.35.6':
-    resolution: {integrity: sha512-kRnJgNP1FZHffyTcJsfbDlc/HPlKKIrUEhNAiJbzsCSjotEg/X6mO7UuCKxMNKoCTpac4y2UUfskDHwi2WSfMQ==}
+  '@fungi.computer/spore-native-darwin-x64@0.35.7':
+    resolution: {integrity: sha512-o3rhO0QrgIbETG/OqXkjD46FLE5Kj/J+EUgayJ6aRpoDdTeJDN8Jmf3aIjCqDXPdCPLETEy9VKic6x4KXB2YZA==}
     cpu: [x64]
     os: [darwin]
     hasBin: true
 
-  '@fungi.computer/spore-native-linux-arm64@0.35.6':
-    resolution: {integrity: sha512-jQAUkcmHZV1TIgUjVsS4U6y6I+uH8T1DBMFokYM0k/Gjvc2wuXGNaIUEUy9OaU5FgxqBd7oSdzdeTiymyhE1lg==}
+  '@fungi.computer/spore-native-linux-arm64@0.35.7':
+    resolution: {integrity: sha512-7SGKOTOVbdZ7PSkD1nZlhD++yg72GMWku35Zs+xYOvr3I4bmjPfYek5TADlFtbMBGIlWraIjzh1MtWQiDMFJuw==}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
     hasBin: true
 
-  '@fungi.computer/spore-native-linux-x64@0.35.6':
-    resolution: {integrity: sha512-3ccfm9rZsS/Es4mVygrIq+8bu1YynZgYKKqfVmQlgLPl4m8lOibaWhzWDijwQ2AtUhqpejEImyQrgUjZSY49vg==}
+  '@fungi.computer/spore-native-linux-x64@0.35.7':
+    resolution: {integrity: sha512-oONz/0VFud2fEAMh4JijvCjjqFki/iFuet/8ndyMZblgC+RLeRVckOv7bDP6HIy4TAV19SeXkKRLYN7d8o1PzA==}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
     hasBin: true
 
-  '@fungi.computer/sprite-zdog@0.3.8':
-    resolution: {integrity: sha512-bRYguc33qCPj3cO9Peso82T23kDxW754wCk9GPaEzu2f8TniIxbKzxnUDXa81ShF2wylBZMeq4PIhOzuLoH6NA==}
+  '@fungi.computer/sprite-zdog@0.4.0':
+    resolution: {integrity: sha512-mbQxx7BfIxRpAFa7deBo5/Ij4uhbkjihHjzgCM866LZT8ZkKk2U4o4UCg5hHPJNUS472yEOo/xQ97ysLD8Pvuw==}
 
   '@fungi.computer/sprite@0.2.7':
     resolution: {integrity: sha512-Y1D4fh1mG5O+veRXFigTnkhBlPqFwzxf88qDfNyqOR8LlzRENau87cIdqkHPokQyTIMy/3SBk44vSPQK+S3wEA==}
@@ -6166,9 +6166,9 @@ snapshots:
 
   '@floating-ui/utils@0.2.13': {}
 
-  '@fungi.computer/agar-browser@0.6.0(@tanstack/react-query@5.102.8(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(typescript@5.9.3)(web-tree-sitter@0.25.10)':
+  '@fungi.computer/agar-browser@0.6.1(@tanstack/react-query@5.102.8(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(typescript@5.9.3)(web-tree-sitter@0.25.10)':
     dependencies:
-      '@fungi.computer/agar': 0.59.0(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-query@5.102.8(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)
+      '@fungi.computer/agar': 0.59.1(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-query@5.102.8(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)
       '@fungi.computer/cairn': 0.1.3
       '@fungi.computer/capnweb': 0.12.0-fungi.3
       '@fungi.computer/stipe': 0.1.6
@@ -6187,7 +6187,7 @@ snapshots:
       - typescript
       - web-tree-sitter
 
-  '@fungi.computer/agar@0.59.0(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-query@5.102.8(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)':
+  '@fungi.computer/agar@0.59.1(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-query@5.102.8(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)':
     dependencies:
       '@fungi.computer/approvals': 0.8.2
       '@fungi.computer/cairn': 0.1.3
@@ -6238,7 +6238,7 @@ snapshots:
 
   '@fungi.computer/capnweb@0.12.0-fungi.3': {}
 
-  '@fungi.computer/caps@0.30.0(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@types/react@18.3.3)(effect@4.0.2)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
+  '@fungi.computer/caps@0.30.1(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@types/react@18.3.3)(effect@4.0.2)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
       '@base-ui/react': 1.9.0(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@fungi.computer/stipe': 0.1.6
@@ -6270,7 +6270,7 @@ snapshots:
       - octane
       - three
 
-  '@fungi.computer/carrier@0.5.7':
+  '@fungi.computer/carrier@0.5.8':
     dependencies:
       '@cloudflare/workers-types': 5.20260828.1
       '@fungi.computer/almanac': 0.2.5
@@ -6299,10 +6299,10 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@fungi.computer/computer-contract@0.7.13(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)':
+  '@fungi.computer/computer-contract@0.7.14(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)':
     dependencies:
       '@fungi.computer/cairn': 0.1.3
-      '@fungi.computer/knapsack': 0.6.20(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)
+      '@fungi.computer/knapsack': 0.6.21(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)
       zod: 4.4.3
     transitivePeerDependencies:
       - '@modelcontextprotocol/sdk'
@@ -6329,9 +6329,9 @@ snapshots:
       proper-lockfile: 4.1.2
       zod: 4.4.3
 
-  '@fungi.computer/darkroom@0.16.2(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)':
+  '@fungi.computer/darkroom@0.16.3(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)':
     dependencies:
-      '@fungi.computer/agar': 0.59.0(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-query@5.102.8(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)
+      '@fungi.computer/agar': 0.59.1(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-query@5.102.8(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)
       '@fungi.computer/cairn': 0.1.3
       '@fungi.computer/capnweb': 0.12.0-fungi.3
       '@fungi.computer/puffball': 0.30.2(supports-color@10.2.2)
@@ -6404,9 +6404,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@fungi.computer/knapsack@0.6.20(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)':
+  '@fungi.computer/knapsack@0.6.21(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)':
     dependencies:
-      '@fungi.computer/agar': 0.59.0(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-query@5.102.8(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)
+      '@fungi.computer/agar': 0.59.1(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-query@5.102.8(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)
       '@fungi.computer/cairn': 0.1.3
       '@fungi.computer/forage': 0.10.4(@types/json-schema@7.0.15)(supports-color@10.2.2)
       '@fungi.computer/mule': 0.7.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)(zod@4.4.3)
@@ -6484,11 +6484,11 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@fungi.computer/nacre@0.25.2(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/react@18.3.3)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)':
+  '@fungi.computer/nacre@0.25.3(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/react@18.3.3)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)':
     dependencies:
-      '@fungi.computer/agar': 0.59.0(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-query@5.102.8(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)
+      '@fungi.computer/agar': 0.59.1(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-query@5.102.8(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)
       '@fungi.computer/cairn': 0.1.3
-      '@fungi.computer/caps': 0.30.0(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@types/react@18.3.3)(effect@4.0.2)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@fungi.computer/caps': 0.30.1(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@types/react@18.3.3)(effect@4.0.2)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@fungi.computer/ear-tag': 0.3.6
       '@fungi.computer/gills': 0.4.3
       '@fungi.computer/mule': 0.7.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)(zod@4.4.3)
@@ -6521,7 +6521,7 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@fungi.computer/oyster@0.103.0(@aws-sdk/client-bedrock-runtime@3.1197.0)(@cloudflare/workers-types@5.20260828.1)(@fungi.computer/cairn@0.1.3)(@fungi.computer/capnweb@0.12.0-fungi.3)(@fungi.computer/mycelium@0.6.44(@smithy/signature-v4@5.7.6)(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4))(@fungi.computer/puffball@0.30.2(supports-color@10.2.2))(@modelcontextprotocol/client@2.6.0)(@modelcontextprotocol/server@2.6.0)(@octokit/webhooks-methods@6.0.0)(@smithy/node-http-handler@4.14.2)(@types/node@24.13.3)(effect@4.0.2)(hono@4.13.28)(http-proxy-agent@9.1.1(supports-color@10.2.2))(https-proxy-agent@9.1.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(unicorn-magic@0.3.0)(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(jsdom@29.0.1)(msw@2.15.0(@types/node@24.13.3)(typescript@5.9.3))(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.12)(yaml@2.9.1)))(zod@4.4.3)':
+  '@fungi.computer/oyster@0.103.1(@aws-sdk/client-bedrock-runtime@3.1197.0)(@cloudflare/workers-types@5.20260828.1)(@fungi.computer/cairn@0.1.3)(@fungi.computer/capnweb@0.12.0-fungi.3)(@fungi.computer/mycelium@0.6.44(@smithy/signature-v4@5.7.6)(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4))(@fungi.computer/puffball@0.30.2(supports-color@10.2.2))(@modelcontextprotocol/client@2.6.0)(@modelcontextprotocol/server@2.6.0)(@octokit/webhooks-methods@6.0.0)(@smithy/node-http-handler@4.14.2)(@types/node@24.13.3)(effect@4.0.2)(hono@4.13.28)(http-proxy-agent@9.1.1(supports-color@10.2.2))(https-proxy-agent@9.1.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(unicorn-magic@0.3.0)(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(jsdom@29.0.1)(msw@2.15.0(@types/node@24.13.3)(typescript@5.9.3))(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.12)(yaml@2.9.1)))(zod@4.4.3)':
     dependencies:
       '@cfworker/json-schema': 4.1.1
       '@fungi.computer/cordyceps': 0.5.7
@@ -6551,10 +6551,10 @@ snapshots:
       '@fungi.computer/capnweb': 0.12.0-fungi.3
       '@fungi.computer/mycelium': 0.6.44(@smithy/signature-v4@5.7.6)(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)
       '@fungi.computer/puffball': 0.30.2(supports-color@10.2.2)
-      '@fungi.computer/spore-native-darwin-arm64': 0.35.6
-      '@fungi.computer/spore-native-darwin-x64': 0.35.6
-      '@fungi.computer/spore-native-linux-arm64': 0.35.6
-      '@fungi.computer/spore-native-linux-x64': 0.35.6
+      '@fungi.computer/spore-native-darwin-arm64': 0.35.7
+      '@fungi.computer/spore-native-darwin-x64': 0.35.7
+      '@fungi.computer/spore-native-linux-arm64': 0.35.7
+      '@fungi.computer/spore-native-linux-x64': 0.35.7
       '@modelcontextprotocol/client': 2.6.0
       '@modelcontextprotocol/server': 2.6.0
       '@octokit/webhooks-methods': 6.0.0
@@ -6574,23 +6574,23 @@ snapshots:
       - utf-8-validate
       - vitest
 
-  '@fungi.computer/parakeet@0.34.3(@babel/core@7.29.21(supports-color@10.2.2))(@babel/template@7.29.17)(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/query-core@5.102.8)(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(@types/react@18.3.3)(google-auth-library@10.9.1(supports-color@10.2.2))(hono@4.13.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)':
+  '@fungi.computer/parakeet@0.35.0(@babel/core@7.29.21(supports-color@10.2.2))(@babel/template@7.29.17)(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/query-core@5.102.8)(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(@types/react@18.3.3)(google-auth-library@10.9.1(supports-color@10.2.2))(hono@4.13.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)':
     dependencies:
       '@earendil-works/pi-ai': 1.11.0(patch_hash=f73dd1e95d3afdc70cc7b57e0c429323dd9dea005317c14fc1b73c28e0240243)(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)(zod@4.4.3)
-      '@fungi.computer/agar': 0.59.0(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-query@5.102.8(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)
+      '@fungi.computer/agar': 0.59.1(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-query@5.102.8(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)
       '@fungi.computer/approvals': 0.8.2
       '@fungi.computer/bird-dog': 0.3.32
       '@fungi.computer/cairn': 0.1.3
-      '@fungi.computer/caps': 0.30.0(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@types/react@18.3.3)(effect@4.0.2)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@fungi.computer/caps': 0.30.1(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@types/react@18.3.3)(effect@4.0.2)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@fungi.computer/gills': 0.4.3
-      '@fungi.computer/knapsack': 0.6.20(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)
+      '@fungi.computer/knapsack': 0.6.21(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)
       '@fungi.computer/mule': 0.7.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)(zod@4.4.3)
       '@fungi.computer/puffball': 0.30.2(supports-color@10.2.2)
-      '@fungi.computer/session-wire': 0.2.6(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)(zod@4.4.3)
-      '@fungi.computer/shiitake': 0.33.9(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(hono@4.13.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)
+      '@fungi.computer/session-wire': 0.2.7(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)(zod@4.4.3)
+      '@fungi.computer/shiitake': 0.33.10(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(hono@4.13.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)
       '@fungi.computer/sigils': 0.5.0(react@18.3.1)
       '@fungi.computer/sprite': 0.2.7(react@18.3.1)
-      '@fungi.computer/sprite-zdog': 0.3.8(react@18.3.1)
+      '@fungi.computer/sprite-zdog': 0.4.0(react@18.3.1)
       '@fungi.computer/whistle': 0.8.0(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))
       '@tanstack/markdown': 0.0.12(react@18.3.1)
       '@tanstack/react-query': 5.102.8(react@18.3.1)
@@ -6646,17 +6646,17 @@ snapshots:
       - pg-native
       - supports-color
 
-  '@fungi.computer/seam@0.2.36':
+  '@fungi.computer/seam@0.2.37':
     dependencies:
-      '@fungi.computer/carrier': 0.5.7
+      '@fungi.computer/carrier': 0.5.8
       effect: 4.0.2
     transitivePeerDependencies:
       - pg-native
 
-  '@fungi.computer/session-wire@0.2.6(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)(zod@4.4.3)':
+  '@fungi.computer/session-wire@0.2.7(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)(zod@4.4.3)':
     dependencies:
       '@earendil-works/pi-ai': 1.11.0(patch_hash=f73dd1e95d3afdc70cc7b57e0c429323dd9dea005317c14fc1b73c28e0240243)(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)(zod@4.4.3)
-      '@fungi.computer/agar': 0.59.0(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-query@5.102.8(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)
+      '@fungi.computer/agar': 0.59.1(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-query@5.102.8(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)
       '@fungi.computer/cairn': 0.1.3
       '@fungi.computer/mule': 0.7.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)(zod@4.4.3)
       '@fungi.computer/mycelium': 0.6.44(@smithy/signature-v4@5.7.6)(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)
@@ -6684,19 +6684,19 @@ snapshots:
       - ws
       - zod
 
-  '@fungi.computer/shiitake@0.33.9(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(hono@4.13.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)':
+  '@fungi.computer/shiitake@0.33.10(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(hono@4.13.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)':
     dependencies:
       '@earendil-works/pi-ai': 1.11.0(patch_hash=f73dd1e95d3afdc70cc7b57e0c429323dd9dea005317c14fc1b73c28e0240243)(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)(zod@4.4.3)
-      '@fungi.computer/agar': 0.59.0(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-query@5.102.8(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)
+      '@fungi.computer/agar': 0.59.1(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-query@5.102.8(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)
       '@fungi.computer/bird-dog': 0.3.32
       '@fungi.computer/cairn': 0.1.3
-      '@fungi.computer/carrier': 0.5.7
+      '@fungi.computer/carrier': 0.5.8
       '@fungi.computer/gills': 0.4.3
-      '@fungi.computer/knapsack': 0.6.20(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)
+      '@fungi.computer/knapsack': 0.6.21(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)
       '@fungi.computer/mule': 0.7.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)(zod@4.4.3)
       '@fungi.computer/mycelium': 0.6.44(@smithy/signature-v4@5.7.6)(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)
-      '@fungi.computer/seam': 0.2.36
-      '@fungi.computer/session-wire': 0.2.6(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)(zod@4.4.3)
+      '@fungi.computer/seam': 0.2.37
+      '@fungi.computer/session-wire': 0.2.7(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)(zod@4.4.3)
       '@fungi.computer/veil': 0.17.3(@smithy/signature-v4@5.7.6)(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)
       '@fungi.computer/watchdog': 0.5.2
       effect: 4.0.2
@@ -6726,19 +6726,19 @@ snapshots:
     optionalDependencies:
       react: 18.3.1
 
-  '@fungi.computer/spore-native-darwin-arm64@0.35.6':
+  '@fungi.computer/spore-native-darwin-arm64@0.35.7':
     optional: true
 
-  '@fungi.computer/spore-native-darwin-x64@0.35.6':
+  '@fungi.computer/spore-native-darwin-x64@0.35.7':
     optional: true
 
-  '@fungi.computer/spore-native-linux-arm64@0.35.6':
+  '@fungi.computer/spore-native-linux-arm64@0.35.7':
     optional: true
 
-  '@fungi.computer/spore-native-linux-x64@0.35.6':
+  '@fungi.computer/spore-native-linux-x64@0.35.7':
     optional: true
 
-  '@fungi.computer/sprite-zdog@0.3.8(react@18.3.1)':
+  '@fungi.computer/sprite-zdog@0.4.0(react@18.3.1)':
     dependencies:
       '@fungi.computer/sprite': 0.2.7(react@18.3.1)
       animejs: 4.5.0

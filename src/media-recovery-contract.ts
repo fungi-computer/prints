@@ -58,6 +58,20 @@ export type PendingGeneration = Readonly<{
 
 export const rememberGenerationInputSchema = Schema.Struct({
   record: pendingGenerationSchema,
+  /**
+   * The shot this job makes a take of. Beside the record, never inside it: an
+   * older release reads stored records strictly. A resumed job sends none.
+   */
+  take: Schema.optional(
+    Schema.Struct({
+      shotId: Schema.NonEmptyString,
+      revision: Schema.Int.pipe(Schema.check(Schema.isGreaterThanOrEqualTo(1))),
+    }),
+  ),
+});
+/** A take that came to nothing, to be removed from its shot. */
+export const forgetTakeInputSchema = Schema.Struct({
+  takeId: Schema.NonEmptyString,
 });
 /** The request that took the place of the one asked about. */
 export const generationSuccessorSchema = Schema.Struct({

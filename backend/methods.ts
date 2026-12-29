@@ -21,10 +21,15 @@ import { mediaCatalogModelSchema } from "@fungi.computer/darkroom/app-media-cont
 import { recentOutputsGill } from "./gills.js";
 import { derivedSuffix } from "./derived-id.js";
 import { episodeMethods } from "./episode-methods.js";
+import { addTake, failTake, readTake, restartTake } from "./takes.js";
+import { takeRequestSchema } from "./episode-contracts.js";
 import {
   episodeClaiming,
   followEpisodeMoves,
   renamesUnmadeEpisode,
+  shotPlace,
+  shotToMake,
+  type Library,
 } from "./episodes.js";
 import type { MovedPath } from "./moved-paths.js";
 import {
@@ -172,6 +177,7 @@ async function requestIdForCaller(
   method:
     | "generateImage"
     | "generateVideo"
+    | "makeTake"
     | "generateSound"
     | "speakDialogue"
     | "combineAudio",
@@ -652,15 +658,34 @@ async function modelFacts(context: PrintsMethodContext, modelId: string) {
   };
 }
 
+/** A card's words, with what the write will cost, read at the same time. */
+async function withPrice(
+  words: Promise<AppPrecheckResult>,
+  input: GenerationInput,
+  context: PrintsMethodContext,
+  computerId: string | null,
+): Promise<AppPrecheckResult> {
+  const [answer, costed] = await Promise.all([
+    words,
+    priced({ ok: true }, input, context, computerId),
+  ]);
+  return answer.ok && costed.ok && costed.priceMilliunits !== undefined
+    ? { ...answer, priceMilliunits: costed.priceMilliunits }
+    : answer;
+}
+
 /** The card words for one thing Prints is about to make. */
 async function describeMaking(
   context: PrintsMethodContext,
   summary: string,
   settings: Readonly<{ model: string; prompt: string }>,
   extra?: Readonly<{ label: string; value: string | undefined }>,
+  /** Said before the prompt: a card keeps only its first four facts. */
+  first: readonly Readonly<{ label: string; value: string }>[] = [],
 ): Promise<AppPrecheckResult> {
   const { model, price } = await modelFacts(context, settings.model);
   return appApproval(summary, [
+    ...first,
     { label: "Prompt", value: settings.prompt },
     ...(extra === undefined ? [] : [extra]),
     { label: "Usual price", value: price },
@@ -687,16 +712,243 @@ const describesMaking = <I extends z.ZodType<GenerationInput>>(
       input: z.output<I>,
       context: PrintsMethodContext,
       caller: AppMethodCallContext,
-    ) => {
-      const [answer, costed] = await Promise.all([
-        words(input, context),
-        priced({ ok: true }, input, context, caller.computerId),
-      ]);
-      return answer.ok && costed.ok && costed.priceMilliunits !== undefined
-        ? { ...answer, priceMilliunits: costed.priceMilliunits }
-        : answer;
-    },
+    ) => withPrice(words(input, context), input, context, caller.computerId),
   });
+
+/** The card row for a clip made, or not. */
+function clipRow(
+  output:
+    | (z.output<typeof generatedVideoSchema> & { printId: string })
+    | z.output<typeof methodRefusalSchema>,
+) {
+  return "error" in output
+    ? {
+        id: "refused",
+        title: "Prints could not make this clip",
+        detail: methodRefusalDetail(output),
+        tone: "error" as const,
+      }
+    : {
+        id: output.printId,
+        title: "Prints made this clip",
+        detail: `${output.model} · ${String(output.width)}×${String(output.height)}`,
+        media: {
+          path: output.destination.path,
+          format: "fungi:video" as const,
+        },
+        open: { params: [{ key: "print", value: output.printId }] },
+      };
+}
+
+/**
+ * Send one captured video job to Media and keep what it delivers. `generateVideo`
+ * and `makeTake` both pay through here; Media owns the charge and its retry.
+ */
+async function makeClip(
+  context: PrintsMethodContext,
+  job: Readonly<{
+    actor: MethodActor;
+    computerId: string;
+    library: string;
+    command: z.output<typeof mediaVideoBindingInputSchema>;
+    characters: readonly string[];
+    style: string | undefined;
+    typed: TypedInput;
+  }>,
+) {
+  const { command, computerId } = job;
+  // Media rechecks admission and owns the existing provider/Billing retry identity.
+  const reply = await bindingCall(() => context.env.MEDIA.generate(command));
+  const refused = methodRefusalSchema.safeParse(reply);
+  if (refused.success)
+    return { kind: "refused" as const, refusal: refused.data };
+  const working = pendingSchema.safeParse(reply);
+  if (working.success)
+    return {
+      kind: "pending" as const,
+      retryAfterMs: working.data.retryAfterMs,
+    };
+  const result = generatedVideoSchema.parse(reply);
+  const completed = completeMethodGeneration(
+    context.ctx.storage,
+    job.actor,
+    computerId,
+    command,
+    result,
+    job.typed,
+  );
+  if ("error" in completed) return { kind: "conflict" as const };
+  if (job.style !== undefined)
+    recordPrintStyle(context.ctx.storage.sql, command.requestId, job.style);
+  recordPrintCharacters(
+    context.ctx.storage.sql,
+    command.requestId,
+    job.characters,
+  );
+  context.ctx.storage.sql.exec(
+    "INSERT OR IGNORE INTO media_library_folders(computer_id,path) VALUES (?,?)",
+    computerId,
+    job.library,
+  );
+  return {
+    kind: "saved" as const,
+    clip: {
+      ...generatedVideoSchema.parse(completed.result),
+      printId: command.requestId,
+    },
+  };
+}
+
+/** What a take's selection keeps beside its command. */
+const keptTakeSchema = z.object({
+  takeOf: z.string(),
+  /** The shot's prompt as it was saved, which a card's caller reads back. */
+  prompt: z.string(),
+  style: z.string().optional(),
+  typed: z.object({ prompt: z.string(), references: z.number() }),
+});
+
+const unusableShot = () =>
+  new AppMethodRefusal(
+    "invalid",
+    "This shot's saved settings can't be used any more. Save it again, then make the take.",
+  );
+
+/** A saved shot as the video input `generateVideo` takes. */
+function takeVideo(shot: ReturnType<typeof shotToMake>) {
+  const video = generateVideoInputSchema.safeParse({
+    style: shot.style,
+    characters: shot.characters,
+    settings: shot.settings,
+  });
+  if (!video.success) throw unusableShot();
+  return video.data;
+}
+
+/** A new take runs what the person can read: the prompt the caller passed. */
+function readPrompt(said: string | undefined, saved: string): void {
+  if (said === saved) return;
+  throw new AppMethodRefusal(
+    "invalid",
+    "Pass prompt exactly as this shot saves it, so the person can read all of it. Read the shot again. Nothing was made.",
+  );
+}
+
+/**
+ * A take already made, given back as it is: whatever the shot says now, and
+ * whoever asks, nothing is composed, sent or charged.
+ */
+function madeTake(
+  sql: SqlStorage,
+  computerId: string,
+  shotId: string,
+  takeId: string,
+) {
+  if (readTake(sql, takeId)?.shotId !== shotId) return null;
+  const row = sql
+    .exec<{ result_json: string }>(
+      "SELECT result_json FROM method_generations WHERE request_id=? AND computer_id=? AND result_json IS NOT NULL",
+      takeId,
+      computerId,
+    )
+    .toArray()[0];
+  return row === undefined
+    ? null
+    : {
+        ...generatedVideoSchema.parse(JSON.parse(row.result_json)),
+        printId: takeId,
+        takeId,
+      };
+}
+
+/** The command a shot's take was captured with, if this id is one. */
+function capturedTake(
+  sql: SqlStorage,
+  library: Library,
+  shotId: string,
+  takeId: string,
+) {
+  if (readTake(sql, takeId)?.shotId !== shotId) return null;
+  const row = sql
+    .exec<{ input_json: string; caller_json: string | null }>(
+      "SELECT g.input_json,s.caller_json FROM method_generations g LEFT JOIN method_generation_selections s ON s.request_id=g.request_id WHERE g.request_id=? AND g.computer_id=?",
+      takeId,
+      library.computerId,
+    )
+    .toArray()[0];
+  if (row === undefined) return null;
+  const command = mediaVideoBindingInputSchema.parse(
+    JSON.parse(row.input_json),
+  );
+  // A window's job keeps no selection: its command holds the prompt.
+  const prompt =
+    row.caller_json === null
+      ? command.settings.prompt
+      : keptTakeSchema.parse(JSON.parse(row.caller_json)).prompt;
+  return { settings: command.settings, prompt };
+}
+
+/** The card for one take, with the price of exactly what would run. */
+async function describeTake(
+  context: PrintsMethodContext,
+  library: Library,
+  input: z.output<typeof takeRequestSchema>,
+): Promise<AppPrecheckResult> {
+  const { sql } = context.ctx.storage;
+  // A take already captured runs as captured, whatever the shot says now.
+  const captured =
+    input.requestId === undefined
+      ? null
+      : capturedTake(sql, library, input.shotId, input.requestId);
+  let shot: ReturnType<typeof shotPlace>;
+  let video: z.output<typeof generateVideoInputSchema>;
+  if (captured === null) {
+    const fresh = shotToMake(sql, library, input.shotId, input.revision);
+    shot = fresh;
+    video = takeVideo(fresh);
+    readPrompt(input.prompt, video.settings.prompt);
+  } else {
+    if (input.prompt !== undefined && input.prompt !== captured.prompt)
+      throw new AppMethodRefusal(
+        "invalid",
+        "That isn't the prompt this take was made with. Leave prompt out to get the take again.",
+      );
+    shot = shotPlace(sql, library, input.shotId);
+    video = generateVideoInputSchema.parse({ settings: captured.settings });
+  }
+  validateMediaVideoSelection(
+    composeGeneration(
+      sql,
+      library.computerId,
+      { style: video.style, characters: video.characters },
+      video.settings,
+    ).settings,
+  );
+  return withPrice(
+    describeMaking(
+      context,
+      `Makes a new take of shot ${String(shot.position + 1)}, ${shot.name}, in ${shot.episode}.`,
+      video.settings,
+      {
+        label: "Length",
+        value:
+          video.settings.durationSeconds === undefined
+            ? undefined
+            : `${String(video.settings.durationSeconds)} seconds`,
+      },
+      [
+        {
+          label: "If stopped",
+          value:
+            "After it is sent, you may still be charged for what the supplier delivers.",
+        },
+      ],
+    ),
+    video,
+    context,
+    library.computerId,
+  );
+}
 
 const placeTaken = (episode: string) =>
   new AppMethodRefusal(
@@ -1371,21 +1623,7 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
       present: {
         rows: resultRows,
         verb: "made",
-        row: ({ output }) =>
-          "error" in output
-            ? {
-                id: "refused",
-                title: "Prints could not make this clip",
-                detail: methodRefusalDetail(output),
-                tone: "error",
-              }
-            : {
-                id: output.printId,
-                title: "Prints made this clip",
-                detail: `${output.model} · ${String(output.width)}×${String(output.height)}`,
-                media: { path: output.destination.path, format: "fungi:video" },
-                open: { params: [{ key: "print", value: output.printId }] },
-              },
+        row: ({ output }) => clipRow(output),
       },
       handler: async (input, context, caller) => {
         if (caller.actor.kind === "team-key") return refusal("not_granted");
@@ -1447,46 +1685,181 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
           return refuseArgument(cause.message);
         }
         if ("error" in captured) return refusal("conflict");
-        const command = mediaVideoBindingInputSchema.parse(captured.command);
-        // Media rechecks admission and owns the existing provider/Billing retry identity.
-        const reply = await bindingCall(() =>
-          context.env.MEDIA.generate(command),
-        );
-        const refused = methodRefusalSchema.safeParse(reply);
-        if (refused.success)
-          return refuseGeneration(refused.data, {
+        const made = await makeClip(context, {
+          actor,
+          computerId,
+          library,
+          command: mediaVideoBindingInputSchema.parse(captured.command),
+          characters: captured.characters,
+          style,
+          typed: typedOf(videoInput.settings, characterNames),
+        });
+        if (made.kind === "refused")
+          return refuseGeneration(made.refusal, {
             requestId,
             given: input.requestId,
             actor,
           });
-        const working = pendingSchema.safeParse(reply);
-        if (working.success) return pending(working.data.retryAfterMs);
-        const result = generatedVideoSchema.parse(reply);
-        const completed = completeMethodGeneration(
-          context.ctx.storage,
+        if (made.kind === "pending") return pending(made.retryAfterMs);
+        return made.kind === "conflict" ? refusal("conflict") : made.clip;
+      },
+    }),
+    checkTake: defineAppMethod({
+      description:
+        "Say what this take will make and cost, before anyone is asked.",
+      effect: "read",
+      hidden: true,
+      requires: ["media.generation"],
+      input: takeRequestSchema,
+      output: appPrecheckResultSchema,
+      handler: async (input, context, caller) => {
+        const library = libraryOf(context, caller);
+        if ("error" in library) return { ok: false, reason: library.message };
+        try {
+          return await describeTake(context, library, input);
+        } catch (cause) {
+          if (
+            !(cause instanceof AppMethodRefusal) &&
+            !(cause instanceof MediaSettingsError)
+          )
+            throw cause;
+          return { ok: false, reason: cause.message.slice(0, 300) };
+        }
+      },
+    }),
+    makeTake: defineAppMethod({
+      precheck: "checkTake",
+      description:
+        "Make one paid take of a shot: a video from its saved prompt, frames and settings. Pass the revision you read. Agents omit requestId. Pending means call again with the same input. A refused take is not charged when the message says so; a listed take is on the shot.",
+      effect: "write",
+      label: "Make a take",
+      requires: ["media.generation", "computer.writeFile"],
+      pending: true,
+      input: takeRequestSchema,
+      output: z.union([
+        generatedVideoSchema.extend({
+          printId: mediaRequestIdSchema,
+          takeId: mediaRequestIdSchema,
+        }),
+        methodRefusalSchema,
+      ]),
+      present: {
+        rows: resultRows,
+        verb: "made",
+        row: ({ output }) => clipRow(output),
+      },
+      handler: async (input, context, caller) => {
+        if (caller.actor.kind === "team-key") return refusal("not_granted");
+        const library = libraryOf(context, caller);
+        if ("error" in library) return library;
+        const requestId =
+          input.requestId ??
+          (caller.idempotencyKey === undefined
+            ? undefined
+            : await requestIdForCaller("makeTake", caller.idempotencyKey));
+        if (requestId === undefined) return missingGenerationIdentity();
+        const actor: MethodActor =
+          caller.actor.kind === "agent"
+            ? { kind: "agent", id: caller.actor.agentId }
+            : { kind: "member", id: caller.actor.memberId };
+        const { computerId } = library;
+        const { sql } = context.ctx.storage;
+        const already = madeTake(sql, computerId, input.shotId, requestId);
+        if (already !== null) return already;
+        const call = { takeOf: input.shotId };
+        let captured: ReturnType<typeof captureMethodGeneration>;
+        try {
+          captured = captureMethodGeneration(
+            context.ctx.storage,
+            actor,
+            computerId,
+            requestId,
+            JSON.stringify(call),
+            () => {
+              const shot = shotToMake(
+                sql,
+                library,
+                input.shotId,
+                input.revision,
+              );
+              const video = takeVideo(shot);
+              readPrompt(input.prompt, video.settings.prompt);
+              const composed = composeGeneration(
+                sql,
+                computerId,
+                { style: video.style, characters: video.characters },
+                video.settings,
+              );
+              validateMediaVideoSelection(composed.settings);
+              const command = mediaVideoBindingInputSchema.safeParse({
+                kind: "video",
+                requestId,
+                settings: composed.settings,
+                libraryPath: shot.folder,
+              });
+              if (!command.success) throw unusableShot();
+              return {
+                command: command.data,
+                characters: composed.characters,
+                // A repeat reads these back: the shot may have changed since.
+                keep: JSON.stringify({
+                  ...call,
+                  prompt: video.settings.prompt,
+                  style: video.style,
+                  typed: typedOf(video.settings, video.characters),
+                }),
+              };
+            },
+            {
+              same: (kept) => {
+                const before = keptTakeSchema.safeParse(JSON.parse(kept));
+                return (
+                  before.success &&
+                  before.data.takeOf === call.takeOf &&
+                  (input.prompt ?? before.data.prompt) === before.data.prompt
+                );
+              },
+              captured: () => {
+                addTake(sql, input.shotId, requestId);
+              },
+            },
+          );
+        } catch (cause) {
+          if (!(cause instanceof MediaSettingsError)) throw cause;
+          return refuseArgument(cause.message);
+        }
+        if ("error" in captured) return refusal("conflict");
+        const kept = keptTakeSchema.parse(JSON.parse(captured.callerJson));
+        restartTake(sql, requestId);
+        const made = await makeClip(context, {
           actor,
-          caller.computerId,
-          command,
-          result,
-          typedOf(videoInput.settings, characterNames),
-        );
-        if ("error" in completed) return refusal("conflict");
-        if (style !== undefined)
-          recordPrintStyle(context.ctx.storage.sql, command.requestId, style);
-        recordPrintCharacters(
-          context.ctx.storage.sql,
-          command.requestId,
-          captured.characters,
-        );
-        context.ctx.storage.sql.exec(
-          "INSERT OR IGNORE INTO media_library_folders(computer_id,path) VALUES (?,?)",
-          caller.computerId,
-          library,
-        );
-        return {
-          ...generatedVideoSchema.parse(completed.result),
-          printId: command.requestId,
-        };
+          computerId,
+          library: library.selected,
+          command: mediaVideoBindingInputSchema.parse(captured.command),
+          characters: captured.characters,
+          style: kept.style,
+          typed: kept.typed,
+        });
+        if (made.kind === "refused") {
+          const refused = made.refusal;
+          // A wait is no verdict: the same call may still deliver.
+          if (!("retryAfterMs" in refused))
+            failTake(
+              sql,
+              requestId,
+              refused.error,
+              methodRefusalDetail(presentRefusal(refused)),
+            );
+          return refuseGeneration(refused, {
+            requestId,
+            given: input.requestId,
+            actor,
+          });
+        }
+        if (made.kind === "pending") return pending(made.retryAfterMs);
+        return made.kind === "conflict"
+          ? refusal("conflict")
+          : { ...made.clip, takeId: requestId };
       },
     }),
     checkDialogue: defineAppMethod({

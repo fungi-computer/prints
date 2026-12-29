@@ -15,6 +15,7 @@ import {
   mediaLibraryMethod,
   mediaLibraryResponseSchema,
 } from "@fungi.computer/agar/media";
+import { getMediaModel } from "@fungi.computer/darkroom";
 import type { AppMethodCallContext } from "@fungi.computer/puffball/app-method-runtime";
 import * as Schema from "effect/Schema";
 import * as z from "zod";
@@ -23,6 +24,7 @@ import { generationHoldMs } from "../src/generation-limit.js";
 import { completeGenerationRequestSchema } from "../src/media-completion-contract.js";
 import {
   failGenerationInputSchema,
+  forgetTakeInputSchema,
   forgetGenerationInputSchema,
   listGenerationsInputSchema,
   normalizePendingGeneration,
@@ -56,6 +58,9 @@ import {
 } from "../src/prompt-styles.js";
 import type { PrintsMethodContext } from "./methods.js";
 import { completeGeneration } from "./prints-index.js";
+import { forgetTake, rememberWindowTake } from "./episodes.js";
+import { libraryOf } from "./library-selection.js";
+import { failTake, replaceTake, restartTake, stopTake } from "./takes.js";
 import type { PrintRecord } from "./print-records.js";
 import {
   deletePromptCharacter,
@@ -567,67 +572,86 @@ export const memberBackendMethods = {
     input: wire,
     output: reply,
     handler: (raw, context, caller) => {
-      const record = normalizePendingGeneration(
-        decode(rememberGenerationInputSchema, raw).record,
-      );
+      const input = decode(rememberGenerationInputSchema, raw);
+      const record = normalizePendingGeneration(input.record);
       const { memberId } = admitted(caller, record.reference.computerId);
+      const library =
+        input.take === undefined ? null : libraryOf(context, caller);
+      if (library !== null && "error" in library)
+        throw new AppMethodRefusal("invalid", library.message);
+      if (
+        library !== null &&
+        getMediaModel(record.input.settings.model)?.kind !== "video"
+      )
+        throw new AppMethodRefusal(
+          "invalid",
+          "A take is a video. Nothing was started.",
+        );
       const sql = context.ctx.storage.sql;
       // Another window already replaced this request: join that one.
       const latest = latestRequest(sql, memberId, record.reference.requestId);
       if (latest !== record.reference.requestId)
         return { successor: { ...record.reference, requestId: latest } };
-      const encoded = JSON.stringify(record);
-      const now = Date.now();
-      sql.exec(
-        "DELETE FROM pending_generations WHERE dismissed=1 AND created_at<=?",
-        now - generationHoldMs,
-      );
-      sql.exec(
-        "INSERT OR IGNORE INTO pending_generations(actor_id,request_id,computer_id,record_json,created_at) VALUES (?,?,?,?,?)",
-        memberId,
-        record.reference.requestId,
-        record.reference.computerId,
-        encoded,
-        now,
-      );
-      const stored = sql
-        .exec<{ record_json: string }>(
-          "SELECT record_json FROM pending_generations WHERE actor_id=? AND request_id=?",
+      return context.ctx.storage.transactionSync(() => {
+        const encoded = JSON.stringify(record);
+        const now = Date.now();
+        sql.exec(
+          "DELETE FROM pending_generations WHERE dismissed=1 AND created_at<=?",
+          now - generationHoldMs,
+        );
+        sql.exec(
+          "INSERT OR IGNORE INTO pending_generations(actor_id,request_id,computer_id,record_json,created_at) VALUES (?,?,?,?,?)",
           memberId,
           record.reference.requestId,
-        )
-        .one();
-      // A retry re-remembers the same command: only a recorded failure and the
-      // host having taken it may differ. The failure goes, the other stays.
-      const previous = storedRecord(stored.record_json);
-      if (
-        JSON.stringify({
-          ...previous,
-          failure: undefined,
-          started: undefined,
-        }) !== encoded
-      )
-        throw new AppMethodFault(
-          "conflict",
-          "the print wasn't started",
-          "Generation reference already has another input",
+          record.reference.computerId,
+          encoded,
+          now,
         );
-      const kept = { ...record, started: previous.started };
-      sql.exec(
-        "UPDATE pending_generations SET record_json=? WHERE actor_id=? AND request_id=?",
-        JSON.stringify(kept),
-        memberId,
-        record.reference.requestId,
-      );
-      // Remembering again means the run starts now.
-      sql.exec(
-        "UPDATE pending_generations SET created_at=?, dismissed=0 WHERE actor_id=? AND request_id=?",
-        now,
-        memberId,
-        record.reference.requestId,
-      );
-      reportManyInFlight(sql, now, caller.scope);
-      return plain(kept);
+        const stored = sql
+          .exec<{ record_json: string }>(
+            "SELECT record_json FROM pending_generations WHERE actor_id=? AND request_id=?",
+            memberId,
+            record.reference.requestId,
+          )
+          .one();
+        if (input.take !== undefined && library !== null)
+          rememberWindowTake(sql, library, input.take, {
+            requestId: record.reference.requestId,
+            destination: record.input.destination.path,
+          });
+        else restartTake(sql, record.reference.requestId);
+        // A retry re-remembers the same command: only a recorded failure and the
+        // host having taken it may differ. The failure goes, the other stays.
+        const previous = storedRecord(stored.record_json);
+        if (
+          JSON.stringify({
+            ...previous,
+            failure: undefined,
+            started: undefined,
+          }) !== encoded
+        )
+          throw new AppMethodFault(
+            "conflict",
+            "the print wasn't started",
+            "Generation reference already has another input",
+          );
+        const kept = { ...record, started: previous.started };
+        sql.exec(
+          "UPDATE pending_generations SET record_json=? WHERE actor_id=? AND request_id=?",
+          JSON.stringify(kept),
+          memberId,
+          record.reference.requestId,
+        );
+        // Remembering again means the run starts now.
+        sql.exec(
+          "UPDATE pending_generations SET created_at=?, dismissed=0 WHERE actor_id=? AND request_id=?",
+          now,
+          memberId,
+          record.reference.requestId,
+        );
+        reportManyInFlight(sql, now, caller.scope);
+        return plain(kept);
+      });
     },
   }),
   [memberMethods.replaceGeneration]: defineAppMethod<
@@ -677,7 +701,9 @@ export const memberBackendMethods = {
             `SELECT 1 FROM pending_generations WHERE request_id=?
              UNION ALL SELECT 1 FROM generation_successors WHERE request_id=?
              UNION ALL SELECT 1 FROM method_generations WHERE request_id=?
+             UNION ALL SELECT 1 FROM shot_takes WHERE request_id=?
              UNION ALL SELECT 1 FROM prints WHERE print_id=?`,
+            successor.requestId,
             successor.requestId,
             successor.requestId,
             successor.requestId,
@@ -706,6 +732,7 @@ export const memberBackendMethods = {
           memberId,
           reference.requestId,
         );
+        replaceTake(sql, reference.requestId, successor.requestId);
         sql.exec(
           "INSERT INTO generation_successors(actor_id,request_id,successor_id) VALUES (?,?,?)",
           memberId,
@@ -773,6 +800,12 @@ export const memberBackendMethods = {
         failure: input.failure,
       });
       const encoded = JSON.stringify(failed);
+      failTake(
+        sql,
+        input.reference.requestId,
+        input.failure.reason,
+        input.failure.message,
+      );
       sql.exec(
         "UPDATE pending_generations SET record_json=?,stopped=MAX(stopped,?) WHERE actor_id=? AND request_id=? AND computer_id=?",
         encoded,
@@ -811,12 +844,41 @@ export const memberBackendMethods = {
         input.reference.computerId,
         Date.now() - generationHoldMs,
       );
+      const stopped = sql
+        .exec(
+          "SELECT 1 FROM pending_generations WHERE actor_id=? AND request_id=? AND computer_id=? AND dismissed=1",
+          memberId,
+          input.reference.requestId,
+          input.reference.computerId,
+        )
+        .toArray();
+      if (stopped.length > 0) stopTake(sql, input.reference.requestId);
       sql.exec(
         "DELETE FROM pending_generations WHERE actor_id=? AND request_id=? AND computer_id=? AND dismissed=0",
         memberId,
         input.reference.requestId,
         input.reference.computerId,
       );
+      return { removed: true };
+    },
+  }),
+  [memberMethods.forgetTake]: defineAppMethod<
+    typeof wire,
+    typeof reply,
+    PrintsMethodContext
+  >({
+    ...hidden,
+    description: "Remove a take that came to nothing from its shot.",
+    effect: "write",
+    input: wire,
+    output: reply,
+    handler: (raw, context, caller) => {
+      const { takeId } = decode(forgetTakeInputSchema, raw);
+      admitted(caller);
+      const library = libraryOf(context, caller);
+      if ("error" in library)
+        throw new AppMethodRefusal("invalid", library.message);
+      forgetTake(context.ctx.storage.sql, library, takeId);
       return { removed: true };
     },
   }),

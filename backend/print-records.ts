@@ -3,6 +3,7 @@ import { printRecordSchema } from "../src/print-record-schema.js";
 import type { MediaGenerationInput } from "@fungi.computer/agar/media";
 import type { CompleteGenerationRequest } from "../src/media-completion-contract.js";
 import { ensureEpisodeTables, followEpisodeMoves } from "./episodes.js";
+import { pickFinishedTake } from "./takes.js";
 import { rewritePath, type MovedPath } from "./moved-paths.js";
 import { printStyle, recordPrintStyle } from "./prompt-styles.js";
 import {
@@ -358,6 +359,7 @@ export function recordCompletedPrint(
     );
   });
   recordPrintCharacters(sql, printId, input.characters ?? []);
+  pickFinishedTake(sql, printId);
   const print = readPrint(sql, printId);
   if (print === null)
     throw new Error("Prints index lost its own completed row");

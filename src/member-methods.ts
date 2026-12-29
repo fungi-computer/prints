@@ -27,6 +27,7 @@ export const memberMethods = {
   startGeneration: "member.startGeneration",
   failGeneration: "member.failGeneration",
   forgetGeneration: "member.forgetGeneration",
+  forgetTake: "member.forgetTake",
   completeGeneration: "member.completeGeneration",
   listGenerations: "member.listGenerations",
 } as const;

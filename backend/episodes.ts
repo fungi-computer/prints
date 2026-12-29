@@ -8,6 +8,15 @@ import {
   type NewShot,
 } from "./episode-contracts.js";
 import { rewritePath, type MovedPath } from "./moved-paths.js";
+import {
+  addTake,
+  episodeTakes,
+  readTake,
+  removeTake,
+  restartTake,
+  takePage,
+  type Take,
+} from "./takes.js";
 
 /**
  * Episodes, their shots and each shot's takes. An episode is one collection
@@ -58,6 +67,12 @@ const shotColumns =
 /** A saved length, read without loading the shot; 0 when it cannot be read. */
 const savedSeconds =
   "CASE WHEN json_valid(input_json) THEN MAX(0,CAST(COALESCE(json_extract(input_json,'$.settings.durationSeconds'),0) AS INTEGER)) ELSE 0 END";
+
+/** The picked take's file on the episode's Computer; null once it is gone. */
+const pickedPath =
+  "(SELECT f.path FROM print_files f WHERE f.computer_id=e.computer_id AND f.print_id=s.picked_request_id AND f.state='present' LIMIT 1)";
+/** The picked clip's length, else the length asked for. */
+const shotSeconds = `CASE WHEN ${pickedPath} IS NULL THEN ${savedSeconds} ELSE COALESCE((SELECT CAST(ROUND(p.duration_seconds) AS INTEGER) FROM prints p WHERE p.print_id=s.picked_request_id),${savedSeconds}) END`;
 
 const nameOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 
@@ -154,9 +169,10 @@ export function episodePage(
       path: string;
       created_at: number;
       shot_count: number;
+      picked_count: number;
       total_seconds: number;
     }>(
-      `SELECT e.episode_id,e.path,e.created_at,COUNT(s.shot_id) AS shot_count,COALESCE(SUM(${savedSeconds}),0) AS total_seconds FROM episodes e LEFT JOIN episode_shots s ON s.episode_id=e.episode_id WHERE e.computer_id=? AND substr(e.path,1,length(?))=? AND (? IS NULL OR e.created_at<? OR (e.created_at=? AND e.episode_id<?)) GROUP BY e.episode_id ORDER BY e.created_at DESC,e.episode_id DESC LIMIT ?`,
+      `SELECT e.episode_id,e.path,e.created_at,COUNT(s.shot_id) AS shot_count,COUNT(${pickedPath}) AS picked_count,COALESCE(SUM(${shotSeconds}),0) AS total_seconds FROM episodes e LEFT JOIN episode_shots s ON s.episode_id=e.episode_id WHERE e.computer_id=? AND substr(e.path,1,length(?))=? AND (? IS NULL OR e.created_at<? OR (e.created_at=? AND e.episode_id<?)) GROUP BY e.episode_id ORDER BY e.created_at DESC,e.episode_id DESC LIMIT ?`,
       library.computerId,
       prefix,
       prefix,
@@ -174,7 +190,15 @@ export function episodePage(
       episodeId: row.episode_id,
       name: nameOf(row.path),
       shotCount: row.shot_count,
+      pickedCount: row.picked_count,
       totalSeconds: row.total_seconds,
+      thumbnails: sql
+        .exec<{ path: string }>(
+          `SELECT path FROM (SELECT ${pickedPath} AS path,s.position FROM episode_shots s JOIN episodes e ON e.episode_id=s.episode_id WHERE s.episode_id=?) WHERE path IS NOT NULL ORDER BY position LIMIT 3`,
+          row.episode_id,
+        )
+        .toArray()
+        .map((thumbnail) => thumbnail.path),
     })),
     next:
       rows.length > episodePageSize && last
@@ -183,12 +207,27 @@ export function episodePage(
   };
 }
 
+/** What a shot shows: the first of these that applies. */
+function shotStatus(
+  takes: readonly Take[],
+  picked: boolean,
+): "making" | "picked" | "refused" | "failed" | "choose" | "empty" {
+  if (takes.some((take) => take.status === "making")) return "making";
+  if (picked) return "picked";
+  const latest = takes.at(-1)?.status;
+  if (latest === "refused" || latest === "failed") return latest;
+  return takes.some((take) => take.status === "ready") ? "choose" : "empty";
+}
+
 export function readEpisode(
   sql: SqlStorage,
   library: Library,
   episodeId: string,
 ) {
   const row = episodeRow(sql, library, episodeId);
+  const takes = new Map<string, Take[]>();
+  for (const take of episodeTakes(sql, episodeId))
+    takes.set(take.shotId, [...(takes.get(take.shotId) ?? []), take]);
   return {
     episodeId: row.episode_id,
     name: nameOf(row.path),
@@ -200,17 +239,29 @@ export function readEpisode(
         name: string;
         seconds: number;
         revision: number;
+        picked_request_id: string | null;
+        picked_path: string | null;
       }>(
-        `SELECT shot_id,name,revision,${savedSeconds} AS seconds FROM episode_shots WHERE episode_id=? ORDER BY position`,
+        `SELECT s.shot_id,s.name,s.revision,s.picked_request_id,${shotSeconds} AS seconds,${pickedPath} AS picked_path FROM episode_shots s JOIN episodes e ON e.episode_id=s.episode_id WHERE s.episode_id=? ORDER BY s.position`,
         episodeId,
       )
       .toArray()
-      .map((shot) => ({
-        shotId: shot.shot_id,
-        name: shot.name,
-        seconds: shot.seconds,
-        revision: shot.revision,
-      })),
+      .map((shot) => {
+        const own = takes.get(shot.shot_id) ?? [];
+        const picked =
+          shot.picked_request_id === null || shot.picked_path === null
+            ? null
+            : { takeId: shot.picked_request_id, path: shot.picked_path };
+        return {
+          shotId: shot.shot_id,
+          name: shot.name,
+          seconds: shot.seconds,
+          revision: shot.revision,
+          status: shotStatus(own, picked !== null),
+          takeCount: own.length,
+          picked,
+        };
+      }),
   };
 }
 
@@ -232,6 +283,139 @@ export function readShot(sql: SqlStorage, library: Library, shotId: string) {
     name: row.name,
     revision: row.revision,
   };
+}
+
+/** One shot with its pick and one page of its takes, newest first. */
+export function readShotTakes(
+  sql: SqlStorage,
+  library: Library,
+  shotId: string,
+  before: number | null,
+) {
+  const shot = readShot(sql, library, shotId);
+  const picked = sql
+    .exec<{ take_id: string }>(
+      `SELECT s.picked_request_id AS take_id FROM episode_shots s JOIN episodes e ON e.episode_id=s.episode_id WHERE s.shot_id=? AND ${pickedPath} IS NOT NULL`,
+      shotId,
+    )
+    .toArray()[0];
+  const page = takePage(sql, shotId, before);
+  return {
+    ...shot,
+    picked: picked?.take_id ?? null,
+    takes: page.takes.map((take) => ({
+      takeId: take.takeId,
+      number: take.number,
+      status: take.status,
+      createdAt: take.createdAt,
+      path: take.path,
+      message: take.message,
+    })),
+    next: page.next,
+  };
+}
+
+/** Where a shot sits, readable or not. */
+export function shotPlace(sql: SqlStorage, library: Library, shotId: string) {
+  const { name, position, episode_id } = shotRow(sql, library, shotId);
+  return {
+    name,
+    position,
+    episode: nameOf(episodeRow(sql, library, episode_id).path),
+  };
+}
+
+/**
+ * The shot a new take would be made from, refused unless it is still the one the
+ * caller read: its card described that one.
+ */
+export function shotToMake(
+  sql: SqlStorage,
+  library: Library,
+  shotId: string,
+  revision: number,
+) {
+  const shot = readShot(sql, library, shotId);
+  if (shot.revision !== revision)
+    throw new AppMethodRefusal(
+      "conflict",
+      "This shot changed. Read it again before making a take; a take already started is listed there.",
+    );
+  const { path } = episodeRow(sql, library, shot.episodeId);
+  return { ...shot, folder: path, episode: nameOf(path) };
+}
+
+/**
+ * Tie a window's job to the shot it makes a take of. A job already tied is being
+ * tried again. Call inside the transaction that remembers the job.
+ */
+export function rememberWindowTake(
+  sql: SqlStorage,
+  library: Library,
+  take: Readonly<{ shotId: string; revision: number }>,
+  job: Readonly<{ requestId: string; destination: string }>,
+): void {
+  const known = readTake(sql, job.requestId);
+  if (known?.shotId === take.shotId) {
+    restartTake(sql, job.requestId);
+    return;
+  }
+  const { folder } = shotToMake(sql, library, take.shotId, take.revision);
+  if (job.destination.slice(0, job.destination.lastIndexOf("/")) !== folder)
+    throw new AppMethodRefusal(
+      "invalid",
+      "A take is saved in its episode's collection. Nothing was started.",
+    );
+  addTake(sql, take.shotId, job.requestId);
+}
+
+const noTake = () =>
+  new AppMethodRefusal("not_found", "There is no such take of this shot.");
+
+/** Choose a shot's take, or none. */
+export function pickTake(
+  sql: SqlStorage,
+  library: Library,
+  shotId: string,
+  takeId: string | null,
+): void {
+  shotRow(sql, library, shotId);
+  if (takeId !== null) {
+    const take = readTake(sql, takeId);
+    if (take?.shotId !== shotId) throw noTake();
+    if (take.status !== "ready")
+      throw new AppMethodRefusal(
+        "invalid",
+        "That take has no clip to pick. Pick a finished take.",
+      );
+  }
+  sql.exec(
+    "UPDATE episode_shots SET picked_request_id=? WHERE shot_id=?",
+    takeId,
+    shotId,
+  );
+}
+
+/** Remove a take that came to nothing. A clip is deleted as a print instead. */
+export function forgetTake(
+  sql: SqlStorage,
+  library: Library,
+  takeId: string,
+): void {
+  const take = readTake(sql, takeId);
+  if (take === null) return;
+  shotRow(sql, library, take.shotId);
+  if (take.printed)
+    throw new AppMethodRefusal(
+      "invalid",
+      "This take has a clip. Delete the clip to remove it.",
+    );
+  if (take.status === "making")
+    throw new AppMethodRefusal(
+      "invalid",
+      "This take is still being made. Stop it first.",
+    );
+  removeTake(sql, takeId);
 }
 
 /** Add one shot at the end. The same id with the same content adds nothing. */

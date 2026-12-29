@@ -1,7 +1,9 @@
+import { mediaRequestIdSchema } from "@fungi.computer/agar/media-request-id";
 import { defineIdFamily } from "@fungi.computer/cairn/id";
 import { mediaVideoSelectionSchema } from "@fungi.computer/darkroom";
 import * as z from "zod";
 import { isRelativeFolder } from "../src/library-view.js";
+import { takePageSize } from "./takes.js";
 
 /** The most shots one episode holds, so its board stays one reply. */
 export const maxShots = 100;
@@ -100,7 +102,10 @@ export const episodePageSchema = z.strictObject({
         episodeId: episodeIdSchema,
         name: z.string().min(1),
         shotCount: z.number().int().nonnegative(),
+        pickedCount: z.number().int().nonnegative(),
         totalSeconds: z.number().int().nonnegative(),
+        /** Up to three picked clips, in shot order. */
+        thumbnails: z.array(absolutePath).max(3),
       }),
     )
     .max(episodePageSize),
@@ -123,6 +128,18 @@ export const episodeSchema = z.strictObject({
       name: z.string(),
       seconds: savedSeconds,
       revision: z.number().int().positive(),
+      status: z.enum([
+        "making",
+        "picked",
+        "refused",
+        "failed",
+        "choose",
+        "empty",
+      ]),
+      takeCount: z.number().int().nonnegative(),
+      picked: z
+        .strictObject({ takeId: mediaRequestIdSchema, path: absolutePath })
+        .nullable(),
     }),
   ),
 });
@@ -135,6 +152,61 @@ export const shotSchema = z.strictObject({
   position: z.number().int().nonnegative(),
   name: z.string(),
   revision: z.number().int().positive(),
+});
+
+export const getShotInputSchema = z.strictObject({
+  shotId: shotIdSchema,
+  before: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe("Pass next to read older takes."),
+});
+export const shotTakesSchema = z.strictObject({
+  ...shotSchema.shape,
+  picked: mediaRequestIdSchema.nullable(),
+  takes: z
+    .array(
+      z.strictObject({
+        takeId: mediaRequestIdSchema,
+        number: z.number().int().positive(),
+        status: z.enum([
+          "ready",
+          "making",
+          "refused",
+          "stopped",
+          "failed",
+          "unfinished",
+        ]),
+        createdAt: z.number().int().nonnegative(),
+        path: absolutePath.nullable(),
+        message: z.string().nullable(),
+      }),
+    )
+    .max(takePageSize),
+  next: z.number().int().positive().nullable(),
+});
+export const pickTakeInputSchema = z.strictObject({
+  shotId: shotIdSchema,
+  takeId: mediaRequestIdSchema.nullable(),
+});
+export const takeRequestSchema = z.strictObject({
+  shotId: shotIdSchema,
+  revision: z
+    .number()
+    .int()
+    .positive()
+    .describe("The shot's revision, as getShot returned it."),
+  // The approval card shows only the call's input, so the prompt rides in it.
+  prompt: z
+    .string()
+    .max(32_000)
+    .optional()
+    .describe(
+      "The shot's prompt, exactly as getShot returned it, so the person can read all of it before approving. Needed to make a take; leave it out to get an earlier take again by requestId.",
+    ),
+  requestId: mediaRequestIdSchema.optional(),
 });
 
 export const saveEpisodeInputSchema = z.strictObject({
