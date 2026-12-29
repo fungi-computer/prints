@@ -1,5 +1,30 @@
 # @fungi.computer/prints
 
+## 0.35.0
+
+### Minor Changes
+
+- Changes since 0.34.2:
+
+  - fix(prints,tourtois): keep typed shot edits on Escape and tidy phone headers
+  - fix(prints): make a second tap safe and let Escape leave a shot
+  - fix(prints): say why a shot has no clip and keep focus on the board
+  - feat(prints): show episodes as a board of shots
+  - fix(prints): show no price for a take that is already made
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.59.5
+  - @fungi.computer/caps@0.30.2
+  - @fungi.computer/computer-contract@0.7.18
+  - @fungi.computer/parakeet@0.35.4
+  - @fungi.computer/agar-browser@0.6.5
+  - @fungi.computer/darkroom@0.17.3
+
 ## 0.34.2
 
 ### Patch Changes

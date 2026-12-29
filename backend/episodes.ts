@@ -252,14 +252,23 @@ export function readEpisode(
           shot.picked_request_id === null || shot.picked_path === null
             ? null
             : { takeId: shot.picked_request_id, path: shot.picked_path };
+        const status = shotStatus(own, picked !== null);
         return {
           shotId: shot.shot_id,
           name: shot.name,
           seconds: shot.seconds,
           revision: shot.revision,
-          status: shotStatus(own, picked !== null),
+          status,
           takeCount: own.length,
           picked,
+          reason:
+            status === "refused" || status === "failed"
+              ? (own.at(-1)?.message ?? null)
+              : null,
+          poster:
+            picked?.path ??
+            own.filter((take) => take.status === "ready").at(-1)?.path ??
+            null,
         };
       }),
   };

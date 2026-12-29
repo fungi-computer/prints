@@ -46,6 +46,7 @@ import {
   type PromptStyle,
 } from "../src/prompt-styles.js";
 import { type PromptCharacter } from "../src/prompt-characters.js";
+import { episodeMethods, type EpisodeScenario } from "./episodes-fixture.js";
 import {
   mediaGeneration,
   type AppRoot,
@@ -139,6 +140,8 @@ export type Scenario =
   | "viewer-video"
   | "viewer-resumed";
 export type CaptureOptions = {
+  /** Answer the episode methods, from this starting point. */
+  episodes?: EpisodeScenario;
   /** Seed the library with music and speech prints and one uploaded file. */
   tracks?: boolean;
   /** With `tracks`, plain sound files added until the library holds this many. */
@@ -1270,9 +1273,11 @@ export function createPrintsFixture(
   };
   const isMemberMethod = (method: string): boolean =>
     Object.values<string>(memberMethods).includes(method);
+  const episodes = episodeMethods(opt.episodes ?? "seeded");
   register(appMethods, {
     call: (method, input) =>
-      isMemberMethod(method)
+      episodes(method, input) ??
+      (isMemberMethod(method)
         ? memberMethod(method, input)
         : (scenario === "library" || scenario === "viewer-images") &&
             [
@@ -1330,7 +1335,7 @@ export function createPrintsFixture(
                   encoding: "base64",
                   truncated: true,
                 })
-              : Promise.reject(new Error("No matching fixture output")),
+              : Promise.reject(new Error("No matching fixture output"))),
   });
   if (opt.computerSelected !== false) {
     register(computerList, {

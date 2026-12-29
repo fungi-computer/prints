@@ -34,6 +34,7 @@ function Workbench({
   wall,
   tracks,
   trackCount,
+  episodes,
   longInfo,
   characterVoices,
   pagingArrivals,
@@ -46,6 +47,7 @@ function Workbench({
   wall?: boolean;
   tracks?: boolean;
   trackCount?: number;
+  episodes?: CaptureOptions["episodes"];
   longInfo?: boolean;
   characterVoices?: boolean;
   pagingArrivals?: boolean;
@@ -104,6 +106,7 @@ function Workbench({
     if (imageCopies !== undefined) options.imageCopies = imageCopies;
     if (wall) options.wall = true;
     if (tracks) options.tracks = true;
+    if (episodes !== undefined) options.episodes = episodes;
     if (longInfo) options.longInfo = true;
     if (characterVoices) options.characterVoices = true;
     if (quoteUrl !== undefined) options.quoteUrl = quoteUrl;
@@ -249,6 +252,13 @@ export const MusicLong = () => (
 );
 export const MusicHuge = () => (
   <Workbench scenario="library" tracks trackCount={520} />
+);
+export const Episodes = () => <Workbench scenario="library" />;
+export const EpisodesEmpty = () => (
+  <Workbench scenario="library" episodes="empty" />
+);
+export const EpisodesOrderFails = () => (
+  <Workbench scenario="library" episodes="order-fails" />
 );
 /** Every sample photograph, for the README screenshots. */
 export const PhotoWall = () => (

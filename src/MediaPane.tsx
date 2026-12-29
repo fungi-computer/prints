@@ -185,6 +185,7 @@ import {
 import { PromptStyleSelect } from "./prompt-style-controls.js";
 
 import { DeferredPanel } from "./deferred-panel.js";
+import type { EpisodePlace } from "./episode-place.js";
 import type { GalleryShow, GallerySort } from "./media-gallery-query.js";
 import type { TileSize } from "./tile-size.js";
 import { messageNotice } from "@fungi.computer/agar/notices";
@@ -263,6 +264,10 @@ const LibraryFoldersDialog = lazy(async () => {
 const MusicView = lazy(async () => {
   const module = await import("./music-view.js");
   return { default: module.MusicView };
+});
+const EpisodesView = lazy(async () => {
+  const module = await import("./episodes-view.js");
+  return { default: module.EpisodesView };
 });
 const MusicPlayerBar = lazy(async () => {
   const module = await import("./music-player-bar.js");
@@ -1637,10 +1642,31 @@ export function MediaPane({
     entries: gallery.entries,
     canWrite,
   });
+  // Episodes is its own view beside the Library's sections, not a list of prints.
+  const [episodesOpen, setEpisodesOpen] = useState(false);
+  const [episodePlace, setEpisodePlace] = useState<EpisodePlace>({});
+  const [episodeCount, setEpisodeCount] = useState<string | null>(null);
+  useEffect(() => {
+    setEpisodePlace({});
+  }, [connection, folder.computerId, folder.destination]);
   const openSection = (next: LibrarySection) => {
     library.setSelecting(false);
     setInfoImage(null);
+    setEpisodesOpen(false);
     setSection(next);
+  };
+  const openEpisodes = () => {
+    library.setSelecting(false);
+    setInfoImage(null);
+    setSection("library");
+    setEpisodesOpen(true);
+  };
+  const episodes = episodesOpen && libraryVisible;
+  /** Up one level: a shot's board, or the board's list. */
+  const episodeBack = () => {
+    const { episode, shot } = episodePlace;
+    setEpisodePlace(shot ? { episode } : {});
+    return episode !== undefined;
   };
   useEffect(() => {
     if (folder.computerId === null || library.hidden.size === 0) return;
@@ -1687,22 +1713,49 @@ export function MediaPane({
     path.length > APP_NAVIGATION_CRUMBS_MAX
       ? [path[0], ...path.slice(1 - APP_NAVIGATION_CRUMBS_MAX)]
       : path;
+  const episodeCrumbs = [
+    episodePlace.episode ? { id: "episodes", label: "Episodes" } : null,
+    episodePlace.episode
+      ? { id: "episode", label: episodePlace.episode.name }
+      : null,
+    episodePlace.shot ? { id: "shot", label: episodePlace.shot.name } : null,
+  ].flatMap((crumb) =>
+    crumb
+      ? [{ ...crumb, label: crumb.label.slice(0, APP_NAVIGATION_LABEL_MAX) }]
+      : [],
+  );
   useHostNavigation(libraryVisible ? connection.app.window.navigation : null, {
-    canGoBack: library.history.canGoBack,
-    canGoForward: library.history.canGoForward,
+    canGoBack: episodesOpen
+      ? episodePlace.episode !== undefined
+      : library.history.canGoBack,
+    canGoForward: !episodesOpen && library.history.canGoForward,
     views: [
       { id: "library", label: "Library" },
       { id: "music", label: "Music" },
+      { id: "episodes", label: "Episodes" },
     ],
-    view: section,
+    view: episodesOpen ? "episodes" : section,
     onView: (id) => {
       if (id === "library" || id === "music") openSection(id);
+      else if (id === "episodes") {
+        // Choosing the open view again goes back to its list.
+        if (episodesOpen) setEpisodePlace({});
+        openEpisodes();
+      }
     },
-    crumbs: headerPath.map((crumb, index) => ({
-      id: `folder-${String(index)}`,
-      label: crumb.label.slice(0, APP_NAVIGATION_LABEL_MAX),
-    })),
+    crumbs: episodesOpen
+      ? episodeCrumbs
+      : headerPath.map((crumb, index) => ({
+          id: `folder-${String(index)}`,
+          label: crumb.label.slice(0, APP_NAVIGATION_LABEL_MAX),
+        })),
     onCrumb: (id) => {
+      if (episodesOpen) {
+        if (id === "episodes") setEpisodePlace({});
+        else if (id === "episode")
+          setEpisodePlace(({ episode }) => ({ episode }));
+        return;
+      }
       // All prints and Favorites are one level: their crumb leads nowhere.
       if (folder.view.kind !== "folder") return;
       const crumb = headerPath.find(
@@ -1714,15 +1767,17 @@ export function MediaPane({
           folder: crumb.id === "" ? undefined : crumb.id,
         });
     },
-    primary: [
-      {
-        id: "collections",
-        label: "Collections",
-        icon: "folder" as const,
-        hint: railVisible ? "Hide collections" : "Show collections",
-      },
-      ...(selectable && !music ? [{ id: "select", label: "Select" }] : []),
-    ],
+    primary: episodesOpen
+      ? []
+      : [
+          {
+            id: "collections",
+            label: "Collections",
+            icon: "folder" as const,
+            hint: railVisible ? "Hide collections" : "Show collections",
+          },
+          ...(selectable && !music ? [{ id: "select", label: "Select" }] : []),
+        ],
     onAction: (id) => {
       if (id === "select") library.setSelecting(!library.selecting);
       else if (id === "collections") {
@@ -1730,7 +1785,7 @@ export function MediaPane({
         else setFoldersOpen(true);
       }
     },
-    onBack: library.history.back,
+    onBack: episodesOpen ? episodeBack : library.history.back,
     onForward: library.history.forward,
   });
   const [progressNow, setProgressNow] = useState(Date.now);
@@ -2524,7 +2579,7 @@ export function MediaPane({
     onShow: setShow,
   });
   const galleryControlsShown =
-    !music && libraryVisible && !library.selecting && toolbarShown;
+    !music && !episodes && libraryVisible && !library.selecting && toolbarShown;
   const trackCount = gallery.entries.filter(
     (entry) => !library.hidden.has(entry.path),
   ).length;
@@ -2546,7 +2601,10 @@ export function MediaPane({
         : []),
       ...(activityItem === null ? [] : [activityItem]),
       ...(galleryControlsShown ? galleryControls.items : []),
-      ...(canBrowse
+      ...(episodes && episodeCount !== null
+        ? [{ kind: "text" as const, id: "prints", text: episodeCount }]
+        : []),
+      ...(canBrowse && !episodes
         ? [
             {
               kind: "text" as const,
@@ -2749,7 +2807,7 @@ export function MediaPane({
       data-computer-capability={canBrowse ? "connected" : "absent"}
       onPaste={(event) => {
         const pasted = Array.from(event.clipboardData.files);
-        if (pasted.length && canWrite) {
+        if (pasted.length && canWrite && !episodes) {
           event.preventDefault();
           void uploadFiles(
             pasted.map((file) => {
@@ -2765,7 +2823,18 @@ export function MediaPane({
       }}
     >
       <PrintsToaster />
+      {episodes ? (
+        <Suspense fallback={<Loader label="Loading episodes" />}>
+          <EpisodesView
+            host={{ app: connection.app, computerId: folder.computerId ?? "" }}
+            place={episodePlace}
+            onPlace={setEpisodePlace}
+            onCount={setEpisodeCount}
+          />
+        </Suspense>
+      ) : null}
       <div
+        hidden={episodes}
         className="prints-library"
         data-library={libraryVisible || undefined}
         data-rail-open={railOpen}
@@ -3209,7 +3278,7 @@ export function MediaPane({
           />
         </Suspense>
       ) : null}
-      {mediaSetupMissing && wallItems.length > 0 ? (
+      {mediaSetupMissing && wallItems.length > 0 && !episodes ? (
         <div className="prints-library-actions">
           <Button
             size="sm"
@@ -3240,7 +3309,7 @@ export function MediaPane({
             }}
           />
         </section>
-        {mediaSetupMissing ? null : (
+        {mediaSetupMissing || episodes ? null : (
           <GenerationComposer
             music={music}
             onLeaveMusic={() => {
