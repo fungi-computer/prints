@@ -1718,13 +1718,10 @@ export function MediaPane({
       {
         id: "collections",
         label: "Collections",
-        variant: "ghost" as const,
         icon: "folder" as const,
         hint: railVisible ? "Hide collections" : "Show collections",
       },
-      ...(selectable && !music
-        ? [{ id: "select", label: "Select", variant: "outline" as const }]
-        : []),
+      ...(selectable && !music ? [{ id: "select", label: "Select" }] : []),
     ],
     onAction: (id) => {
       if (id === "select") library.setSelecting(!library.selecting);
