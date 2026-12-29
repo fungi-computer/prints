@@ -1,0 +1,218 @@
+.prints-episodes {
+  container-type: inline-size;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.prints-episode-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 10px;
+  list-style: none;
+}
+.prints-episode-tile,
+.prints-shot-tile {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border-radius: 6px;
+  text-align: left;
+  cursor: pointer;
+}
+.prints-episode-tile:focus-visible,
+.prints-shot-tile:focus-visible {
+  outline: 2px solid var(--caps-focus-ring, var(--color-primary));
+  outline-offset: 2px;
+}
+.prints-episode-strip,
+.prints-shot-picture {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  border-radius: 6px;
+  background: var(--color-base-300);
+}
+.prints-episode-strip {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 2px;
+}
+.prints-shot-clip {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+.prints-shot-clip > video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+[data-new] > .prints-episode-strip,
+[data-new] > .prints-shot-picture {
+  display: grid;
+  place-items: center;
+  border: 1px dashed currentColor;
+  background: none;
+  opacity: 0.7;
+}
+.prints-episode-line,
+.prints-shot-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2px 8px;
+  min-height: 20px;
+  padding: 2px;
+  font-size: 13px;
+}
+.prints-shot-line {
+  font-size: 12px;
+}
+.prints-shot-name {
+  overflow: hidden;
+  padding: 5px 2px 0;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prints-episode-muted,
+.prints-shot-note {
+  opacity: 0.75;
+}
+.prints-shot-item {
+  position: relative;
+  min-width: 0;
+}
+/*
+ * A small chip in the picture's corner. The button around it keeps its full
+ * target, 44px on touch, without covering the picture with it.
+ */
+.prints-shot-menu {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  translate: 50% -50%;
+  isolation: isolate;
+  background: none;
+  color: #fff;
+}
+.prints-shot-menu::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  translate: -50% -50%;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 65%);
+}
+.prints-shot-chip {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 65%);
+  color: #fff;
+  font-size: 12px;
+}
+.prints-shot-chip[data-end] {
+  top: auto;
+  right: 6px;
+  bottom: 6px;
+  left: auto;
+}
+.prints-episode-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 0;
+  font-size: 13px;
+}
+/* Tall enough that the menu item's spot stays on the confirm, not on a tile. */
+.prints-episode-confirm {
+  align-content: flex-start;
+  justify-content: space-between;
+  min-height: 128px;
+}
+.prints-episode-confirm > span {
+  flex-basis: 100%;
+  text-align: right;
+}
+.prints-shot-picture[data-making] {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--color-info) 14%, var(--color-base-200));
+}
+.prints-shot-working {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-info);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .prints-shot-working {
+    animation: prints-shot-working 1.6s ease-in-out infinite alternate;
+  }
+}
+@keyframes prints-shot-working {
+  to {
+    opacity: 0.35;
+  }
+}
+.prints-shot-reason {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  padding: 0 2px;
+  font-size: 12px;
+  opacity: 0.75;
+}
+.prints-episode-new,
+.prints-shot-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.prints-shot-form {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 12px;
+}
+.prints-shot-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+.prints-shot-note {
+  margin: 0;
+  font-size: 12px;
+}
+.prints-shot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.prints-shot-actions > :last-child:not(:nth-child(2)) {
+  margin-left: auto;
+}
+@container (max-width: 560px) {
+  .prints-episode-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 6px;
+  }
+}

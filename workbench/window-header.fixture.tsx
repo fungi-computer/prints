@@ -7,9 +7,17 @@ import type {
   HostNavigation,
 } from "@fungi.computer/agar";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@fungi.computer/caps/components/dropdown-menu";
+import { IconButton } from "@fungi.computer/caps/components/icon-button";
+import {
   WindowActions,
   WindowHeader,
 } from "@fungi.computer/caps/components/window";
+import { Ellipsis } from "lucide-react";
 
 /**
  * A stand-in for the shell's window header in standalone stories: the Caps
@@ -56,18 +64,47 @@ export function useWorkbenchWindowHeader() {
     };
     function Header() {
       const current = useSyncExternalStore(subscribe, () => state);
+      // The shell keeps a phone window's bar to one row; so does this one.
+      const phone = useSyncExternalStore(
+        (listener) => {
+          const query = globalThis.matchMedia("(max-width: 640px)");
+          query.addEventListener("change", listener);
+          return () => {
+            query.removeEventListener("change", listener);
+          };
+        },
+        () => globalThis.matchMedia("(max-width: 640px)").matches,
+      );
       return (
         <WindowHeader
           title="Prints"
+          data-phone-compact={phone || undefined}
           subtitle={current.title}
           popover={document.body}
           actions={
-            <WindowActions
-              title="Prints"
-              floating
-              onToggleFloating={() => undefined}
-              onClose={() => undefined}
-            />
+            phone ? (
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger
+                  render={
+                    <IconButton
+                      icon={<Ellipsis />}
+                      aria-label="More for Prints"
+                    />
+                  }
+                />
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem>Tile</DropdownMenuItem>
+                  <DropdownMenuItem>Close</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <WindowActions
+                title="Prints"
+                floating
+                onToggleFloating={() => undefined}
+                onClose={() => undefined}
+              />
+            )
           }
           {...(current.crumbs === undefined ? {} : { crumbs: current.crumbs })}
           {...(current.primary === undefined
@@ -84,6 +121,10 @@ export function useWorkbenchWindowHeader() {
                     void back?.();
                   },
                 },
+              }
+            : {})}
+          {...(current.canGoForward || (current.canGoBack && !phone)
+            ? {
                 forward: {
                   label: "Forward in Prints",
                   disabled: !current.canGoForward,

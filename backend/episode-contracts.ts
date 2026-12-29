@@ -1,24 +1,17 @@
 import { mediaRequestIdSchema } from "@fungi.computer/agar/media-request-id";
-import { defineIdFamily } from "@fungi.computer/cairn/id";
 import { mediaVideoSelectionSchema } from "@fungi.computer/darkroom";
 import * as z from "zod";
+import { episodeIds } from "../src/episode-ids.js";
 import { isRelativeFolder } from "../src/library-view.js";
 import { takePageSize } from "./takes.js";
 
 /** The most shots one episode holds, so its board stays one reply. */
 export const maxShots = 100;
+export { episodeIds };
 /** The most new shots one saveEpisode call takes, inside the input cap. */
 const maxShotsPerSave = 40;
 export const episodePageSize = 50;
 
-export const episodeIds = defineIdFamily({
-  family: "prints-episode",
-  version: 1,
-  kinds: {
-    episode: { prefix: "episode" },
-    shot: { prefix: "shot" },
-  },
-});
 const episodeIdSchema = z.string().regex(/^episode_[a-z0-9]{21}$/);
 const shotIdSchema = z.string().regex(/^shot_[a-z0-9]{21}$/);
 const absolutePath = z.string().startsWith("/").min(2).max(4096);
@@ -140,6 +133,10 @@ export const episodeSchema = z.strictObject({
       picked: z
         .strictObject({ takeId: mediaRequestIdSchema, path: absolutePath })
         .nullable(),
+      /** Why the latest take has no clip, when that is what the shot shows. */
+      reason: z.string().nullable(),
+      /** The clip to picture: the pick, or else the newest finished take. */
+      poster: absolutePath.nullable(),
     }),
   ),
 });

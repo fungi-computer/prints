@@ -1836,3 +1836,7 @@ span.prints-reference-role {
     --caps-keycap-height: 2.75rem;
   }
 }
+
+.prints-library[hidden] {
+  display: none;
+}

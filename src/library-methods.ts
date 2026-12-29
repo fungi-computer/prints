@@ -95,7 +95,7 @@ const rejectedRequest = z.object({ reason: z.literal("invalid_argument") });
  * thrown failure that names the cause. Only a reply in the wrong shape is a
  * protocol error.
  */
-async function call<T>(
+export async function callPrints<T>(
   app: AppRoot,
   method: string,
   input: Record<string, WhistleJsonValue | undefined>,
@@ -150,7 +150,7 @@ export async function moveFiles(
   for (let at = 0; at < input.paths.length; at += pathsPerCall) {
     const batch = input.paths.slice(at, at + pathsPerCall);
     try {
-      const reply = await call(
+      const reply = await callPrints(
         app,
         "moveFiles",
         {
@@ -199,7 +199,7 @@ export async function deleteFiles(
   for (let at = 0; at < paths.length; at += pathsPerCall) {
     const batch = paths.slice(at, at + pathsPerCall);
     try {
-      const reply = await call(
+      const reply = await callPrints(
         app,
         "deleteFiles",
         { computerId, paths: batch },
@@ -224,7 +224,7 @@ export async function describeFiles(
   computerId: string | null,
 ): Promise<readonly FileDescription[]> {
   return (
-    await call(
+    await callPrints(
       app,
       "describeFiles",
       { paths: [...paths] },
@@ -254,7 +254,7 @@ export async function setFavorite(
   for (let at = 0; at < paths.length; at += pathsPerCall) {
     const batch = paths.slice(at, at + pathsPerCall);
     try {
-      await call(
+      await callPrints(
         app,
         "setFavorite",
         { paths: batch, favorite },
@@ -280,7 +280,7 @@ export function fetchFavorites(
   limit: number,
   computerId: string | null,
 ): Promise<z.output<typeof favoritesSchema>> {
-  return call(
+  return callPrints(
     app,
     "listFavorites",
     { after, limit },
@@ -296,7 +296,7 @@ export async function listCollections(
   computerId: string | null,
 ): Promise<readonly CollectionSummary[]> {
   return (
-    await call(
+    await callPrints(
       app,
       "listCollections",
       { folder },

@@ -895,6 +895,18 @@ async function describeTake(
   input: z.output<typeof takeRequestSchema>,
 ): Promise<AppPrecheckResult> {
   const { sql } = context.ctx.storage;
+  if (
+    input.requestId !== undefined &&
+    madeTake(sql, library.computerId, input.shotId, input.requestId) !== null
+  ) {
+    const made = shotPlace(sql, library, input.shotId);
+    return {
+      ...appApproval(
+        `Already made, no charge. Returns a take of shot ${String(made.position + 1)}, ${made.name}, in ${made.episode}.`,
+      ),
+      priceMilliunits: 0,
+    };
+  }
   // A take already captured runs as captured, whatever the shot says now.
   const captured =
     input.requestId === undefined
