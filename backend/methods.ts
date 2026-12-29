@@ -28,9 +28,12 @@ import {
 } from "./output-page.js";
 import {
   mediaAudioBindingInputSchema,
+  mediaBindingGenerationSchema,
+  mediaBindingQuoteSchema,
   mediaImageBindingInputSchema,
   mediaVideoBindingInputSchema,
 } from "@fungi.computer/darkroom/media-binding";
+import type { AppMethodCallContext } from "@fungi.computer/puffball/app-method-runtime";
 import { defaultMediaLibraryPath } from "../library-folder.js";
 import {
   favoritesPageSize,
@@ -192,7 +195,11 @@ export type PrintsMethodContext = Readonly<{
   }>;
   env: Readonly<{
     MEDIA: Readonly<{
-      models(input: Record<string, never>): Promise<WhistleJsonValue>;
+      models(
+        input: Readonly<{
+          quote?: z.output<typeof mediaBindingGenerationSchema>;
+        }>,
+      ): Promise<WhistleJsonValue>;
       assemble(
         input: z.output<typeof mediaAssemblyBindingInputSchema>,
       ): Promise<WhistleJsonValue>;
@@ -385,6 +392,180 @@ export function composeGeneration<
   };
 }
 
+/** One sound's settings: a speech model takes its one character's voice. */
+function composeSound(
+  sql: SqlStorage,
+  input: z.output<typeof generateSoundInputSchema>,
+) {
+  const { characters: names, ...soundInput } = input;
+  const audio = getMediaModel(soundInput.settings.model)?.audio;
+  if (audio?.mode === "music" && (names?.length ?? 0) > 0)
+    throw new MediaSettingsError(
+      "invalid_settings",
+      "Characters apply to speech; choose a speech model.",
+    );
+  const speech =
+    audio?.mode === "speech"
+      ? planSpeech({
+          prompt: soundInput.settings.prompt,
+          names,
+          saved: listPromptCharacters(sql),
+        })
+      : null;
+  if (speech?.kind === "refused")
+    throw new MediaSettingsError("invalid_settings", speech.message);
+  return {
+    soundInput,
+    settings:
+      speech === null
+        ? soundInput.settings
+        : {
+            ...soundInput.settings,
+            prompt: speech.prompt,
+            voice: speech.voice?.voice ?? soundInput.settings.voice,
+          },
+    characters: speech?.characters.map(({ name }) => name) ?? [],
+  };
+}
+
+/** Each dialogue line with the voice its saved character was assigned. */
+function voicedLines(
+  sql: SqlStorage,
+  lines: z.output<typeof speakDialogueInputSchema>["lines"],
+) {
+  const saved = listPromptCharacters(sql);
+  return lines.map((line) => {
+    const speech = planSpeech({
+      prompt: line.text,
+      names: [line.character],
+      saved,
+    });
+    if (speech.kind === "refused")
+      throw new MediaSettingsError("invalid_settings", speech.message);
+    if (!speech.voice)
+      throw new MediaSettingsError(
+        "invalid_settings",
+        `Assign a voice to ${line.character} before speaking dialogue.`,
+      );
+    return {
+      character: speech.voice.name,
+      text: speech.prompt,
+      voice: speech.voice.voice,
+      voiceLabel: speech.voice.voiceLabel,
+    };
+  });
+}
+
+/** A quote saves nothing, so its identity and folder are placeholders. */
+const quoteIdentity = {
+  requestId: `media_request_${"0".repeat(21)}`,
+  libraryPath: defaultMediaLibraryPath,
+};
+
+/** The input of any generation write, which its price is read from. */
+type GenerationInput =
+  | z.output<typeof speakDialogueInputSchema>
+  | z.output<typeof generateSoundInputSchema>
+  | z.output<typeof generateVideoInputSchema>
+  | z.output<typeof generateImageInputSchema>;
+
+/** The Media commands one generation write would send, composed as it does. */
+function quotedCommands(
+  sql: SqlStorage,
+  computerId: string,
+  input: GenerationInput,
+): z.output<typeof mediaBindingGenerationSchema>[] {
+  if ("lines" in input)
+    return voicedLines(sql, input.lines).map((line) =>
+      mediaAudioBindingInputSchema.parse({
+        kind: "audio",
+        ...quoteIdentity,
+        settings: {
+          model: input.model,
+          prompt: line.text,
+          voice: line.voice,
+        },
+      }),
+    );
+  const kind = getMediaModel(input.settings.model)?.kind;
+  if (kind === "audio") {
+    const { settings } = composeSound(
+      sql,
+      generateSoundInputSchema.parse(input),
+    );
+    return [
+      mediaAudioBindingInputSchema.parse({
+        kind,
+        ...quoteIdentity,
+        settings,
+      }),
+    ];
+  }
+  const { style, characters, settings } =
+    kind === "video"
+      ? generateVideoInputSchema.parse(input)
+      : generateImageInputSchema.parse(input);
+  const composed = composeGeneration(
+    sql,
+    computerId,
+    { style, characters },
+    settings,
+  );
+  return [
+    mediaBindingGenerationSchema.parse({
+      kind,
+      ...quoteIdentity,
+      settings: composed.settings,
+    }),
+  ];
+}
+
+/** What one generation write would cost, or null when nothing can say. */
+async function quoteGeneration(
+  input: GenerationInput,
+  context: PrintsMethodContext,
+  computerId: string,
+): Promise<number | null> {
+  let commands: z.output<typeof mediaBindingGenerationSchema>[];
+  try {
+    commands = quotedCommands(context.ctx.storage.sql, computerId, input);
+  } catch (cause) {
+    // The write states what is wrong with its own settings.
+    if (cause instanceof MediaSettingsError || cause instanceof z.ZodError)
+      return null;
+    throw cause;
+  }
+  const quotes = await Promise.all(
+    commands.map(async (quote) =>
+      mediaBindingQuoteSchema.safeParse(
+        await bindingCall(() => context.env.MEDIA.models({ quote })),
+      ),
+    ),
+  );
+  let total = 0;
+  for (const quote of quotes) {
+    if (!quote.success) return null;
+    total += quote.data.costMilliunits;
+  }
+  return total;
+}
+
+/**
+ * A precheck's answer with what the write will cost, which the host reads to
+ * decide whether it may run without a card. Nothing is saved or spent, and a
+ * price nothing can state is left out.
+ */
+async function priced(
+  answer: AppPrecheckResult,
+  input: GenerationInput,
+  context: PrintsMethodContext,
+  computerId: string | null,
+): Promise<AppPrecheckResult> {
+  if (!answer.ok || computerId === null) return answer;
+  const price = await quoteGeneration(input, context, computerId);
+  return price === null ? answer : { ...answer, priceMilliunits: price };
+}
+
 /** The request as the caller typed it: named characters read as mentions. */
 function typedOf(
   settings: Readonly<{
@@ -475,8 +656,9 @@ const catalogFacts = z
   .max(128);
 
 /**
- * The chosen model's name and usual price. The catalogue prices one example at
- * the model's default settings, so it is worded as that and never as a charge.
+ * The chosen model's name, and its usual price where the person's own provider
+ * bills. The catalogue prices one example at the model's default settings, so
+ * it is never said where the Team is charged: the host states the exact quote.
  * A host that cannot list its models leaves both out.
  */
 async function modelFacts(context: PrintsMethodContext, modelId: string) {
@@ -488,15 +670,15 @@ async function modelFacts(context: PrintsMethodContext, modelId: string) {
     : undefined;
   const estimate = chosen?.priceEstimate;
   const price =
-    estimate === undefined ? null : formatPrintCost(estimate.costMilliunits);
+    estimate === undefined || estimate.basis === "team-price"
+      ? null
+      : formatPrintCost(estimate.costMilliunits);
   return {
     model: chosen?.label,
     price:
       price === null
         ? undefined
-        : estimate?.basis === "team-price"
-          ? `About ${price} of Team credit at usual settings`
-          : `About ${price} from your provider at usual settings`,
+        : `About ${price} from your provider at usual settings`,
   };
 }
 
@@ -516,8 +698,8 @@ async function describeMaking(
   ]);
 }
 
-/** A hidden read that only puts a generation's words on its approval card. */
-const describesMaking = <I extends z.ZodType>(
+/** A hidden read that words a generation's approval card and prices it. */
+const describesMaking = <I extends z.ZodType<GenerationInput>>(
   input: I,
   words: (
     input: z.output<I>,
@@ -525,13 +707,25 @@ const describesMaking = <I extends z.ZodType>(
   ) => Promise<AppPrecheckResult>,
 ) =>
   defineAppMethod({
-    description: "Say what this will make, before anyone is asked.",
+    description: "Say what this will make and cost, before anyone is asked.",
     effect: "read",
     hidden: true,
     requires: ["media.generation"],
     input,
     output: appPrecheckResultSchema,
-    handler: words,
+    handler: async (
+      input: z.output<I>,
+      context: PrintsMethodContext,
+      caller: AppMethodCallContext,
+    ) => {
+      const [answer, costed] = await Promise.all([
+        words(input, context),
+        priced({ ok: true }, input, context, caller.computerId),
+      ]);
+      return answer.ok && costed.ok && costed.priceMilliunits !== undefined
+        ? { ...answer, priceMilliunits: costed.priceMilliunits }
+        : answer;
+    },
   });
 
 export const appBackend = defineAppBackend<PrintsMethodContext>({
@@ -1290,10 +1484,21 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
         };
       },
     }),
+    checkDialogue: defineAppMethod({
+      description: "Price this dialogue, before anyone is asked.",
+      effect: "read",
+      hidden: true,
+      requires: ["media.generation"],
+      input: speakDialogueInputSchema,
+      output: appPrecheckResultSchema,
+      handler: (input, context, caller) =>
+        priced({ ok: true }, input, context, caller.computerId),
+    }),
     speakDialogue: defineAppMethod({
       description:
         "Speak up to 40 lines using each saved character's assigned AI voice. Only text is spoken. Samples and lines use Team credit. Retries reuse captured voices and paid child operations. Returns actual line timings and duration; gapMs defaults to 250. Agents and Workflows omit requestId: the host keys the call. If a refusal names one, pass exactly that.",
       effect: "write",
+      precheck: "checkDialogue",
       label: "Speak dialogue",
       pending: true,
       requires: ["media.generation", "computer.readFile", "computer.writeFile"],
@@ -1349,31 +1554,13 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
             requestId,
             JSON.stringify({ ...input, requestId }),
             () => {
-              const saved = listPromptCharacters(context.ctx.storage.sql);
-              const lines = input.lines.map((line, index) => {
-                const speech = planSpeech({
-                  prompt: line.text,
-                  names: [line.character],
-                  saved,
-                });
-                if (speech.kind === "refused")
-                  throw new MediaSettingsError(
-                    "invalid_settings",
-                    speech.message,
-                  );
-                if (!speech.voice)
-                  throw new MediaSettingsError(
-                    "invalid_settings",
-                    `Assign a voice to ${line.character} before speaking dialogue.`,
-                  );
-                return {
-                  character: speech.voice.name,
-                  text: speech.prompt,
-                  voice: speech.voice.voice,
-                  voiceLabel: speech.voice.voiceLabel,
-                  requestId: childIds[index],
-                };
-              });
+              const lines = voicedLines(
+                context.ctx.storage.sql,
+                input.lines,
+              ).map((line, index) => ({
+                ...line,
+                requestId: childIds[index],
+              }));
               return {
                 command: dialogueCommandSchema.parse({
                   kind: "dialogue",
@@ -1722,34 +1909,10 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
               generateSoundInputSchema.parse({ ...input, requestId }),
             ),
             () => {
-              const { characters: characterNames, ...soundInput } = input;
-              const audio = getMediaModel(soundInput.settings.model)?.audio;
-              if (audio?.mode === "music" && (characterNames?.length ?? 0) > 0)
-                throw new MediaSettingsError(
-                  "invalid_settings",
-                  "Characters apply to speech; choose a speech model.",
-                );
-              const speech =
-                audio?.mode === "speech"
-                  ? planSpeech({
-                      prompt: soundInput.settings.prompt,
-                      names: characterNames,
-                      saved: listPromptCharacters(context.ctx.storage.sql),
-                    })
-                  : null;
-              if (speech?.kind === "refused")
-                throw new MediaSettingsError(
-                  "invalid_settings",
-                  speech.message,
-                );
-              const settings =
-                speech === null
-                  ? soundInput.settings
-                  : {
-                      ...soundInput.settings,
-                      prompt: speech.prompt,
-                      voice: speech.voice?.voice ?? soundInput.settings.voice,
-                    };
+              const { soundInput, settings, characters } = composeSound(
+                context.ctx.storage.sql,
+                input,
+              );
               const command = mediaAudioBindingInputSchema.parse({
                 kind: "audio",
                 ...generateSoundCommandSchema.parse({
@@ -1763,10 +1926,7 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
               });
 
               validateMediaGenerationSelection(command.settings);
-              return {
-                command,
-                characters: speech?.characters.map(({ name }) => name) ?? [],
-              };
+              return { command, characters };
             },
           );
         } catch (cause) {
