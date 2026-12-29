@@ -360,6 +360,13 @@ export function useGalleryMedia(
     if (file) urlByFile.current.delete(file);
     fileByUrl.current.delete(url);
   }, []);
+  const urlFor = useCallback((file: File) => {
+    const url = urlByFile.current.get(file) ?? URL.createObjectURL(file);
+    urlByFile.current.set(file, url);
+    fileByUrl.current.set(url, file);
+    ownedUrls.current.add(url);
+    return url;
+  }, []);
   useEffect(() => {
     let active = true;
     const published = new Set<string>();
@@ -378,20 +385,28 @@ export function useGalleryMedia(
           },
         ),
       )
-      .map((source) => {
-        const url =
-          urlByFile.current.get(source.file) ??
-          URL.createObjectURL(source.file);
-        urlByFile.current.set(source.file, url);
-        fileByUrl.current.set(url, source.file);
-        ownedUrls.current.add(url);
-        return { source, file: source.file, url };
-      });
+      .map((source) => ({
+        source,
+        file: source.file,
+        url: urlFor(source.file),
+      }));
     selected.forEach(({ source }, index) => {
       const previous = lastImages.current.get(sourceKey(source));
       if (previous && sameSource(previous.source, source))
         decoded.set(index, previous);
     });
+    // A URL chosen or kept above can be revoked before its image is published:
+    // the pictures it displaces retire in the same commit that starts this run.
+    const ready = () =>
+      selected.flatMap((_, position) => {
+        const image = decoded.get(position);
+        if (!image) return [];
+        if (ownedUrls.current.has(image.url)) return [image];
+        const renewed = { ...image, url: urlFor(image.file) };
+        decoded.set(position, renewed);
+        published.add(renewed.url);
+        return [renewed];
+      });
     let pending = selected.length;
     setFailed(galleryReadFailures);
     setLoading(pending > 0);
@@ -415,12 +430,7 @@ export function useGalleryMedia(
           if (!active) return;
           decoded.set(index, { ...size, file, url, source });
           published.add(url);
-          setImages(
-            selected.flatMap((_, position) => {
-              const image = decoded.get(position);
-              return image ? [image] : [];
-            }),
-          );
+          setImages(ready());
           setGallerySlots((slots) =>
             slots.map((slot) =>
               slot.previewFile === file
@@ -453,12 +463,7 @@ export function useGalleryMedia(
           pending -= 1;
           if (active && pending === 0) {
             setLoading(false);
-            setImages(
-              selected.flatMap((_, position) => {
-                const image = decoded.get(position);
-                return image ? [image] : [];
-              }),
-            );
+            setImages(ready());
           }
         });
     });
@@ -468,7 +473,7 @@ export function useGalleryMedia(
         if (!published.has(url) && !displayedUrls.current.has(url))
           revokeUrl(url);
     };
-  }, [galleryFiles, galleryReadFailures, revokeUrl]);
+  }, [galleryFiles, galleryReadFailures, revokeUrl, urlFor]);
   // Partial updates retain their displayed URLs; only displaced images retire.
   useEffect(() => {
     const next = new Set(images.map((image) => image.url));

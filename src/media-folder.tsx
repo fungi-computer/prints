@@ -30,10 +30,19 @@ export type LibraryView =
   | Readonly<{ kind: "folder"; folder: RelativeFolder | undefined }>
   | Readonly<{ kind: "all" }>
   | Readonly<{ kind: "favorites" }>;
-const libraryRoot: LibraryView = { kind: "folder", folder: undefined };
+/** The two title-bar views that list prints; each keeps its own open folder. */
+export type LibrarySection = "library" | "music";
+export type LibraryViews = Readonly<Record<LibrarySection, LibraryView>>;
+const openingViews = {
+  library: { kind: "folder", folder: undefined },
+  music: { kind: "all" },
+} satisfies LibraryViews;
 
 /** Query owns the stored choice; a mutation validates before changing it. */
-export function useMediaFolder(app: AppRoot | null) {
+export function useMediaFolder(
+  app: AppRoot | null,
+  section: LibrarySection = "library",
+) {
   const computerId = useComputerId(app);
   const currentApp = useRef(app);
   currentApp.current = app;
@@ -50,11 +59,18 @@ export function useMediaFolder(app: AppRoot | null) {
   const viewScope = `${computerId ?? ""}:${query.data?.path ?? ""}`;
   const [viewState, setViewState] = useState<{
     scope: string;
-    view: LibraryView;
-  }>({ scope: viewScope, view: libraryRoot });
-  const view = viewState.scope === viewScope ? viewState.view : libraryRoot;
-  const setView = (next: LibraryView) => {
-    setViewState({ scope: viewScope, view: next });
+    views: LibraryViews;
+  }>({ scope: viewScope, views: openingViews });
+  const views = viewState.scope === viewScope ? viewState.views : openingViews;
+  const view = views[section];
+  const setView = (next: LibraryView, target: LibrarySection = section) => {
+    setViewState((current) => ({
+      scope: viewScope,
+      views: {
+        ...(current.scope === viewScope ? current.views : openingViews),
+        [target]: next,
+      },
+    }));
   };
   const [editor, setEditor] = useState<{
     app: AppRoot | null;
@@ -157,6 +173,7 @@ export function useMediaFolder(app: AppRoot | null) {
         : { kind: view.kind, path: destination };
   return {
     view,
+    views,
     setView,
     /** The destination itself, whatever folder is open. */
     destination,

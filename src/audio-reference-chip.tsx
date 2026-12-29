@@ -1,8 +1,8 @@
 import { Pause, Play, X } from "lucide-react";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
-import { notifyPlaybackFailure } from "./audio-media.js";
-import { useAudioPlayback } from "./audio-playback.js";
-import { formatDuration } from "./audio-waveform.js";
+import { reportClipFailure } from "./audio-media.js";
+import { useAudioPlayback } from "@fungi.computer/caps/lib/audio-playback";
+import { formatDuration } from "@fungi.computer/caps/lib/audio-waveform";
 
 /**
  * An audio reference in the attachment tray. It is the image reference's
@@ -22,7 +22,7 @@ export function AudioReferenceChip({
   durationSeconds: number;
   onRemove: () => void;
 }): React.JSX.Element {
-  const playback = useAudioPlayback(url, notifyPlaybackFailure);
+  const playback = useAudioPlayback(url, reportClipFailure);
   return (
     <div className="prints-reference-tile" data-audio-reference title={name}>
       <IconButton

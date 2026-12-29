@@ -1,0 +1,97 @@
+/* The Music view: 32px track rows. The player bar and waveform are Caps'. */
+.prints-tracks {
+  container-type: inline-size;
+  margin: 0;
+  padding: var(--spacing-xs);
+  list-style: none;
+}
+.prints-track {
+  display: grid;
+  grid-template-columns:
+    1.5rem minmax(5rem, 1.4fr) minmax(0, 1fr) minmax(4rem, 1.4fr)
+    2.5rem 4.5rem 1.5rem 1.5rem;
+  gap: var(--spacing-sm);
+  align-items: center;
+  height: 2rem;
+  padding: 0 var(--spacing-xs);
+  border-radius: var(--radius-field);
+  font-size: var(--text-xs);
+  /* A long list is many thousands of elements; skip the ones off screen. */
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 2rem;
+}
+.prints-track:hover {
+  background: var(--color-base-200);
+}
+.prints-track[data-loaded] {
+  background: var(--color-base-300);
+}
+.prints-track-title,
+.prints-track-words,
+.prints-track-day,
+.prints-track-state {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prints-track-title {
+  font-weight: 600;
+}
+.prints-track-words,
+.prints-track-day,
+.prints-track-length,
+.prints-track-state {
+  color: var(--stipe-fg-muted);
+}
+.prints-track-length {
+  font-variant-numeric: tabular-nums;
+}
+.prints-track-wave {
+  height: 1.25rem;
+  overflow: hidden;
+}
+.prints-track-wave .caps-waveform {
+  gap: 1px;
+  min-height: 0;
+}
+.prints-track-wave .caps-waveform-bar {
+  min-width: 0;
+}
+.prints-track[data-unfinished] {
+  grid-template-columns: 1.5rem minmax(5rem, 1fr) minmax(0, 1.6fr) auto;
+}
+.prints-track-state[data-failed] {
+  color: var(--color-error);
+}
+.prints-track-actions {
+  display: flex;
+  gap: var(--spacing-xs);
+}
+.prints-tracks-loading {
+  display: flex;
+  justify-content: center;
+  padding: var(--spacing-lg);
+}
+
+@container (max-width: 35rem) {
+  .prints-track:not([data-unfinished]) {
+    grid-template-columns:
+      1.5rem minmax(0, 1.4fr) minmax(0, 1fr)
+      2.5rem 1.5rem 1.5rem;
+    gap: var(--spacing-xs);
+  }
+  .prints-track-words,
+  .prints-track-day {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .prints-track {
+    height: 2.75rem;
+  }
+  /* The row's menu trigger keeps its own box; its hit area does the reaching. */
+  .prints-track .caps-dropdown-trigger.caps-icon-button {
+    min-width: 0;
+    min-height: 0;
+  }
+}

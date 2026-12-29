@@ -46,6 +46,8 @@ const describedSchema = z.object({
       modelLabel: z.string().nullable(),
       durationSeconds: z.number().nullable(),
       audioMode: z.enum(["voice", "music"]).nullable(),
+      prompt: z.string().nullable(),
+      createdAt: z.number().int().nonnegative().nullable(),
       favorite: z.boolean(),
     }),
   ),

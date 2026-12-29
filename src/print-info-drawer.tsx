@@ -57,7 +57,7 @@ import { modelName } from "./model-name.js";
 import type { GalleryImage } from "./media-gallery.js";
 import { mediaKindLabel } from "./local-images.js";
 import { isAudioPath } from "./audio-media.js";
-import { formatDuration } from "./audio-waveform.js";
+import { formatDuration } from "@fungi.computer/caps/lib/audio-waveform";
 import { formatPrintCost } from "./print-cost.js";
 import { PrintShareRows } from "./print-share.js";
 import { mediaShare } from "@fungi.computer/agar/media";

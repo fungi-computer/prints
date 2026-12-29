@@ -19,6 +19,19 @@ import { formatMoney } from "@fungi.computer/caps/lib/format-money";
 import { formatPrintCost } from "../src/print-cost.js";
 import { mediaCatalogModelSchema } from "@fungi.computer/darkroom/app-media-contracts";
 import { recentOutputsGill } from "./gills.js";
+import { derivedSuffix } from "./derived-id.js";
+import { episodeMethods } from "./episode-methods.js";
+import {
+  episodeClaiming,
+  followEpisodeMoves,
+  renamesUnmadeEpisode,
+} from "./episodes.js";
+import type { MovedPath } from "./moved-paths.js";
+import {
+  libraryOf,
+  missingLibrary,
+  selectedLibrary,
+} from "./library-selection.js";
 import { memberBackendMethods } from "./member-methods.js";
 import {
   outputAtPathInputSchema,
@@ -48,7 +61,6 @@ import {
 } from "@fungi.computer/agar/backend-definition";
 import type { WhistleJsonValue } from "@fungi.computer/whistle";
 import * as z from "zod";
-import * as Schema from "effect/Schema";
 import { Base64 } from "effect/encoding";
 import {
   MediaSettingsError,
@@ -61,7 +73,6 @@ import {
   mediaRequestIds,
   mediaRequestIdSchema,
 } from "@fungi.computer/agar/media-request-id";
-import { mediaLibraryPathSchema } from "@fungi.computer/agar/media-library";
 import {
   defineAppBackend,
   defineAppMethod,
@@ -99,10 +110,10 @@ import {
   printReferences,
   printStopped,
   printTyped,
+  typedPrompt,
   forgetRemovedPaths,
   rewriteMovedPaths,
   setFavorites,
-  type MovedPath,
   type TypedInput,
 } from "./print-records.js";
 import {
@@ -166,14 +177,7 @@ async function requestIdForCaller(
     | "combineAudio",
   key: string,
 ): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(JSON.stringify(["prints", method, key])),
-  );
-  const hex = Array.from(new Uint8Array(digest), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
-  const suffix = BigInt(`0x${hex}`).toString(36).padStart(21, "0").slice(0, 21);
+  const suffix = await derivedSuffix(["prints", method, key]);
   return mediaRequestIdSchema.parse(`media_request_${suffix}`);
 }
 
@@ -580,28 +584,6 @@ function typedOf(
   };
 }
 
-function selectedLibrary(
-  context: PrintsMethodContext,
-  computerId: string,
-): string | null {
-  const folder = context.ctx.storage.sql
-    .exec<{ path: string }>(
-      "SELECT path FROM media_library_folders WHERE computer_id=?",
-      computerId,
-    )
-    .toArray()[0];
-  if (!folder) return null;
-  const decoded = Schema.decodeUnknownOption(mediaLibraryPathSchema)(
-    folder.path,
-  );
-  return decoded._tag === "Some" ? decoded.value : null;
-}
-const missingLibrary = () =>
-  methodRefusalSchema.parse({
-    error: "library_unavailable",
-    message: "Choose a Prints library folder on the selected Computer.",
-  });
-
 const pathArgument = path.describe(
   "An absolute path inside the library folder, as listOutputs returns it.",
 );
@@ -620,18 +602,6 @@ const listingReply = z.object({
   nextOffset: z.number().int().nonnegative().nullable(),
 });
 const notInLibrary = () => refusal("invalid_path");
-
-/** The folder's absolute path and the library's, or the refusal to return. */
-function libraryOf(
-  context: PrintsMethodContext,
-  caller: Readonly<{ computerId: string | null }>,
-) {
-  if (caller.computerId === null)
-    throw new AppMethodRefusal("invalid", noComputerSelectedMessage);
-  const selected = selectedLibrary(context, caller.computerId);
-  if (selected === null) return missingLibrary();
-  return { computerId: caller.computerId, selected };
-}
 
 /** What one Computer move said, as the single failure a caller can act on. */
 function moveFailure(reply: WhistleJsonValue): (typeof moveRefusals)[number] {
@@ -728,11 +698,18 @@ const describesMaking = <I extends z.ZodType<GenerationInput>>(
     },
   });
 
+const placeTaken = (episode: string) =>
+  new AppMethodRefusal(
+    "conflict",
+    `The episode ${episode} already uses that place. Nothing was moved. Rename or delete that episode first.`,
+  );
+
 export const appBackend = defineAppBackend<PrintsMethodContext>({
   app: "prints",
   gills: [recentOutputsGill],
   methods: {
     ...memberBackendMethods,
+    ...episodeMethods,
     listModels: defineAppMethod({
       description:
         "List image, video and audio models available through this App's admitted Media access. A model with transform metadata edits one source image (remove background, upscale) and is not a generator; do not use it with generateImage.",
@@ -1009,11 +986,21 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
         if (input.name !== undefined && sources.length !== 1)
           return refusal("invalid");
         const target = joinFolder(library.selected, input.folder);
+        const moves = sources.map((from) => ({
+          from,
+          to: `${target}/${input.name ?? from.slice(from.lastIndexOf("/") + 1)}`,
+        }));
+        const claimed = episodeClaiming(
+          context.ctx.storage.sql,
+          library.computerId,
+          moves,
+        );
+        if (claimed !== null) throw placeTaken(claimed);
         const moved: MovedPath[] = [];
+        const unmade: MovedPath[] = [];
         const failed: { path: string; error: (typeof moveRefusals)[number] }[] =
           [];
-        for (const from of sources) {
-          const to = `${target}/${input.name ?? from.slice(from.lastIndexOf("/") + 1)}`;
+        for (const { from, to } of moves) {
           const reply = await bindingCall(() =>
             context.env.COMPUTER.move({
               from,
@@ -1024,18 +1011,28 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
           const done = movedReply.safeParse(reply);
           if (done.success && done.data.from === from && done.data.to === to)
             moved.push({ from, to });
+          else if (
+            moveFailure(reply) === "not_found" &&
+            renamesUnmadeEpisode(context.ctx.storage.sql, library.computerId, {
+              from,
+              to,
+            })
+          )
+            unmade.push({ from, to });
           else failed.push({ path: from, error: moveFailure(reply) });
         }
         // The index follows what the Computer actually moved, in one commit.
-        if (moved.length > 0)
-          context.ctx.storage.transactionSync(() => {
-            rewriteMovedPaths(
-              context.ctx.storage.sql,
-              library.computerId,
-              moved,
-            );
-          });
-        return { moved, failed };
+        // A folder never made has no files to follow: only the episode moves.
+        context.ctx.storage.transactionSync(() => {
+          const { sql } = context.ctx.storage;
+          // An unmade rename is all its batch moved. A save that took the name
+          // while the Computer was asked leaves it nowhere to go.
+          const taken = episodeClaiming(sql, library.computerId, unmade);
+          if (taken !== null) throw placeTaken(taken);
+          rewriteMovedPaths(sql, library.computerId, moved);
+          followEpisodeMoves(sql, library.computerId, unmade);
+        });
+        return { moved: [...moved, ...unmade], failed };
       },
     }),
     deleteFiles: defineAppMethod({
@@ -1105,7 +1102,7 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
     }),
     describeFiles: defineAppMethod({
       description:
-        "Describe up to 24 files in the selected library on the admitted Computer in one call: for each path, whether Prints recorded it (kind image, video or audio, model, modelLabel, and a video or music track's durationSeconds, all null for a file Prints did not make) and whether the Team favorited it.",
+        "Describe up to 24 files in the selected library on the admitted Computer in one call: for each path, whether Prints recorded it (kind image, video or audio, model, modelLabel, a video or music track's durationSeconds, the prompt as typed and createdAt, all null for a file Prints did not make) and whether the Team favorited it.",
       effect: "read",
       requires: ["computer.list"],
       input: z.strictObject({
@@ -1122,6 +1119,8 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
                 modelLabel: z.string().min(1).max(256).nullable(),
                 durationSeconds: z.number().nonnegative().nullable(),
                 audioMode: z.enum(["voice", "music"]).nullable(),
+                prompt: z.string().nullable(),
+                createdAt: z.number().int().nonnegative().nullable(),
                 favorite: z.boolean(),
               }),
             )
@@ -1173,6 +1172,12 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
                   : (labels.get(indexed.print.model) ?? indexed.print.model),
               durationSeconds: indexed?.print.durationSeconds ?? null,
               audioMode,
+              prompt:
+                indexed === null
+                  ? null
+                  : (typedPrompt(sql, indexed.print.printId) ??
+                    indexed.print.prompt),
+              createdAt: indexed?.print.createdAt ?? null,
               favorite: favorites.has(entry),
             };
           }),

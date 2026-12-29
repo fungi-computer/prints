@@ -15,7 +15,7 @@ import {
 } from "@fungi.computer/caps/components/tabs";
 import { modelName } from "./model-name.js";
 import { menuContainerFor } from "./menu-container.js";
-import { formatDuration } from "./audio-waveform.js";
+import { formatDuration } from "@fungi.computer/caps/lib/audio-waveform";
 
 import {
   AUDIO_MODE_LABELS,

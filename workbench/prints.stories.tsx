@@ -32,6 +32,8 @@ function Workbench({
   quoteUrl,
   favoritesFail,
   wall,
+  tracks,
+  trackCount,
   longInfo,
   characterVoices,
   pagingArrivals,
@@ -42,6 +44,8 @@ function Workbench({
   imageCount?: number;
   imageCopies?: number;
   wall?: boolean;
+  tracks?: boolean;
+  trackCount?: number;
   longInfo?: boolean;
   characterVoices?: boolean;
   pagingArrivals?: boolean;
@@ -96,8 +100,10 @@ function Workbench({
     if (mediaSetup !== undefined) options.mediaSetup = mediaSetup;
     if (fail !== undefined) options.fail = fail;
     if (imageCount !== undefined) options.imageCount = imageCount;
+    if (trackCount !== undefined) options.trackCount = trackCount;
     if (imageCopies !== undefined) options.imageCopies = imageCopies;
     if (wall) options.wall = true;
+    if (tracks) options.tracks = true;
     if (longInfo) options.longInfo = true;
     if (characterVoices) options.characterVoices = true;
     if (quoteUrl !== undefined) options.quoteUrl = quoteUrl;
@@ -114,7 +120,7 @@ function Workbench({
     }
     if (finishGeneration !== undefined)
       options.finishGeneration = finishGeneration;
-    if (scenario === "viewer-images") {
+    if (scenario === "viewer-images" || tracks) {
       options.requestBrowserAction = (action) => {
         if (action.kind !== "saveFile")
           throw new Error("Viewer fixture expects a file save");
@@ -236,6 +242,14 @@ export const OysterQuote = () => (
 );
 /** One picture: a deliberate showcase, never a window-high crop. */
 export const Library = () => <Workbench scenario="library" />;
+export const Music = () => <Workbench scenario="library" tracks />;
+/** A long library, for how Music behaves with hundreds of tracks. */
+export const MusicLong = () => (
+  <Workbench scenario="library" tracks trackCount={305} />
+);
+export const MusicHuge = () => (
+  <Workbench scenario="library" tracks trackCount={520} />
+);
 /** Every sample photograph, for the README screenshots. */
 export const PhotoWall = () => (
   <Workbench scenario="studio" imageCount={16} wall />

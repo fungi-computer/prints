@@ -34,6 +34,7 @@ import {
   Heart,
   Images,
   MoreHorizontal,
+  Music2,
   Pencil,
 } from "lucide-react";
 import type { LibraryView } from "./media-folder.js";
@@ -504,8 +505,11 @@ export function LibraryRail({
   onView,
   onNewFolder,
   canWrite,
+  music = false,
   ...tree
 }: Readonly<{
+  /** The Music view's rail: the same collections, listing tracks. */
+  music?: boolean;
   view: LibraryView;
   onView: (view: LibraryView) => void;
 }> &
@@ -519,7 +523,10 @@ export function LibraryRail({
   Pick<LibraryTreeProps, "app" | "root" | "version">): React.JSX.Element {
   const treeHandle = useRef<LibraryTreeHandle>(null);
   return (
-    <nav className="prints-rail" aria-label="Library">
+    <nav
+      className="prints-rail"
+      aria-label={music ? "Music library" : "Library"}
+    >
       <div className="prints-rail-views">
         <button
           type="button"
@@ -529,7 +536,15 @@ export function LibraryRail({
             onView({ kind: "all" });
           }}
         >
-          <Images aria-hidden size={16} /> All prints
+          {music ? (
+            <>
+              <Music2 aria-hidden size={16} /> All tracks
+            </>
+          ) : (
+            <>
+              <Images aria-hidden size={16} /> All prints
+            </>
+          )}
         </button>
         <button
           type="button"
