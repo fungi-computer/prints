@@ -2135,6 +2135,8 @@ export function MediaPane({
           setInfoImage(image);
         },
         url: image.url,
+        savedCopy:
+          image.source.kind === "computer" && image.source.savedCopy === true,
         width: image.width,
         height: image.height,
         onOpen: () => {
@@ -2169,7 +2171,8 @@ export function MediaPane({
           gallery.loadFile(entry.path);
         },
         error: failed.includes(entry.name)
-          ? "Could not load this print."
+          ? (gallery.failureCauses.get(entry.path) ??
+            "Could not load this print.")
           : undefined,
       };
       return {
@@ -2194,6 +2197,7 @@ export function MediaPane({
     items,
     gallery.entries,
     gallery.loadFile,
+    gallery.failureCauses,
     retryFile,
     failed,
     folder.computerId,

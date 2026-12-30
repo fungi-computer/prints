@@ -1,8 +1,13 @@
 import { isAudioPath } from "./audio-media.js";
 import { isVideoPath } from "./local-images.js";
 import type { AppRoot } from "@fungi.computer/agar";
-import { withReadDeadline } from "./read-deadline.js";
-import { AppError } from "@fungi.computer/agar/errors";
+import {
+  ReadDeadlineError,
+  unreachableComputerLine,
+  withAnswerDeadline,
+  withReadDeadline,
+} from "./read-deadline.js";
+import { AppError, describeAppError } from "@fungi.computer/agar/errors";
 import { useComputerId } from "@fungi.computer/agar/react";
 import { capabilityQuery, queryKeys } from "@fungi.computer/agar/query";
 import {
@@ -87,6 +92,7 @@ export type GalleryEntry = {
   folder?: string;
 };
 const emptyCatalog: GalleryEntry[] = [];
+type GalleryFileRead = { file: File; savedCopy: boolean };
 // A fetch's start order fences late metadata replies without relying on clocks.
 let catalogReadRevision = 0;
 
@@ -290,6 +296,14 @@ function folderCaption(root: string, path: string): { folder?: string } {
   return folder === undefined ? {} : { folder };
 }
 
+/** A failed tile names its cause; a failure that states none keeps the plain line. */
+function tileFailureLine(cause: AppError): string | undefined {
+  if (cause instanceof ReadDeadlineError) return unreachableComputerLine;
+  return cause.code === "HOST_FAILURE"
+    ? undefined
+    : describeAppError(cause).message;
+}
+
 function galleryFileQuery(
   app: AppRoot | null,
   entry: GalleryEntry,
@@ -306,25 +320,43 @@ function galleryFileQuery(
             code: "DISCONNECTED",
             retryable: true,
           });
-        const file = await readComputerFile(
-          app.capabilities,
-          { path: entry.path },
-          {
-            signal,
-            resize:
-              isVideoPath(entry.path) ||
-              isAudioPath(entry.path) ||
-              /\.svg$/i.test(entry.path)
-                ? undefined
-                : { width: 512, format: "webp" },
-          },
-        );
-        return new File([file], file.name, {
-          type: file.type,
-          lastModified: entry.modifiedAt,
-        });
+        // Only a picture may show its saved version, and the host limits its
+        // wait for the Computer. A limit here would count the preview queue.
+        // Video and sound wait for the current file, with a limit on the answer.
+        const display = !isVideoPath(entry.path) && !isAudioPath(entry.path);
+        let savedCopy = false;
+        const read = (readSignal: AbortSignal, onAnswer?: () => void) =>
+          readComputerFile(
+            app.capabilities,
+            {
+              path: entry.path,
+              ...(display && { purpose: "display" as const }),
+            },
+            {
+              signal: readSignal,
+              onAnswer,
+              onSavedCopy: () => {
+                savedCopy = true;
+              },
+              resize:
+                !display || /\.svg$/i.test(entry.path)
+                  ? undefined
+                  : { width: 512, format: "webp" },
+            },
+          );
+        const file = display
+          ? await read(signal)
+          : await withAnswerDeadline("The Computer file", read, signal);
+        return {
+          file: new File([file], file.name, {
+            type: file.type,
+            lastModified: entry.modifiedAt,
+          }),
+          savedCopy,
+        };
       },
     ),
+    retry: false,
     enabled: Boolean(
       requested &&
       app?.context.get().computerId &&
@@ -497,12 +529,20 @@ export function useMediaGallery(
   );
   const hasHidden = ordered.length > revealedCount;
   const combine = useCallback(
-    (results: readonly UseQueryResult<File, AppError>[]) => ({
+    (results: readonly UseQueryResult<GalleryFileRead, AppError>[]) => ({
       files: results.flatMap((query, index) =>
-        query.data ? [{ path: entries[index].path, file: query.data }] : [],
+        query.data ? [{ path: entries[index].path, ...query.data }] : [],
       ),
       failures: results.flatMap((query, index) =>
         query.isError ? [entries[index].name] : [],
+      ),
+      failureCauses: new Map(
+        results.flatMap((query, index) => {
+          const line = query.isError ? tileFailureLine(query.error) : undefined;
+          return line === undefined
+            ? []
+            : [[entries[index].path, line] as const];
+        }),
       ),
       loading: results.some((query) => query.isLoading),
     }),
@@ -568,6 +608,7 @@ export function useMediaGallery(
     retryFile,
     files: files.files,
     failures: files.failures,
+    failureCauses: files.failureCauses,
     error: listing.error,
     loading: listing.isFetching || !listingWhole || files.loading,
     hasNextPage: hasHidden,

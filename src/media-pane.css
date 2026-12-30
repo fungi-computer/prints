@@ -682,7 +682,8 @@ span.prints-reference-role {
     display: none;
   }
   /* A short tile has no room for its badge beside the 44px keys; Image info names it. */
-  [data-media-tile][data-short] .prints-tile-badge {
+  [data-media-tile][data-short]
+    .prints-tile-badge:not([data-media-saved-version]) {
     display: none;
   }
 }
@@ -1075,6 +1076,12 @@ span.prints-reference-role {
 }
 .prints-tile-badge {
   left: var(--spacing-xs);
+}
+/* The badge ignores the pointer so the tile opens; its Retry does not. */
+.prints-tile-badge-retry {
+  pointer-events: auto;
+  cursor: pointer;
+  text-decoration: underline;
 }
 .prints-tile-folder {
   right: var(--spacing-xs);

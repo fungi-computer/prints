@@ -1,4 +1,5 @@
 import { AppError, describeAppError } from "@fungi.computer/agar/errors";
+import { answerWithin, NoAnswerError } from "@fungi.computer/cairn/deadline";
 
 /**
  * How long a first read (models, folder, library page) may take before Prints
@@ -31,25 +32,54 @@ export function readFailureTitle(cause: unknown): string {
  */
 export async function withReadDeadline<T>(
   what: string,
-  read: () => Promise<T>,
+  read: (signal: AbortSignal) => Promise<T>,
   deadlineMs: number = printsReadDeadlineMs,
+  signal?: AbortSignal,
 ): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const limit = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
-      reject(
-        new ReadDeadlineError(
-          `${what} did not answer within ${String(deadlineMs / 1000)} seconds`,
-          { code: "TIMEOUT", retryable: true },
-        ),
-      );
-    }, deadlineMs);
-  });
   try {
-    return await Promise.race([read(), limit]);
-  } finally {
-    clearTimeout(timer);
+    return await answerWithin({ service: what, ms: deadlineMs, signal }, read);
+  } catch (cause) {
+    if (cause instanceof NoAnswerError && !signal?.aborted)
+      throw new ReadDeadlineError(
+        `${what} did not answer within ${String(deadlineMs / 1000)} seconds`,
+        { code: "TIMEOUT", retryable: true },
+      );
+    throw cause;
   }
+}
+
+/** The line a tile shows when the Computer did not answer its read. */
+export const unreachableComputerLine =
+  "Couldn’t reach your Computer. Try again.";
+
+/**
+ * Bound the wait for a read to be answered, not the transfer that follows, so
+ * a large video on a slow link is not cut off. Past the limit the read is
+ * aborted.
+ */
+export async function withAnswerDeadline<T>(
+  what: string,
+  read: (signal: AbortSignal, onAnswer: () => void) => Promise<T>,
+  signal: AbortSignal,
+): Promise<T> {
+  const stop = new AbortController();
+  let onAnswer = (): void => undefined;
+  const answered = new Promise<void>((resolve) => {
+    onAnswer = resolve;
+  });
+  const reading = read(AbortSignal.any([signal, stop.signal]), onAnswer);
+  try {
+    await withReadDeadline(
+      what,
+      () => Promise.race([answered, reading]),
+      printsReadDeadlineMs,
+      signal,
+    );
+  } catch (cause) {
+    stop.abort(cause);
+    throw cause;
+  }
+  return await reading;
 }
 
 /** How long a host may take to say whether a generation stopped. */

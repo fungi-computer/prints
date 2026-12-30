@@ -393,6 +393,10 @@ export const ImagesProgressive = () => (
   <Workbench scenario="images-progressive" />
 );
 
+export const ImagesUnreachable = () => (
+  <Workbench scenario="images-unreachable" />
+);
+
 /** A host navigate request selects an output beyond the first directory page. */
 export function GillNavigate() {
   const [navigation, setNavigation] = useState("");

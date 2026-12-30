@@ -34,6 +34,8 @@ export type GallerySource =
       file: File;
       path: string;
       connection: MediaConnection;
+      /** Display bytes only; action reads still ask for current originals. */
+      savedCopy?: boolean;
     };
 
 export type GalleryImage = LocalImage & { source: GallerySource };
@@ -153,12 +155,13 @@ export function useGalleryMedia(
     if (!canRead || !canBrowse)
       return files.filter((source) => source.kind === "local");
     const listed: GallerySource[] = computerId
-      ? gallery.files.map(({ file, path }) => ({
+      ? gallery.files.map(({ file, path, savedCopy }) => ({
           kind: "computer",
           computerId,
           connection,
           file,
           path,
+          savedCopy,
         }))
       : [];
     // Favorites is the Team's hearted prints and nothing else: a print made or
