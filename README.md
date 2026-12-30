@@ -217,6 +217,56 @@ fund the request, not a Team credit refusal. Check the account's credits and
 billing in the Cloudflare dashboard under AI Gateway or choose a Workers AI
 model; do not retry a `retryable: false` result.
 
+### Block-out scene isolation and limits
+
+The local block-out command reads scene JavaScript as text; it never evaluates
+it in Node. The App and command use the same no-origin frame, a fresh nonce-only
+loader policy, and a trusted guard worker. The guard alone holds the page's
+port, starts the scene as a nested worker, and decodes replies with the scene
+contract before forwarding at most one answer per request. A first unsolicited,
+out-of-turn, malformed or wrong-kind answer stops the scene, including traffic
+sent with the scene's global `postMessage`.
+
+Closing the player cancels opening too. Removing the frame cancels pending work;
+descendant worker shutdown is asynchronous, not instantaneous. On the tested
+Linux Chromium, three measured endless nested-worker threads were gone by the
+second one-second sample after close/cancellation, and stayed gone through six
+seconds with the page and browser still alive.
+
+The command has one 120-second build/open/render/export budget, not a new budget
+for each clip picture. `--timeout-ms 1..120000` may tighten it. Its watchdog
+runs in Node, outside the page, and expiry closes the browser before returning a
+plain error. Trusted bundling and browser cleanup are not hard real-time
+operations. Scene-controlled terminal text is escaped, including errors,
+handle/person names, newlines, C0 and C1 controls; the words remain untrusted
+even when they cannot control the terminal.
+
+**OPEN resource and graphics limits:**
+
+- An **open** scene has no per-scene CPU or memory quota and no idle timeout.
+  JavaScript restrictions in the drawing kit are conveniences, not containment
+  for hostile code. Workers, allocations and raw WebGL can still consume host
+  resources. The scene and page may share a renderer process; heap exhaustion
+  can kill the page. The guard is not a memory sandbox.
+- Run unknown scripts under an external memory/CPU-capped scope and a host
+  timeout. The command does **not** create those resource caps itself. A browser
+  tab relies on its browser/OS resource limits.
+- Chromium's **renderer** sandbox is enabled, and the command has a private
+  network namespace. This does **not** sandbox the whole browser. In the tested
+  SwiftShader setup, the GPU process has no Chromium/seccomp sandbox and can see
+  host files. The browser gets an explicit minimal environment, not the caller's
+  credentials, but its filesystem is **not** hidden. A graphics-driver or
+  Chromium vulnerability remains a host risk.
+- A heavy GPU shader may delay other drawing/context operations beyond scene
+  deadlines. No exploit resistance, hard GPU preemption, or whole-browser
+  filesystem isolation is claimed.
+
+`test/blockout-sandbox.browser.mjs` includes bounded adversarial message, 20 ms
+ticker, command, source-line, bitmap/drawing, no-context and Linux thread-CPU
+shutdown proofs. Evidence for the security correction is in
+`test/evidence/blockout-a/`; it qualifies the tested branch only, not a later
+Integration join, other browsers or real GPU hardware.
+
 ### Build and check
 
 Prints is a React App built with Vite, with controls from
