@@ -57,6 +57,7 @@ export type MediaMasonryItem = {
   onToggleReference?: () => void;
   onInfo?: () => void;
   url: string;
+  savedCopy?: boolean;
   width: number;
   /** Generated audio mode supplied by the recorded print, absent for uploads. */
   audioMode?: "voice" | "music";
@@ -391,7 +392,20 @@ function TileLibraryMarks({
           />
         ) : null}
       </div>
-      {item.badge ? (
+      {item.savedCopy ? (
+        <div className="prints-tile-badge" data-media-saved-version>
+          Saved version
+          {item.onRetry ? (
+            <button
+              type="button"
+              className="prints-tile-badge-retry"
+              onClick={item.onRetry}
+            >
+              Retry
+            </button>
+          ) : null}
+        </div>
+      ) : item.badge ? (
         <div className="prints-tile-badge" data-media-badge>
           {item.badge.label === null ? (
             <>

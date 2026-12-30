@@ -56,7 +56,8 @@ function useCoverUrl(app: AppRoot, path: string): string | null {
     queryFn: ({ signal }) =>
       readComputerFile(
         app.capabilities,
-        { path },
+        // A cover is only shown, so it may be the saved version.
+        { path, purpose: "display" },
         { signal, resize: { width: 384, format: "webp" } },
       ),
     enabled: computerId !== null,

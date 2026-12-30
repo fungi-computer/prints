@@ -1,5 +1,27 @@
 # @fungi.computer/prints
 
+## 0.36.2
+
+### Patch Changes
+
+- Changes since 0.36.1:
+
+  - fix(prints): close refused reads, never reuse an ended pull, and offer Retry
+    on a saved picture
+  - fix(prints): keep saved copies out of saveable reads and limit only the
+    Computer's answer
+  - fix(prints): end reads in time and leave ordinary reads as they were
+  - fix(prints): let only showing reads take an early saved copy
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.61.2
+  - @fungi.computer/computer-contract@0.7.23
+  - @fungi.computer/darkroom@0.17.8
+  - @fungi.computer/agar-browser@0.6.9
+  - @fungi.computer/parakeet@0.37.1
+
 ## 0.36.1
 
 ### Patch Changes

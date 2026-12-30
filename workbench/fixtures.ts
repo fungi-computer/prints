@@ -58,6 +58,7 @@ import {
   computerReadFile,
   computerWriteFile,
 } from "@fungi.computer/agar/computer";
+import { computerSavedCopyHeader } from "@fungi.computer/agar/computer-contracts";
 import { listMediaModels } from "@fungi.computer/darkroom";
 import { synthClipBlob } from "./audio-fixtures.js";
 import { mediaShare, type MediaShareStatus } from "@fungi.computer/agar/media";
@@ -133,6 +134,8 @@ export type Scenario =
   | "gallery-loading"
   | "images-loading"
   | "images-progressive"
+  /** One picture the host refuses with a cause, one served from a saved copy. */
+  | "images-unreachable"
   | "gill-navigate"
   | "library"
   | "viewer-images"
@@ -513,6 +516,8 @@ export function createPrintsFixture(
       return Promise.resolve({ keys: merged });
     });
   const files = new Map<string, () => Promise<Blob>>();
+  /** Reads a scenario answers itself, with a status or headers of its own. */
+  const hostAnswers = new Map<string, () => Response>();
   const edits = new Map<string, FixtureEdit>();
   const photographs = Promise.all(
     samples.map((sample) =>
@@ -617,6 +622,46 @@ export function createPrintsFixture(
             ),
           );
         return new Promise<Blob>(() => undefined);
+      });
+    }
+  }
+  if (scenario === "images-unreachable") {
+    const picture = (fill: string) =>
+      new Blob(
+        [
+          `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><rect width="400" height="400" fill="${fill}"/></svg>`,
+        ],
+        { type: "image/svg+xml" },
+      );
+    let refusals = 2;
+    let saved = 1;
+    for (const [path, answer] of [
+      [
+        "/media/refused.png",
+        () =>
+          refusals-- > 0
+            ? Response.json(
+                {
+                  error: "unavailable",
+                  reason: "Couldn’t reach your Computer. Try again.",
+                },
+                { status: 503 },
+              )
+            : new Response(picture("#7ab8a4")),
+      ],
+      [
+        "/media/saved.svg",
+        () =>
+          new Response(picture("#edd8ac"), {
+            headers:
+              saved-- > 0 ? { [computerSavedCopyHeader]: "1" } : undefined,
+          }),
+      ],
+    ] as const) {
+      files.set(path, () => Promise.resolve(picture("#415e65")));
+      hostAnswers.set(path, () => {
+        opt.onRead?.(path);
+        return answer();
       });
     }
   }
@@ -1350,9 +1395,10 @@ export function createPrintsFixture(
                 await opt.beforeRead?.(path);
                 const read = files.get(path);
                 return Object.assign(
-                  new Response(read ? await read() : null, {
-                    status: read ? 200 : 404,
-                  }),
+                  hostAnswers.get(path)?.() ??
+                    new Response(read ? await read() : null, {
+                      status: read ? 200 : 404,
+                    }),
                   {
                     [Symbol.dispose]() {
                       /* In-memory response has no remote resource. */
