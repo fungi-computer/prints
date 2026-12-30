@@ -1,0 +1,176 @@
+.prints-blockout {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  align-items: start;
+  gap: 12px;
+  padding: 12px;
+  font-size: 13px;
+}
+.prints-blockout-main,
+.prints-blockout-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.prints-blockout-picture {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--color-base-300);
+}
+.prints-blockout-picture > * {
+  grid-area: 1 / 1;
+}
+.prints-blockout-picture > canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 62dvh;
+}
+.prints-blockout-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.prints-blockout-bar > input {
+  flex: 1;
+  min-width: 0;
+}
+.prints-blockout-time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.prints-blockout-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.prints-blockout-making,
+.prints-blockout-problem,
+.prints-blockout-made > figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.prints-blockout-problem {
+  padding: 8px 10px;
+  border: 1px solid var(--color-error);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.prints-blockout-made {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+.prints-blockout-made > :is(img, video) {
+  max-width: 100%;
+  max-height: 50dvh;
+  border-radius: 6px;
+}
+/* One metre a line, so a move reads as a distance. */
+.prints-blockout-floor {
+  position: relative;
+  aspect-ratio: 1;
+  width: 100%;
+  max-width: 420px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 6px;
+  background-color: var(--color-base-200);
+  background-image:
+    linear-gradient(
+      to right,
+      color-mix(in srgb, currentColor 12%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, currentColor 12%, transparent) 1px,
+      transparent 1px
+    );
+}
+.prints-blockout-handle {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  translate: -50% -50%;
+  touch-action: none;
+  cursor: grab;
+}
+.prints-blockout-handle:active {
+  cursor: grabbing;
+}
+.prints-blockout-handle:focus-visible {
+  outline: 2px solid var(--caps-focus-ring, var(--color-primary));
+}
+.prints-blockout-handle[aria-pressed="true"] {
+  z-index: 1;
+  background: color-mix(in srgb, var(--color-accent) 30%, transparent);
+}
+.prints-blockout-mark {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+[data-air] > .prints-blockout-mark {
+  border-radius: 3px;
+  background: var(--color-info);
+}
+/* The nose shows which way it looks. */
+.prints-blockout-mark[data-faces]::after {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: 4px;
+  border: 3px solid transparent;
+  border-top: 0;
+  border-bottom: 5px solid var(--color-accent);
+}
+.prints-blockout-name {
+  position: absolute;
+  top: 100%;
+  margin-top: -4px;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+[data-above] > .prints-blockout-name {
+  top: auto;
+  bottom: 100%;
+  margin-block: 0 -4px;
+}
+.prints-blockout-plan > button {
+  align-self: flex-start;
+}
+.prints-blockout-hint {
+  margin: 0;
+  opacity: 0.75;
+}
+@media (pointer: coarse) {
+  .prints-blockout-handle {
+    width: 44px;
+    height: 44px;
+  }
+  .prints-blockout-name {
+    margin-top: -12px;
+  }
+}
+@media (max-width: 720px) {
+  .prints-blockout {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 8px;
+  }
+}

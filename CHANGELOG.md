@@ -1,5 +1,26 @@
 # @fungi.computer/prints
 
+## 0.36.0
+
+### Minor Changes
+
+- Changes since 0.35.2:
+
+  - fix(prints): make block-out failure handling explicit
+  - fix(prints): align block-out workbench with the guard worker
+  - fix(prints): isolate scene replies behind a trusted worker
+  - fix(prints): keep the 3D sandbox closed in tests and report its failures
+  - feat(prints): turn an Agent's scene script into an animated 3D block-out
+  - fix(readmes): name the starter Apps instead of counting seven
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/parakeet@0.36.1
+  - @fungi.computer/agar-browser@0.6.7
+  - @fungi.computer/computer-contract@0.7.21
+  - @fungi.computer/darkroom@0.17.6
+
 ## 0.35.2
 
 ### Patch Changes
