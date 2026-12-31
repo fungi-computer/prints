@@ -1336,51 +1336,77 @@ export function createPrintsFixture(
           ? (
               opt.beforeLibraryMethod?.(method, input) ?? Promise.resolve()
             ).then(() => libraryMethod(method, input) ?? {})
-          : method === "getOutput" &&
-              (scenario === "studio" ||
-                scenario === "viewer-images" ||
-                scenario === "library")
+          : method === "getVideoReferenceDefault"
             ? Promise.resolve(
-                (() => {
-                  const { path } = outputPathRequest.parse(JSON.parse(input));
-                  const recorded = fixtureOutput(path, edits.get(path));
-                  const output =
-                    opt.referenceSource === undefined
-                      ? recorded
-                      : {
-                          ...recorded,
-                          print: {
-                            ...recorded.print,
-                            source: opt.referenceSource,
-                          },
-                        };
-                  return opt.longInfo
-                    ? {
-                        ...output,
-                        typed: {
-                          ...output.typed,
-                          prompt:
-                            "A quiet forest in the rain. " +
-                            "inkcap".repeat(90) +
-                            "\n" +
-                            "Keep the soft light and detailed foreground. ".repeat(
-                              12,
-                            ),
-                        },
-                      }
-                    : output;
-                })(),
+                z
+                  .object({
+                    references: z.array(
+                      z.object({
+                        path: z.string(),
+                        computerId: z.string().optional(),
+                      }),
+                    ),
+                  })
+                  .parse(JSON.parse(input))
+                  .references.every((reference) => {
+                    const output = fixtureOutput(
+                      reference.path,
+                      edits.get(reference.path),
+                    );
+                    return (
+                      (reference.computerId ?? context.computerId) ===
+                        context.computerId &&
+                      (opt.referenceSource ?? output.print.source) ===
+                        "recorded" &&
+                      output.print.kind === "image"
+                    );
+                  }),
               )
-            : method === "openOutput" && scenario === "gill-navigate"
-              ? Promise.resolve({
-                  printId: "fixture-last-output",
-                  path: "/media/print-47.svg",
-                  byteOffset: 0,
-                  content: "PA==",
-                  encoding: "base64",
-                  truncated: true,
-                })
-              : Promise.reject(new Error("No matching fixture output"))),
+            : method === "getOutput" &&
+                (scenario === "studio" ||
+                  scenario === "viewer-images" ||
+                  scenario === "library")
+              ? Promise.resolve(
+                  (() => {
+                    const { path } = outputPathRequest.parse(JSON.parse(input));
+                    const recorded = fixtureOutput(path, edits.get(path));
+                    const output =
+                      opt.referenceSource === undefined
+                        ? recorded
+                        : {
+                            ...recorded,
+                            print: {
+                              ...recorded.print,
+                              source: opt.referenceSource,
+                            },
+                          };
+                    return opt.longInfo
+                      ? {
+                          ...output,
+                          typed: {
+                            ...output.typed,
+                            prompt:
+                              "A quiet forest in the rain. " +
+                              "inkcap".repeat(90) +
+                              "\n" +
+                              "Keep the soft light and detailed foreground. ".repeat(
+                                12,
+                              ),
+                          },
+                        }
+                      : output;
+                  })(),
+                )
+              : method === "openOutput" && scenario === "gill-navigate"
+                ? Promise.resolve({
+                    printId: "fixture-last-output",
+                    path: "/media/print-47.svg",
+                    byteOffset: 0,
+                    content: "PA==",
+                    encoding: "base64",
+                    truncated: true,
+                  })
+                : Promise.reject(new Error("No matching fixture output"))),
   });
   if (opt.computerSelected !== false) {
     register(computerList, {

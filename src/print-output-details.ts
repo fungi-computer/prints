@@ -1,5 +1,5 @@
 import type { AppRoot } from "@fungi.computer/agar";
-import { useQueries, useQuery, type QueryClient } from "@tanstack/react-query";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
 import type { MediaReference } from "./reference-mentions.js";
 import { withReadDeadline } from "./read-deadline.js";
 import { capabilityQuery, queryKeys } from "@fungi.computer/agar/query";
@@ -89,30 +89,46 @@ export function useOutputDetails(image: GalleryImage, app: AppRoot | null) {
   );
 }
 
-/** A recorded generation, not an imported file or a guessed filename. */
-const generatedImage = (details: OutputDetails | null | undefined) =>
-  details?.print.source === "recorded" && details.print.kind === "image";
-
-// The provider flag applies to every image in the run. Unknown or foreign
-// references need the person's explicit choice; one generated image cannot
-// silently mark another uploaded image as an AI character.
-function referenceQueries(
+/** The server owns the same provenance decision for window and Agent requests. */
+function referenceDefaultQuery(
   app: AppRoot | null,
   computerId: string | null,
   references: readonly MediaReference[],
 ) {
-  if (
-    !app ||
-    !computerId ||
-    app.context.get().computerId !== computerId ||
-    references.length === 0 ||
-    references.some(
-      (reference) => (reference.computerId ?? computerId) !== computerId,
-    )
-  )
-    return [];
-  const paths = [...new Set(references.map((reference) => reference.path))];
-  return paths.map((path) => outputDetailsQuery(app, { computerId, path }));
+  const input = references.map(({ path, computerId }) =>
+    computerId === undefined ? { path } : { path, computerId },
+  );
+  return {
+    ...capabilityQuery(
+      app,
+      appMethods,
+      queryKeys.of(
+        app,
+        "prints",
+        "video-reference-default",
+        computerId,
+        JSON.stringify(input),
+      ),
+      async (methods, signal) => {
+        const reply = await withReadDeadline("Video reference default", () =>
+          methods.call(
+            "getVideoReferenceDefault",
+            JSON.stringify({ references: input }),
+          ),
+        );
+        signal.throwIfAborted();
+        return z.boolean().parse(reply);
+      },
+    ),
+    enabled: Boolean(
+      app &&
+      computerId &&
+      references.length > 0 &&
+      app.context.get().computerId === computerId &&
+      app.capabilities.has(appMethods),
+    ),
+    retry: false,
+  };
 }
 
 /** Show the automatic default from the same provenance used on submission. */
@@ -121,10 +137,8 @@ export function useGeneratedReferenceDefault(
   computerId: string | null,
   references: readonly MediaReference[],
 ): boolean {
-  const queries = referenceQueries(app, computerId, references);
-  const results = useQueries({ queries });
   return (
-    queries.length > 0 && results.every((result) => generatedImage(result.data))
+    useQuery(referenceDefaultQuery(app, computerId, references)).data ?? false
   );
 }
 
@@ -135,10 +149,7 @@ export async function generatedReferenceDefault(
   computerId: string,
   references: readonly MediaReference[],
 ): Promise<boolean> {
-  const queries = referenceQueries(app, computerId, references);
-  if (queries.length === 0) return false;
-  const details = await Promise.all(
-    queries.map((query) => client.query({ ...query, staleTime: 0 })),
-  );
-  return details.every(generatedImage);
+  const query = referenceDefaultQuery(app, computerId, references);
+  if (!query.enabled) return false;
+  return client.query({ ...query, staleTime: 0 });
 }

@@ -5,7 +5,16 @@ import {
 import type { WhistleJsonValue } from "@fungi.computer/whistle";
 import { Equal } from "effect";
 import * as z from "zod";
-import { validateMediaVideoSelection } from "@fungi.computer/darkroom";
+import {
+  getMediaModel,
+  validateMediaVideoSelection,
+  videoAdmissionRefusal,
+  MediaSettingsError,
+} from "@fungi.computer/darkroom";
+import {
+  generatedReferenceDefault,
+  type ReadPicture,
+} from "./generated-reference-default.js";
 import {
   generatedMediaSchema,
   methodActorSchema,
@@ -103,7 +112,15 @@ function remember(
 
 const attributionSchema = z.array(z.string().min(1).max(32)).max(50);
 /** Freeze composition once, before dispatch. Retries compare the caller's selection, never mutable characters or folder settings. */
-export function captureMethodGeneration(
+export type CapturedMethodGeneration =
+  | Readonly<{
+      command: MethodCommand;
+      characters: readonly string[];
+      callerJson: string;
+    }>
+  | Readonly<{ error: "conflict" }>;
+
+export async function captureMethodGeneration(
   storage: Pick<DurableObjectStorage, "sql" | "transactionSync">,
   actor: MethodActor,
   computerId: string,
@@ -121,15 +138,10 @@ export function captureMethodGeneration(
     /** Runs in the capturing transaction, the first time only. */
     captured: () => void;
   }>,
-):
-  | Readonly<{
-      command: MethodCommand;
-      characters: readonly string[];
-      callerJson: string;
-    }>
-  | Readonly<{ error: "conflict" }> {
+  video?: Readonly<{ read: ReadPicture; personMaySetFlag: boolean }>,
+): Promise<CapturedMethodGeneration> {
   const author = methodActorSchema.parse(actor);
-  return storage.transactionSync(() => {
+  const previousSelection = (): CapturedMethodGeneration | null => {
     const selected = storage.sql
       .exec<{ caller_json: string; characters_json: string }>(
         "SELECT caller_json,characters_json FROM method_generation_selections WHERE request_id=?",
@@ -155,8 +167,51 @@ export function captureMethodGeneration(
         callerJson: selected.caller_json,
       };
     }
-    const resolved = compose();
-    const command = methodCommandSchema.parse(resolved.command);
+    return null;
+  };
+  const previous = storage.transactionSync(previousSelection);
+  if (previous !== null) return previous;
+  const resolved = storage.transactionSync(compose);
+  let command = methodCommandSchema.parse(resolved.command);
+  if (command.kind === "video") {
+    const selection = validateMediaVideoSelection(command.settings);
+    const refusal = videoAdmissionRefusal(selection);
+    if (refusal !== null)
+      throw new MediaSettingsError("invalid_settings", refusal);
+    if (
+      getMediaModel(command.settings.model)?.video?.provider === "seedance" &&
+      command.settings.useVirtualAvatar !== false
+    ) {
+      const generated =
+        video !== undefined &&
+        (await generatedReferenceDefault(
+          storage.sql,
+          computerId,
+          command.settings.references ?? [],
+          video.read,
+        ));
+      if (
+        command.settings.useVirtualAvatar === true &&
+        !video?.personMaySetFlag &&
+        !generated
+      )
+        throw new MediaSettingsError(
+          "invalid_settings",
+          "Fungi can only mark pictures made in Fungi as generated characters.",
+        );
+      if (command.settings.useVirtualAvatar === undefined && generated)
+        command = {
+          ...command,
+          settings: { ...command.settings, useVirtualAvatar: true },
+        };
+    }
+  }
+  return storage.transactionSync(() => {
+    // Filesystem effects ran outside SQL. Another call may have captured the
+    // same request meanwhile; its immutable command wins, as on ordinary replay.
+    const concurrent = previousSelection();
+    if (concurrent !== null) return concurrent;
+    if (!Equal.equals(resolved, compose())) return { error: "conflict" };
     if (command.requestId !== requestId)
       throw new Error("The captured command has a different request identity");
     const characters = attributionSchema.parse(resolved.characters);

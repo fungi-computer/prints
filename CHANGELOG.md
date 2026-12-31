@@ -1,5 +1,23 @@
 # @fungi.computer/prints
 
+## 0.36.4
+
+### Patch Changes
+
+- Changes since 0.36.3:
+
+  - fix(prints): verify real ranged reads and member page authority
+  - fix(prints): preserve stored video and verify generated ancestry
+  - fix(prints): share server video reference defaults and explain input
+    refusals
+
+- Updated dependencies
+  - @fungi.computer/darkroom@0.17.10
+  - @fungi.computer/agar@0.62.1
+  - @fungi.computer/parakeet@0.38.1
+  - @fungi.computer/agar-browser@0.6.11
+  - @fungi.computer/computer-contract@0.7.25
+
 ## 0.36.3
 
 ### Patch Changes
