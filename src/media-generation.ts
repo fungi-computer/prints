@@ -358,6 +358,20 @@ export function useMediaGeneration({
               reportCatchFailure("start-generation", failed);
             });
           },
+          onDelivery: () => {
+            if (!selected(run)) return;
+            const model = modelFor(
+              run.session.models,
+              run.input.settings.model,
+            );
+            callbacks.current.reserve({
+              key: `${run.reference.computerId}:${run.input.destination.path}`,
+              computerId: run.reference.computerId,
+              path: run.input.destination.path,
+              ...wallSizeFor(model, run.draft),
+              delivery: "bringing-home",
+            });
+          },
         });
       } catch (cause) {
         // Retry asks with the original request first: a result already paid for

@@ -2334,18 +2334,20 @@ export function MediaPane({
                 record.input.destination.path === slot.path,
             )?.typed.prompt ?? generation.promptAt(slot.path),
           pendingLabel:
-            previewLoading.has(slot.key) ||
-            (slot.uploadId !== undefined && upload === undefined)
-              ? "Loading preview…"
-              : upload
-                ? "Uploading image…"
-                : slot.startedAt !== undefined
-                  ? generationPendingLabel(
-                      models.find((model) => model.kind === "video"),
-                      progressNow - slot.startedAt,
-                      slot.resumed,
-                    )
-                  : slot.pendingLabel,
+            slot.delivery === "bringing-home"
+              ? "Your video is made. We are bringing it home."
+              : previewLoading.has(slot.key) ||
+                  (slot.uploadId !== undefined && upload === undefined)
+                ? "Loading preview…"
+                : upload
+                  ? "Uploading image…"
+                  : slot.startedAt !== undefined
+                    ? generationPendingLabel(
+                        models.find((model) => model.kind === "video"),
+                        progressNow - slot.startedAt,
+                        slot.resumed,
+                      )
+                    : slot.pendingLabel,
           onOpen: () => undefined,
           onStop:
             error === undefined && slot.uploadId === undefined
