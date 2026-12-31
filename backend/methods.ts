@@ -753,8 +753,18 @@ async function makeClip(
   }>,
 ) {
   const { command, computerId } = job;
-  // Media rechecks admission and owns the existing provider/Billing retry identity.
-  const reply = await bindingCall(() => context.env.MEDIA.generate(command));
+  const remembered = rememberMethodGeneration(
+    context.ctx.storage,
+    job.actor,
+    computerId,
+    command,
+  );
+  if ("error" in remembered) return { kind: "conflict" as const };
+  // Completed approval replays stay local; pending work keeps its Media identity.
+  const reply =
+    remembered.kind === "completed"
+      ? remembered.result
+      : await bindingCall(() => context.env.MEDIA.generate(command));
   const refused = methodRefusalSchema.safeParse(reply);
   if (refused.success)
     return { kind: "refused" as const, refusal: refused.data };

@@ -83,7 +83,7 @@ function remember(
       previous.actor_kind !== author.kind ||
       previous.actor_id !== author.id ||
       previous.computer_id !== computerId ||
-      previous.input_json !== encoded
+      !Equal.equals(json(previous.input_json), json(encoded))
     )
       return { error: "conflict" };
     return previous.result_json === null
@@ -206,6 +206,8 @@ export async function captureMethodGeneration(
         };
     }
   }
+  // Derived defaults must pass through the command schema before freezing.
+  command = methodCommandSchema.parse(command);
   return storage.transactionSync(() => {
     // Filesystem effects ran outside SQL. Another call may have captured the
     // same request meanwhile; its immutable command wins, as on ordinary replay.
@@ -244,7 +246,10 @@ export function completeMethodGeneration(
       pending?.actor_kind !== actor.kind ||
       pending.actor_id !== actor.id ||
       pending.computer_id !== computerId ||
-      pending.input_json !== JSON.stringify(methodCommandSchema.parse(input))
+      !Equal.equals(
+        json(pending.input_json),
+        json(JSON.stringify(methodCommandSchema.parse(input))),
+      )
     )
       return { error: "conflict" };
     const command = methodCommandSchema.parse(json(pending.input_json));
@@ -260,7 +265,10 @@ export function completeMethodGeneration(
     )
       return { error: "conflict" };
     if (pending.result_json !== null)
-      return pending.result_json === JSON.stringify(result)
+      return Equal.equals(
+        json(pending.result_json),
+        json(JSON.stringify(result)),
+      )
         ? { kind: "completed", result }
         : { error: "conflict" };
     if (

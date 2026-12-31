@@ -1,5 +1,17 @@
 # @fungi.computer/prints
 
+## 0.36.5
+
+### Patch Changes
+
+- Changes since 0.36.4:
+
+  - fix(prints): complete captured media requests by value
+
+- @fungi.computer/agar-browser@0.6.11
+  - @fungi.computer/computer-contract@0.7.26
+  - @fungi.computer/parakeet@0.38.2
+
 ## 0.36.4
 
 ### Patch Changes
