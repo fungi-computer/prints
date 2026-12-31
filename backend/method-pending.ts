@@ -22,16 +22,11 @@ import {
   type MethodActor,
 } from "./method-contracts.js";
 import { recordCompletedPrint, type TypedInput } from "./print-records.js";
+import { methodPendingSchema } from "./method-pending-schema.js";
 
 export function ensureMethodGenerationTables(sql: SqlStorage): void {
-  sql.exec(`CREATE TABLE IF NOT EXISTS method_generations (
-    request_id TEXT PRIMARY KEY, actor_kind TEXT NOT NULL CHECK(actor_kind IN ('member','agent')),
-    actor_id TEXT NOT NULL, computer_id TEXT NOT NULL, input_json TEXT NOT NULL, result_json TEXT
-  ) STRICT`);
-  sql.exec(`CREATE TABLE IF NOT EXISTS method_generation_selections (
-    request_id TEXT PRIMARY KEY REFERENCES method_generations(request_id) ON DELETE CASCADE,
-    caller_json TEXT NOT NULL, characters_json TEXT NOT NULL
-  ) STRICT`);
+  sql.exec(methodPendingSchema.createMethodGenerations);
+  sql.exec(methodPendingSchema.createMethodGenerationSelections);
   sql.exec(`UPDATE method_generations
     SET input_json=json_remove(json_set(input_json,'$.settings.voice',json_extract(input_json,'$.settings.voiceId')),'$.settings.voiceId')
     WHERE CASE WHEN json_valid(input_json) THEN json_type(input_json,'$.settings.voiceId') IS NOT NULL ELSE 0 END`);

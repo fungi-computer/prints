@@ -9,6 +9,8 @@ export type GallerySlot = {
   height: number;
   /** Captured display copy for this reservation, independent of composer edits. */
   pendingLabel?: string;
+  /** Supplier finished; the same reserved tile awaits its existing video. */
+  delivery?: "bringing-home";
   /** Local display clock; reopening does not pretend to know the server start time. */
   startedAt?: number;
   resumed?: boolean;

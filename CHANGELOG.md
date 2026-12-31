@@ -1,5 +1,27 @@
 # @fungi.computer/prints
 
+## 0.36.7
+
+### Patch Changes
+
+- Changes since 0.36.6:
+
+  - fix(media): shrink pickup recovery and bound artifact reads
+  - fix(media): bound pickup and preserve occupied destinations
+  - fix(media): bring completed videos home with Watchdog
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.7.0
+  - @fungi.computer/agar@0.64.0
+  - @fungi.computer/caps@0.31.0
+  - @fungi.computer/darkroom@0.17.12
+  - @fungi.computer/parakeet@0.39.0
+  - @fungi.computer/computer-contract@0.8.1
+
 ## 0.36.6
 
 ### Patch Changes
