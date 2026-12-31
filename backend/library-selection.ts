@@ -12,7 +12,15 @@ export function selectedLibrary(
   context: PrintsMethodContext,
   computerId: string,
 ): string | null {
-  const folder = context.ctx.storage.sql
+  return libraryOnComputer(context.ctx.storage.sql, computerId);
+}
+
+/** The same selected library scope for server provenance and App methods. */
+export function libraryOnComputer(
+  sql: SqlStorage,
+  computerId: string,
+): string | null {
+  const folder = sql
     .exec<{ path: string }>(
       "SELECT path FROM media_library_folders WHERE computer_id=?",
       computerId,

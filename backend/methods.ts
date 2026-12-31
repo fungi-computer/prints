@@ -11,6 +11,9 @@ import {
   videoVoiceCommandSchema,
 } from "./composition-contracts.js";
 import { appMediaAssemblyResultSchema } from "@fungi.computer/darkroom/app-media-contracts";
+import { MAX_REFERENCE_COUNT } from "@fungi.computer/darkroom";
+import { generatedReferenceDefault } from "./generated-reference-default.js";
+import { byteRead } from "./computer-read.js";
 import { mediaAssemblyBindingInputSchema } from "@fungi.computer/darkroom/media-binding";
 import { bindingCall } from "./binding-call.js";
 import { coverCount, summarizeCollection } from "./collections.js";
@@ -164,13 +167,6 @@ const model = catalogModel.extend({
   transform: catalogModel.shape.transform.unwrap().optional(),
 });
 const models = z.strictObject({ models: z.array(model.readonly()).max(128) });
-const byteRead = z.strictObject({
-  path,
-  byteOffset: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
-  content: z.string().max(174764),
-  encoding: z.literal("base64"),
-  truncated: z.boolean(),
-});
 
 /** One logical host call maps to one canonical Media identity inside this Installation. */
 async function requestIdForCaller(
@@ -1516,6 +1512,31 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
         );
       },
     }),
+    getVideoReferenceDefault: defineAppMethod({
+      description:
+        "Read the generated-character default after checking this App's recorded pictures, their whole source ancestry and current file sizes. Foreign, imported, unknown or unreadable pictures never enable it automatically. Generation methods make and freeze this decision themselves.",
+      effect: "read",
+      requires: ["computer.readFile"],
+      input: z.strictObject({
+        references: z
+          .array(
+            z.strictObject({
+              path: outputAtPathInputSchema.shape.path,
+              computerId: id.optional(),
+            }),
+          )
+          .max(MAX_REFERENCE_COUNT),
+      }),
+      output: z.boolean(),
+      handler: async (input, context, caller) =>
+        caller.computerId !== null &&
+        (await generatedReferenceDefault(
+          context.ctx.storage.sql,
+          caller.computerId,
+          input.references,
+          (request) => bindingCall(() => context.env.COMPUTER.read(request)),
+        )),
+    }),
     getOutput: defineAppMethod({
       description:
         "Read one recorded output by its file path, at any depth in the selected library on the admitted Computer: its prompt, model, the reference images it was generated from, the saved characters it used (characters) and the saved style it used (style, null when none). To remake or vary it, pass the same characters and style to generateImage with a new prompt.",
@@ -1622,10 +1643,10 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
     generateVideo: defineAppMethod({
       precheck: "checkVideo",
       description:
-        "Generate one short MP4 in this App's library with a video model from listModels. Resolution, aspect, duration, audio and path-only frame references follow that model's catalog. @imageN in the prompt names the Nth reference sent; frames read as first or last frame. The host chooses the Computer path. Agents and Workflows omit requestId: the host keys the call. If a refusal names one, pass exactly that. Pending means retry the same inputs, and the id if you passed one, after retryAfterMs. Existing billing and attachment budgets apply; the Workflow owns human review.",
+        "Generate one short MP4 in this App's library with a video model from listModels. Resolution, aspect, duration, audio and path-only frame references follow that model's catalog. @imageN in the prompt names the Nth reference sent; frames read as first or last frame. The host chooses the Computer path. Agents and Workflows omit requestId: the host keys the call. If a refusal names one, pass exactly that. Only pending means retry the same inputs, and the id if you passed one, after retryAfterMs. Never retry retryable:false or start the same refused input with a new id. Explain the refusal and wait for the person; change inputs only when the correction is known. Existing billing and attachment budgets apply; the Workflow owns human review.",
       effect: "write",
       label: "Generate a video",
-      requires: ["media.generation", "computer.writeFile"],
+      requires: ["media.generation", "computer.readFile", "computer.writeFile"],
       pending: true,
       input: generateVideoInputSchema,
       output: z.union([
@@ -1660,9 +1681,9 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
           caller.actor.kind === "agent"
             ? { kind: "agent", id: caller.actor.agentId }
             : { kind: "member", id: caller.actor.memberId };
-        let captured: ReturnType<typeof captureMethodGeneration>;
+        let captured: Awaited<ReturnType<typeof captureMethodGeneration>>;
         try {
-          captured = captureMethodGeneration(
+          captured = await captureMethodGeneration(
             context.ctx.storage,
             actor,
             computerId,
@@ -1690,6 +1711,16 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
                 }),
                 characters: composed.characters,
               };
+            },
+            undefined,
+            {
+              read: (request) =>
+                bindingCall(() => context.env.COMPUTER.read(request)),
+              personMaySetFlag:
+                caller.actor.kind === "member" &&
+                caller.memberWindow === true &&
+                caller.workflow === undefined &&
+                caller.backgroundOrigin === undefined,
             },
           );
         } catch (cause) {
@@ -1745,7 +1776,7 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
         "Make one paid take of a shot: a video from its saved prompt, frames and settings. Pass the revision you read. Agents omit requestId. Pending means call again with the same input. A refused take is not charged when the message says so; a listed take is on the shot.",
       effect: "write",
       label: "Make a take",
-      requires: ["media.generation", "computer.writeFile"],
+      requires: ["media.generation", "computer.readFile", "computer.writeFile"],
       pending: true,
       input: takeRequestSchema,
       output: z.union([
@@ -1779,9 +1810,9 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
         const already = madeTake(sql, computerId, input.shotId, requestId);
         if (already !== null) return already;
         const call = { takeOf: input.shotId };
-        let captured: ReturnType<typeof captureMethodGeneration>;
+        let captured: Awaited<ReturnType<typeof captureMethodGeneration>>;
         try {
-          captured = captureMethodGeneration(
+          captured = await captureMethodGeneration(
             context.ctx.storage,
             actor,
             computerId,
@@ -1834,6 +1865,12 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
               captured: () => {
                 addTake(sql, input.shotId, requestId);
               },
+            },
+            {
+              read: (request) =>
+                bindingCall(() => context.env.COMPUTER.read(request)),
+              // A saved shot does not attribute who set this checkbox.
+              personMaySetFlag: false,
             },
           );
         } catch (cause) {
@@ -1935,9 +1972,9 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
             ),
           ),
         );
-        let captured: ReturnType<typeof captureMethodGeneration>;
+        let captured: Awaited<ReturnType<typeof captureMethodGeneration>>;
         try {
-          captured = captureMethodGeneration(
+          captured = await captureMethodGeneration(
             context.ctx.storage,
             actor,
             computerId,
@@ -2123,9 +2160,9 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
           caller.actor.kind === "agent"
             ? { kind: "agent", id: caller.actor.agentId }
             : { kind: "member", id: caller.actor.memberId };
-        let captured: ReturnType<typeof captureMethodGeneration>;
+        let captured: Awaited<ReturnType<typeof captureMethodGeneration>>;
         try {
-          captured = captureMethodGeneration(
+          captured = await captureMethodGeneration(
             context.ctx.storage,
             actor,
             computerId,
@@ -2288,9 +2325,9 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
           caller.actor.kind === "agent"
             ? { kind: "agent", id: caller.actor.agentId }
             : { kind: "member", id: caller.actor.memberId };
-        let captured: ReturnType<typeof captureMethodGeneration>;
+        let captured: Awaited<ReturnType<typeof captureMethodGeneration>>;
         try {
-          captured = captureMethodGeneration(
+          captured = await captureMethodGeneration(
             context.ctx.storage,
             actor,
             caller.computerId,
@@ -2442,9 +2479,9 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
           caller.actor.kind === "agent"
             ? { kind: "agent", id: caller.actor.agentId }
             : { kind: "member", id: caller.actor.memberId };
-        let captured: ReturnType<typeof captureMethodGeneration>;
+        let captured: Awaited<ReturnType<typeof captureMethodGeneration>>;
         try {
-          captured = captureMethodGeneration(
+          captured = await captureMethodGeneration(
             context.ctx.storage,
             actor,
             computerId,

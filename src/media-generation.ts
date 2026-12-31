@@ -484,6 +484,7 @@ export function useMediaGeneration({
       const model = modelFor(run.session.models, run.input.settings.model);
       const context = {
         model: model === undefined ? undefined : modelName(model),
+        mediaKind: model?.kind,
         requestId: run.reference.requestId,
       };
       const failure = generationFailureOf(cause, context);

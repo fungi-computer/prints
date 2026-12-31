@@ -6,6 +6,7 @@ import {
   type ErrorDescription,
   type MediaServiceFailure,
 } from "@fungi.computer/agar/errors";
+import { videoInputRefusalMessage } from "@fungi.computer/darkroom/media-binding";
 import type { GenerationFailure } from "./media-recovery-contract.js";
 import { MediaGenerationError } from "@fungi.computer/agar/media";
 import type {
@@ -102,6 +103,8 @@ function needsGatewayCredits(cause: unknown): cause is MediaGenerationError {
 export type GenerationFailureContext = Readonly<{
   /** The model's display name, such as "Flux 2 Klein 4b". */
   model?: string | undefined;
+  /** The selected catalogue kind, not inferred from supplier or display text. */
+  mediaKind?: MediaModel["kind"] | undefined;
   /** The run's request id; its tail is the ref support looks up in Hub logs. */
   requestId?: string | undefined;
 }>;
@@ -253,10 +256,7 @@ function providerCause(
       };
     case "invalid_input":
       return {
-        cause:
-          provider.detail === undefined
-            ? "the provider rejected the input"
-            : `the provider rejected the input (${provider.detail})`,
+        cause: "the provider rejected the input",
         tile: "Setting not accepted",
         next: "Change the prompt, length, size or reference image, then retry.",
         retryable: false,
@@ -388,6 +388,17 @@ function providerFailureCopy(
   cause: MediaGenerationError,
   context: GenerationFailureContext,
 ): ErrorDescription {
+  if (
+    cause.provider !== undefined &&
+    "reason" in cause.provider &&
+    cause.provider.reason === "invalid_input" &&
+    context.mediaKind === "video"
+  )
+    return {
+      title: "Video input not accepted",
+      message: `${videoInputRefusalMessage}${cause.code === "MEDIA_PROVIDER_FAILURE_UNCHARGED" ? " You were not charged." : ""}`,
+      retryable: false,
+    };
   const named = namedProviderCause(cause);
   const charge =
     cause.code === "MEDIA_PROVIDER_FAILURE_UNCHARGED" ||
@@ -461,6 +472,11 @@ type StoredFailureReading = Readonly<{ tile: string; retryable: boolean }>;
  * the same, and every record already saved reads too.
  */
 function readStoredFailure(failure: GenerationFailure): StoredFailureReading {
+  if (
+    failure.message === videoInputRefusalMessage ||
+    failure.message === `${videoInputRefusalMessage} You were not charged.`
+  )
+    return { tile: "Combination not accepted", retryable: false };
   // The provider's own words can mention any other cause, so they go first.
   if (failure.message.includes("the provider said “"))
     return { tile: "Provider error", retryable: false };
@@ -491,12 +507,7 @@ function readStoredFailure(failure: GenerationFailure): StoredFailureReading {
       failure.message,
     )
   ) {
-    const named = providerCause({
-      category: "Error",
-      code: 7003,
-      reason: "reference_has_real_person",
-    });
-    return { tile: named.tile, retryable: named.retryable };
+    return { tile: "Combination not accepted", retryable: false };
   }
   if (
     / not available right now\. (?:This is on our side\.|Set AI_GATEWAY_ID in your Oyster's configuration\.)$/u.test(
