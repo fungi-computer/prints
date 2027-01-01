@@ -53,33 +53,63 @@ export const unreachableComputerLine =
   "Couldn’t reach your Computer. Try again.";
 
 /**
- * Bound the wait for a read to be answered, not the transfer that follows, so
- * a large video on a slow link is not cut off. Past the limit the read is
- * aborted.
+ * One byte read, called once. Received bytes renew the existing page wait;
+ * neither opening a handle nor receiving headers counts as byte progress.
+ * The outer wait also ends if transport cleanup itself stops answering.
  */
-export async function withAnswerDeadline<T>(
+export async function withReadProgressDeadline<T>(
   what: string,
-  read: (signal: AbortSignal, onAnswer: () => void) => Promise<T>,
-  signal: AbortSignal,
+  read: (signal: AbortSignal, received: (bytes: number) => void) => Promise<T>,
+  deadlineMs: number = printsReadDeadlineMs,
+  signal?: AbortSignal,
 ): Promise<T> {
+  signal?.throwIfAborted();
   const stop = new AbortController();
-  let onAnswer = (): void => undefined;
-  const answered = new Promise<void>((resolve) => {
-    onAnswer = resolve;
+  const ownedSignal = signal
+    ? AbortSignal.any([signal, stop.signal])
+    : stop.signal;
+  let progressedAt = Date.now();
+  const reading = read(ownedSignal, (bytes) => {
+    if (bytes > 0) progressedAt = Date.now();
   });
-  const reading = read(AbortSignal.any([signal, stop.signal]), onAnswer);
-  try {
-    await withReadDeadline(
-      what,
-      () => Promise.race([answered, reading]),
-      printsReadDeadlineMs,
-      signal,
-    );
-  } catch (cause) {
-    stop.abort(cause);
-    throw cause;
+  for (;;) {
+    let waitingSignal: AbortSignal | undefined;
+    try {
+      return await answerWithin(
+        {
+          service: what,
+          ms: Math.max(0, progressedAt + deadlineMs - Date.now()),
+          signal,
+        },
+        (deadlineSignal) => {
+          waitingSignal = deadlineSignal;
+          return reading;
+        },
+      );
+    } catch (cause) {
+      if (
+        !(cause instanceof NoAnswerError) ||
+        !waitingSignal?.aborted ||
+        signal?.aborted
+      )
+        throw cause;
+      // Renew only the wait, never the request. A healthy transfer may take
+      // much longer than its idle allowance in total.
+      if (Date.now() < progressedAt + deadlineMs) continue;
+      const failure = new ReadDeadlineError(
+        what +
+          " made no byte progress for " +
+          String(deadlineMs / 1000) +
+          " seconds",
+        {
+          code: "TIMEOUT",
+          retryable: true,
+        },
+      );
+      stop.abort(failure);
+      throw failure;
+    }
   }
-  return await reading;
 }
 
 /** How long a host may take to say whether a generation stopped. */

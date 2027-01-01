@@ -1546,8 +1546,10 @@ export function MediaPane({
     [player, connection?.app, folder.computerId],
   );
   // The host says up front whether a provider is connected; no send is wasted finding out.
-  const mediaSetupMissing =
-    useAppContext(connection?.app ?? null)?.setup?.media === "missing";
+  const appContext = useAppContext(connection?.app ?? null);
+  const mediaSetupMissing = appContext?.setup?.media === "missing";
+  const computersUnknown =
+    folder.computerId === null && appContext?.teamHasComputers === null;
   const [setupWaiting, setSetupWaiting] = useState(false);
   const [setupUnavailable, setSetupUnavailable] = useState(false);
   const openMediaSetup = () => {
@@ -2481,6 +2483,7 @@ export function MediaPane({
     activeGenerations,
     gallerySlots,
     computerId: folder.computerId,
+    computersUnknown,
     failed,
     uploadError: uploads.error,
     uploads: currentUploads,
@@ -2965,7 +2968,15 @@ export function MediaPane({
                     }}
                   />
                 ) : null}
-                {wallItems.length > 0 && music && libraryVisible ? (
+                {computersUnknown ? (
+                  <EmptyState
+                    data-media-failure
+                    role="status"
+                    variant="list"
+                    title="Your Computers are unavailable"
+                    description="Retry the Computer list in the desktop to continue."
+                  />
+                ) : wallItems.length > 0 && music && libraryVisible ? (
                   <Suspense fallback={<TracksLoading />}>
                     <MusicView
                       app={connection.app}

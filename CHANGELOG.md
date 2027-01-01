@@ -1,5 +1,22 @@
 # @fungi.computer/prints
 
+## 0.36.19
+
+### Patch Changes
+
+- Changes since 0.36.18:
+
+  - fix(prints): admit picture reads and preserve pending windows
+  - fix(prints): keep unread Computers distinct from an empty library
+  - fix(prints): end silent picture reads with Retry
+
+- Updated dependencies
+  - @fungi.computer/agar@0.69.1
+  - @fungi.computer/agar-browser@0.7.9
+  - @fungi.computer/darkroom@0.17.21
+  - @fungi.computer/parakeet@0.39.12
+  - @fungi.computer/computer-contract@0.9.2
+
 ## 0.36.18
 
 ### Patch Changes
