@@ -193,6 +193,7 @@ export type CaptureOptions = {
   modelsError?: boolean;
   characterVoices?: boolean;
   computerSelected?: boolean;
+  teamHasComputers?: boolean | null;
   insufficientCredits?: boolean;
   libraryFailure?: "styles-read" | "style-save" | "characters-read";
   openTeamBilling?: AppRoot["ui"]["openTeamBilling"];
@@ -215,6 +216,8 @@ export type CaptureOptions = {
   onGenerationComplete?: () => void;
   /** Controlled Computer response availability for loading/error stories. */
   beforeRead?: (path: string) => Promise<void>;
+  /** Browser proof: real file HTTP responses, including headers and streaming bytes. */
+  readFileUrl?: string;
   /** Hold real directory reads while a browser proof receives new prints. */
   beforeList?: (path: string, limit: number) => Promise<void>;
   /** Delay one real Library request at the host boundary for race proofs. */
@@ -1413,18 +1416,26 @@ export function createPrintsFixture(
       list: ({ path, limit, offset }) => listFixture(path, limit, offset),
     });
     register(computerReadFile, {
-      open: ({ path }) =>
+      open: ({ path, resize }) =>
         Promise.resolve(
           new RpcStub(
             new (class extends RpcTarget {
+              readonly stop = new AbortController();
               async response() {
                 await opt.beforeRead?.(path);
                 const read = files.get(path);
+                const query = new URLSearchParams({ path });
+                for (const [name, value] of Object.entries(resize ?? {}))
+                  query.set(name, String(value));
                 return Object.assign(
-                  hostAnswers.get(path)?.() ??
-                    new Response(read ? await read() : null, {
-                      status: read ? 200 : 404,
-                    }),
+                  opt.readFileUrl
+                    ? await fetch(opt.readFileUrl + "?" + query.toString(), {
+                        signal: this.stop.signal,
+                      })
+                    : (hostAnswers.get(path)?.() ??
+                        new Response(read ? await read() : null, {
+                          status: read ? 200 : 404,
+                        })),
                   {
                     [Symbol.dispose]() {
                       /* In-memory response has no remote resource. */
@@ -1433,7 +1444,7 @@ export function createPrintsFixture(
                 );
               }
               close() {
-                /* Local sample fetch owns no host operation. */
+                this.stop.abort();
               }
             })(),
           ),
@@ -1828,6 +1839,8 @@ export function createPrintsFixture(
     openRequest: null,
     visibility: "visible",
   };
+  if (opt.teamHasComputers !== undefined)
+    context = { ...context, teamHasComputers: opt.teamHasComputers };
   const contextListeners = new Set<
     (value: ReturnType<AppRoot["context"]["get"]>) => void
   >();

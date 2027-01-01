@@ -1,10 +1,10 @@
+import { readPrintsFile } from "./prints-read-client.js";
 import { isAudioPath } from "./audio-media.js";
 import { isVideoPath } from "./local-images.js";
 import type { AppRoot } from "@fungi.computer/agar";
 import {
   ReadDeadlineError,
   unreachableComputerLine,
-  withAnswerDeadline,
   withReadDeadline,
 } from "./read-deadline.js";
 import { AppError, describeAppError } from "@fungi.computer/agar/errors";
@@ -14,7 +14,6 @@ import {
   computerList,
   computerReadFile,
   listComputerFiles,
-  readComputerFile,
 } from "@fungi.computer/agar/computer";
 import {
   infiniteQueryOptions,
@@ -320,13 +319,12 @@ function galleryFileQuery(
             code: "DISCONNECTED",
             retryable: true,
           });
-        // Only a picture may show its saved version, and the host limits its
-        // wait for the Computer. A limit here would count the preview queue.
-        // Video and sound wait for the current file, with a limit on the answer.
+        // Current-file authority stays with the host. The page also owns its
+        // wait: a lost browser request must leave a failed tile, not a loader.
         const display = !isVideoPath(entry.path) && !isAudioPath(entry.path);
         let savedCopy = false;
-        const read = (readSignal: AbortSignal, onAnswer?: () => void) =>
-          readComputerFile(
+        const read = (readSignal: AbortSignal) =>
+          readPrintsFile(
             app.capabilities,
             {
               path: entry.path,
@@ -334,7 +332,6 @@ function galleryFileQuery(
             },
             {
               signal: readSignal,
-              onAnswer,
               onSavedCopy: () => {
                 savedCopy = true;
               },
@@ -344,9 +341,7 @@ function galleryFileQuery(
                   : { width: 512, format: "webp" },
             },
           );
-        const file = display
-          ? await read(signal)
-          : await withAnswerDeadline("The Computer file", read, signal);
+        const file = await read(signal);
         return {
           file: new File([file], file.name, {
             type: file.type,

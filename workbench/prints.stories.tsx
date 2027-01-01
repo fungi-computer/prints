@@ -24,6 +24,7 @@ function Workbench({
   scenario,
   generationDelayMs,
   beforeRead,
+  readFileUrl,
   finishGeneration,
   mediaSetup,
   imageCount,
@@ -56,6 +57,7 @@ function Workbench({
   scenario: Parameters<typeof createPrintsFixture>[0] | "disconnected";
   generationDelayMs?: number;
   beforeRead?: CaptureOptions["beforeRead"];
+  readFileUrl?: string;
   finishGeneration?: CaptureOptions["finishGeneration"];
   mediaSetup?: CaptureOptions["mediaSetup"];
 }) {
@@ -112,6 +114,7 @@ function Workbench({
     if (quoteUrl !== undefined) options.quoteUrl = quoteUrl;
     if (favoritesFail !== undefined) options.favoritesFail = favoritesFail;
     if (beforeRead !== undefined) options.beforeRead = beforeRead;
+    if (readFileUrl !== undefined) options.readFileUrl = readFileUrl;
     if (incoming) {
       options.beforeList = incoming.beforeList;
       options.beforeRead = incoming.beforeRead;
@@ -466,4 +469,29 @@ export const PagingArrivals = () => (
 
 export const GalleryRaces = () => (
   <Workbench scenario="library" imageCopies={12} galleryRaces />
+);
+
+/** The browser holds real readFile HTTP requests; no product failure is fabricated. */
+export const HeldPictureRequests = () => (
+  <Workbench
+    scenario="studio"
+    imageCount={3}
+    readFileUrl={
+      new URLSearchParams(location.search).get("readFileUrl") ??
+      "/fixtures/readFile"
+    }
+  />
+);
+
+/** Forty visible previews may all wait for the Computer's preview queue. */
+export const QueuedPictureRequests = () => (
+  <Workbench
+    scenario="studio"
+    imageCount={8}
+    imageCopies={5}
+    readFileUrl={
+      new URLSearchParams(location.search).get("readFileUrl") ??
+      "/fixtures/readFile"
+    }
+  />
 );

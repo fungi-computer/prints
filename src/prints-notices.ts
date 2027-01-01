@@ -46,6 +46,8 @@ export type NoticeState = {
   /** The person has as many runs going as they may, so Generate is off. */
   gallerySlots: readonly GallerySlot[];
   computerId: string | null;
+  /** The desktop has not obtained the inventory, not an empty Computer list. */
+  computersUnknown: boolean;
   failed: readonly string[];
   uploadError: string | null;
   uploads: ReturnType<typeof useComputerUploads>["items"];
@@ -82,6 +84,7 @@ export function noticesFor({
   activeGenerations,
   gallerySlots,
   computerId,
+  computersUnknown,
   failed,
   uploadError,
   uploads,
@@ -109,7 +112,18 @@ export function noticesFor({
       title: description.title,
       detail: description.message,
     });
-  } else if (computerId === null)
+  } else if (computerId === null && computersUnknown)
+    notices.push({
+      key: "computers-unavailable",
+      group: "Setup",
+      tone: "warning",
+      blocking: true,
+      short: "Computers unavailable",
+      title: "Your Computers are unavailable",
+      detail: "Retry the Computer list in the desktop to continue.",
+      actions: [],
+    });
+  else if (computerId === null)
     notices.push({
       key: "no-computer",
       group: "Setup",
