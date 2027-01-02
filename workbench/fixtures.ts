@@ -1150,7 +1150,7 @@ export function createPrintsFixture(
           );
         return Promise.resolve(characterList());
       case memberMethods.keepCharacterVoice: {
-        const command = input(keepCharacterVoiceInputSchema);
+        const command = keepCharacterVoiceInputSchema.parse(body);
         const presets =
           listMediaModels().find((model) => model.audio?.mode === "speech")
             ?.audio?.voices ?? [];
@@ -1164,7 +1164,7 @@ export function createPrintsFixture(
         return Promise.resolve({ voice, voiceLabel: label });
       }
       case memberMethods.saveCharacter: {
-        const command = input(saveCharacterInputSchema);
+        const command = saveCharacterInputSchema.parse(body);
         const index = savedCharacters.findIndex(
           (character) => character.id === command.id,
         );
@@ -1189,7 +1189,7 @@ export function createPrintsFixture(
         return Promise.resolve(characterList());
       }
       case memberMethods.deleteCharacter: {
-        const command = input(deleteCharacterInputSchema);
+        const command = deleteCharacterInputSchema.parse(body);
         const index = savedCharacters.findIndex(
           (character) => character.id === command.id,
         );

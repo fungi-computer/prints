@@ -86,9 +86,6 @@ type RowAction =
   | "onInfo"
   | "onMove"
   | "onDelete"
-  | "onBilling"
-  | "onRetry"
-  | "onDismiss"
   | "onStop";
 
 /**
@@ -152,9 +149,6 @@ export function MusicView(props: MusicViewProps): React.JSX.Element {
               title={typed === "" ? fileName(item.path) : typed}
               failed={item.error !== undefined}
               state={item.error ?? item.pendingLabel}
-              billing={item.onBilling !== undefined}
-              retry={item.onRetry !== undefined}
-              dismiss={item.onDismiss !== undefined}
               stop={item.onStop !== undefined}
               actions={actions}
             />
@@ -195,9 +189,6 @@ const UnfinishedRow = memo(function UnfinishedRow({
   title,
   failed,
   state,
-  billing,
-  retry,
-  dismiss,
   stop,
   actions,
 }: Readonly<{
@@ -205,9 +196,6 @@ const UnfinishedRow = memo(function UnfinishedRow({
   title: string;
   failed: boolean;
   state: string | undefined;
-  billing: boolean;
-  retry: boolean;
-  dismiss: boolean;
   stop: boolean;
   actions: RowActions;
 }>) {
@@ -229,19 +217,9 @@ const UnfinishedRow = memo(function UnfinishedRow({
         {state ?? "Making…"}
       </span>
       <span className="prints-track-actions">
-        {billing ? (
-          <Button size="xs" variant="ghost" onClick={act("onBilling")}>
-            Add credit
-          </Button>
-        ) : null}
-        {retry ? (
-          <Button size="xs" variant="ghost" onClick={act("onRetry")}>
-            Retry
-          </Button>
-        ) : null}
-        {dismiss ? (
-          <Button size="xs" variant="ghost" onClick={act("onDismiss")}>
-            Dismiss
+        {failed ? (
+          <Button size="xs" variant="ghost" onClick={act("onOpen")}>
+            Open card
           </Button>
         ) : null}
         {stop ? (

@@ -1,3 +1,10 @@
+import {
+  describeCreditRefusal,
+  isCreditCause,
+  type CreditNoticeFacts,
+  type CreditRefusalDescription,
+  type CreditRefusalSubject,
+} from "@fungi.computer/agar/failure";
 import { modelName } from "./model-name.js";
 import { AUDIO_TILE_SIZE } from "./audio-media.js";
 import {
@@ -548,7 +555,36 @@ export function storedFailureTile(failure: GenerationFailure): string {
 
 /** Whether only adding Team credit lets this stored run succeed. */
 export function storedFailureNeedsCredit(failure: GenerationFailure): boolean {
-  return failure.reason === "INSUFFICIENT_CREDIT";
+  return (
+    failure.reason === "INSUFFICIENT_CREDIT" || isCreditCause(failure.message)
+  );
+}
+
+/** Shared copy from the original failed settings, a host quote, and current-person facts. */
+export function creditNoticeFor(
+  failure: GenerationFailure,
+  model: MediaModel | undefined,
+  facts: CreditNoticeFacts | undefined,
+  priceMilliunits?: number,
+): CreditRefusalDescription | undefined {
+  if (!storedFailureNeedsCredit(failure)) return undefined;
+  const subject: CreditRefusalSubject | undefined =
+    model?.kind === "video"
+      ? "video"
+      : model?.kind === "image"
+        ? "picture"
+        : model?.kind === "audio"
+          ? model.audio?.mode === "music"
+            ? "music"
+            : "voice"
+          : undefined;
+  return describeCreditRefusal({
+    subject,
+    facts,
+    priceMilliunits,
+    cause: failure.message,
+    beforeProvider: failure.beforeProvider === true,
+  });
 }
 
 /** Whether Retry can help: false when the same request would fail the same way. */
@@ -674,6 +710,14 @@ export function generationFailureOf(
   context: GenerationFailureContext = {},
 ): GenerationFailure {
   const reason = decodeAppErrorCode(cause);
+  // billing also names post-provider settlement. Only these host refusal
+  // envelopes are the MediaBillingRefusal before the durable dispatch gate.
+  const refused =
+    cause instanceof MediaGenerationError &&
+    cause.stage === "billing" &&
+    (cause.code === "INSUFFICIENT_CREDIT" || isCreditCause(cause.message))
+      ? cause
+      : undefined;
   return {
     reason:
       reason._tag === "Some"
@@ -681,7 +725,10 @@ export function generationFailureOf(
         : needsGatewayCredits(cause)
           ? "INSUFFICIENT_CREDIT"
           : "UNKNOWN",
-    message: describeGenerationError(cause, context).message,
+    // Keep host funding facts independent of a person's display/balance.
+    message:
+      refused?.message ?? describeGenerationError(cause, context).message,
+    ...(refused !== undefined && { beforeProvider: true as const }),
   };
 }
 

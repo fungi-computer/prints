@@ -40,7 +40,21 @@ import {
   missingLibrary,
   selectedLibrary,
 } from "./library-selection.js";
-import { memberBackendMethods } from "./member-methods.js";
+import {
+  memberBackendMethods,
+  saveCharacterMetadata,
+  deleteCharacterMetadata,
+  keepCharacterPresetVoice,
+} from "./member-methods.js";
+import {
+  agentSaveCharacterInputSchema,
+  deleteCharacterInputSchema,
+} from "../src/prompt-character-mutations.js";
+import {
+  keptCharacters,
+  keptPromptCharactersSchema,
+  promptCharactersSchema,
+} from "../src/prompt-characters.js";
 import {
   outputAtPathInputSchema,
   outputItemSchema,
@@ -145,10 +159,6 @@ import {
   recordPrintCharacters,
 } from "./prompt-characters.js";
 import {
-  CHARACTER_DESCRIPTION_LIMIT,
-  MAX_CHARACTERS,
-  MAX_CHARACTER_REFERENCES,
-  CHARACTER_NAME_LIMIT,
   mentionNames,
   planCharacters,
   planSpeech,
@@ -982,7 +992,7 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
     ...episodeMethods,
     listModels: defineAppMethod({
       description:
-        "List image, video and audio models available through this App's admitted Media access. A model with transform metadata edits one source image (remove background, upscale) and is not a generator; do not use it with generateImage.",
+        "List image, video and audio models available through this App's admitted Media access. Speech models include audio.voices with preset id and label for saveCharacter voicePresetId. A model with transform metadata edits one source image (remove background, upscale) and is not a generator; do not use it with generateImage.",
       effect: "read",
       requires: ["media.generation"],
       input: empty,
@@ -1007,44 +1017,64 @@ export const appBackend = defineAppBackend<PrintsMethodContext>({
             });
       },
     }),
+    saveCharacter: defineAppMethod({
+      description:
+        'Create or change a saved Prints character. Call listSavedCharacters first; to change one, pass its id and ONLY the fields the person asked to change. Omitted fields keep their current stored values; never copy unchanged fields from an earlier reading. Send voice: null to remove a voice, references: [] to remove pictures, or description: "" to clear the description. Never overwrite an existing same-name character unasked: say it exists. Omit id and provide name, description and references to create. Reference pictures are paths on the admitted Computer, including chat pictures already saved there (up to 8 per character). Select voicePresetId from listModels audio.voices, or supply a kept voice reference; do not send both, or voiceLabel. Keeping a preset makes no speech call or charge.',
+      label: "Save a Prints character",
+      effect: "write",
+      requires: ["media.generation"],
+      input: agentSaveCharacterInputSchema,
+      output: promptCharactersSchema,
+      handler: async (input, context, caller) => {
+        if (caller.computerId === null)
+          throw new AppMethodRefusal("invalid", noComputerSelectedMessage);
+        const { voicePresetId, ...character } = input;
+        if (voicePresetId !== undefined) {
+          const kept = await keepCharacterPresetVoice(context, voicePresetId);
+          character.voice = kept.voice;
+        }
+        return saveCharacterMetadata(context, {
+          ...character,
+          computerId: caller.computerId,
+        });
+      },
+    }),
+    deleteCharacter: defineAppMethod({
+      description:
+        "Delete one saved Prints character by its id from listSavedCharacters. Delete only when the person explicitly asks. This does not remove its pictures or earlier prints.",
+      label: "Delete a Prints character",
+      effect: "write",
+      requires: [],
+      input: deleteCharacterInputSchema.omit({ computerId: true }),
+      output: promptCharactersSchema,
+      handler: (input, context, caller) => {
+        if (caller.computerId === null)
+          throw new AppMethodRefusal("invalid", noComputerSelectedMessage);
+        return deleteCharacterMetadata(context, input.id);
+      },
+    }),
     listCharacters: defineAppMethod({
       description:
-        "List the saved Prints characters, by name. Each has a description and reference images (paths on the Computer; the count summed over the characters you pass is what the model's maxReferences must cover). Pass names as generateImage characters, or write @name in the prompt; the description joins the prompt and the references join settings.references. An assigned voice includes its saved voice reference and label. Names are case-insensitive. If the user names a character that is not listed, ask before generating.",
+        "List the saved Prints characters by name, without ids. Each has a description and reference images (paths on the Computer; the count summed over the characters you pass is what the model's maxReferences must cover). Pass names as generateImage characters, or write @name in the prompt; the description joins the prompt and the references join settings.references. An assigned voice includes its saved voice reference and label. Names are case-insensitive. For the ids saveCharacter and deleteCharacter need, call listSavedCharacters. If the user names a character that is not listed, ask before generating.",
       effect: "read",
       requires: [],
       input: empty,
-      output: z.strictObject({
-        characters: z
-          .array(
-            z.strictObject({
-              name: z.string().min(1).max(CHARACTER_NAME_LIMIT),
-              description: z.string().max(CHARACTER_DESCRIPTION_LIMIT),
-              references: z
-                .array(z.strictObject({ path }))
-                .max(MAX_CHARACTER_REFERENCES),
-              voice: z.string().min(1).max(64).optional(),
-              voiceLabel: z.string().min(1).max(32).optional(),
-            }),
-          )
-          .max(MAX_CHARACTERS),
-      }),
+      output: keptPromptCharactersSchema,
       handler: (_input, context) => ({
-        characters: listPromptCharacters(context.ctx.storage.sql).map(
-          (character) => {
-            const base = {
-              name: character.name,
-              description: character.description,
-              references: character.references.map(({ path }) => ({ path })),
-            };
-            return !("voice" in character)
-              ? base
-              : {
-                  ...base,
-                  voice: character.voice,
-                  voiceLabel: character.voiceLabel,
-                };
-          },
+        characters: keptCharacters(
+          listPromptCharacters(context.ctx.storage.sql),
         ),
+      }),
+    }),
+    listSavedCharacters: defineAppMethod({
+      description:
+        "List the saved Prints characters with the stable id saveCharacter and deleteCharacter need, and an assigned voice with its label. The characters and their fields are the same ones listCharacters answers; call this one when you are about to change or delete a character.",
+      effect: "read",
+      requires: [],
+      input: empty,
+      output: promptCharactersSchema,
+      handler: (_input, context) => ({
+        characters: listPromptCharacters(context.ctx.storage.sql),
       }),
     }),
     listStyles: defineAppMethod({

@@ -1,5 +1,33 @@
 # @fungi.computer/prints
 
+## 0.37.0
+
+### Minor Changes
+
+- Changes since 0.36.23:
+
+  - fix(prints): keep the Agent character list a saved Workflow can still run
+  - fix: preserve credit refusal recovery across existing cards
+  - fix: keep credit refusals truthful and explicitly retryable
+  - fix(prints): preserve characters across stale edits and failed saves
+  - fix(prints): preserve character names across App discovery
+  - feat(prints): let Agents manage saved characters
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.7.11
+  - @fungi.computer/agar@0.69.3
+  - @fungi.computer/cairn@0.1.4
+  - @fungi.computer/darkroom@0.17.24
+  - @fungi.computer/parakeet@0.39.16
+  - @fungi.computer/computer-contract@0.9.5
+  - @fungi.computer/caps@0.31.0
+
 ## 0.36.23
 
 ### Patch Changes

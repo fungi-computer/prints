@@ -1,4 +1,3 @@
-import * as Schema from "effect/Schema";
 import * as z from "zod";
 import { voiceRefSchema, type Voice } from "@fungi.computer/darkroom";
 import {
@@ -8,10 +7,6 @@ import {
   characterSchema,
   type PromptCharacter,
 } from "../src/prompt-characters.js";
-
-const decodePromptCharacter = Schema.decodeUnknownSync(characterSchema, {
-  onExcessProperty: "error",
-});
 
 const characterRow = z.strictObject({
   id: z.number().int(),
@@ -82,7 +77,7 @@ export function listPromptCharacters(sql: SqlStorage): PromptCharacter[] {
           .filter((reference) => reference.character_id === character.id)
           .map(({ path }) => ({ path })),
       };
-      return decodePromptCharacter(
+      return characterSchema.parse(
         voice_ref === null
           ? projected
           : { ...projected, voice: voice_ref, voiceLabel: voice_label },
