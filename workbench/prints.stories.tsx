@@ -24,6 +24,8 @@ function Workbench({
   scenario,
   generationDelayMs,
   beforeRead,
+  beforeList,
+  beforeLibraryMethod,
   readFileUrl,
   finishGeneration,
   mediaSetup,
@@ -57,6 +59,8 @@ function Workbench({
   scenario: Parameters<typeof createPrintsFixture>[0] | "disconnected";
   generationDelayMs?: number;
   beforeRead?: CaptureOptions["beforeRead"];
+  beforeList?: CaptureOptions["beforeList"];
+  beforeLibraryMethod?: CaptureOptions["beforeLibraryMethod"];
   readFileUrl?: string;
   finishGeneration?: CaptureOptions["finishGeneration"];
   mediaSetup?: CaptureOptions["mediaSetup"];
@@ -114,6 +118,9 @@ function Workbench({
     if (quoteUrl !== undefined) options.quoteUrl = quoteUrl;
     if (favoritesFail !== undefined) options.favoritesFail = favoritesFail;
     if (beforeRead !== undefined) options.beforeRead = beforeRead;
+    if (beforeList !== undefined) options.beforeList = beforeList;
+    if (beforeLibraryMethod !== undefined)
+      options.beforeLibraryMethod = beforeLibraryMethod;
     if (readFileUrl !== undefined) options.readFileUrl = readFileUrl;
     if (incoming) {
       options.beforeList = incoming.beforeList;
@@ -170,6 +177,98 @@ function Workbench({
 export const CharacterVoices = () => (
   <Workbench scenario="studio" characterVoices />
 );
+
+/** Real fixture directory pages and metadata can be held independently. */
+export const PageReads = () => {
+  const [listingHeld, setListingHeld] = useState(false);
+  const [detailsHeld, setDetailsHeld] = useState(false);
+  const [pages, setPages] = useState(0);
+  const [control] = useState(() => {
+    let releaseListing!: () => void;
+    let releaseDetails!: () => void;
+    const listing = new Promise<void>((resolve) => {
+      releaseListing = resolve;
+    });
+    const details = new Promise<void>((resolve) => {
+      releaseDetails = resolve;
+    });
+    let listingReleased = false;
+    let detailsReleased = false;
+    let read = 0;
+    return {
+      beforeList: async ({
+        path,
+        limit,
+        offset,
+      }: Parameters<NonNullable<CaptureOptions["beforeList"]>>[0]) => {
+        if (path !== "/media" || limit === 1) return;
+        read += 1;
+        setPages(read);
+        if (offset === 0 || listingReleased) return;
+        setListingHeld(true);
+        await listing;
+        setListingHeld(false);
+      },
+      beforeLibraryMethod: async (method: string) => {
+        if (method !== "describeFiles" || detailsReleased) return;
+        setDetailsHeld(true);
+        await details;
+        setDetailsHeld(false);
+      },
+      releaseListing: () => {
+        listingReleased = true;
+        releaseListing();
+        setListingHeld(false);
+      },
+      releaseDetails: () => {
+        detailsReleased = true;
+        releaseDetails();
+        setDetailsHeld(false);
+      },
+    };
+  });
+  useEffect(
+    () => () => {
+      control.releaseListing();
+      control.releaseDetails();
+    },
+    [control],
+  );
+  return (
+    <>
+      <Workbench
+        scenario="library"
+        imageCopies={50}
+        beforeList={control.beforeList}
+        beforeLibraryMethod={control.beforeLibraryMethod}
+      />
+      <aside
+        data-page-read-proof
+        data-list-held={listingHeld}
+        data-details-held={detailsHeld}
+        data-list-reads={pages}
+        style={{
+          position: "fixed",
+          zIndex: 1000,
+          top: 2,
+          right: 80,
+          display: "flex",
+          flexWrap: "wrap",
+          gap: 4,
+          fontSize: 10,
+          maxWidth: "calc(100vw - 90px)",
+        }}
+      >
+        <button type="button" onClick={control.releaseListing}>
+          Release directory
+        </button>
+        <button type="button" onClick={control.releaseDetails}>
+          Release details
+        </button>
+      </aside>
+    </>
+  );
+};
 
 export const Studio = () => <Workbench scenario="studio" />;
 /** Full inspector controls with unbroken file and prompt text. */

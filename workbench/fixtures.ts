@@ -219,7 +219,9 @@ export type CaptureOptions = {
   /** Browser proof: real file HTTP responses, including headers and streaming bytes. */
   readFileUrl?: string;
   /** Hold real directory reads while a browser proof receives new prints. */
-  beforeList?: (path: string, limit: number) => Promise<void>;
+  beforeList?: (
+    request: Readonly<{ path: string; limit: number; offset: number }>,
+  ) => Promise<void>;
   /** Delay one real Library request at the host boundary for race proofs. */
   beforeLibraryMethod?: (method: string, input: string) => Promise<void>;
 };
@@ -876,7 +878,7 @@ export function createPrintsFixture(
     name === path || name.startsWith(`${path}/`);
   /** The Computer's directory listing over the fixture's files, as its `list` answers it. */
   const listFixture = async (path: string, limit: number, offset: number) => {
-    await opt.beforeList?.(path, limit);
+    await opt.beforeList?.({ path, limit, offset });
     if (scenario === "gallery-loading" && limit !== 1)
       return new Promise<{
         path: string;

@@ -1,3 +1,4 @@
+import type { CaptureOptions } from "./fixtures.js";
 import { useEffect, useState } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import type { AppRoot } from "@fungi.computer/agar";
@@ -63,7 +64,10 @@ export function createPagingArrivalControl() {
         notify();
       }
     },
-    beforeList: async (path: string, limit: number) => {
+    beforeList: async ({
+      path,
+      limit,
+    }: Parameters<NonNullable<CaptureOptions["beforeList"]>>[0]) => {
       if (!held || path !== "/media" || limit === 1) return;
       pending += 1;
       notify();

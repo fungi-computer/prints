@@ -8,6 +8,7 @@ import {
 import { AppError, failureCause } from "@fungi.computer/agar/errors";
 import type { WhistleJsonValue } from "@fungi.computer/whistle";
 import { pathsPerCall } from "./library-view.js";
+import { withReadDeadline } from "./read-deadline.js";
 
 const refusal = z.object({
   error: z.string(),
@@ -90,6 +91,17 @@ function refusalCause(refused: z.output<typeof refusal>): string {
 /** A request the host's gate refused states this reason, as it crosses the host transport. */
 const rejectedRequest = z.object({ reason: z.literal("invalid_argument") });
 
+// Only reads share the window's read deadline. File changes, episode saves
+// and generation retain their host lifetime.
+const reads = new Set([
+  "describeFiles",
+  "listFavorites",
+  "listCollections",
+  "listEpisodes",
+  "getEpisode",
+  "getShot",
+]);
+
 /**
  * Prints' own backend answers a refusal as `{error}`; the UI says it as a
  * thrown failure that names the cause. Only a reply in the wrong shape is a
@@ -109,9 +121,11 @@ export async function callPrints<T>(
     );
   let reply: WhistleJsonValue;
   try {
-    reply = await app.capabilities
-      .require(appMethods)
-      .call(method, JSON.stringify(input));
+    const call = () =>
+      app.capabilities.require(appMethods).call(method, JSON.stringify(input));
+    reply = await (reads.has(method)
+      ? withReadDeadline("Prints", call)
+      : call());
   } catch (cause) {
     // The host states a request its gate refused as an invalid argument; that
     // is the request being rejected, not a broken host.

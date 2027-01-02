@@ -174,7 +174,7 @@ type ListingCursor = Readonly<{
   after: string | null;
 }>;
 
-/** Read enough entries to fill one page of prints, without dropping a tail. */
+/** Read one producer page and carry its directory or favorites cursor forward. */
 export function galleryListingQuery(
   app: AppRoot | null,
   source: ListingSource | null,
@@ -244,13 +244,13 @@ export function galleryListingQuery(
       const folders: string[] = [];
       let queue = [...pageParam.queue];
       let offset = pageParam.offset;
-      while (entries.length < listingPageSize && queue.length > 0) {
+      if (queue.length > 0) {
         stillSelected();
         const directory = queue[0];
         const page = await withReadDeadline("The Computer", () =>
           listComputerFiles(app.capabilities, {
             path: directory,
-            limit: listingPageSize - entries.length,
+            limit: listingPageSize,
             offset,
           }),
         );
@@ -392,9 +392,8 @@ export function useMediaGallery(
   const { sort, show } = arrangement;
   const listingOptions = galleryListingQuery(app, source);
   const listing = useInfiniteQuery(listingOptions);
-  // The directory pages by offset in its own order, so a page can hold files
-  // that belong above ones already shown. Read the whole listing (names and
-  // times only, no bytes), order it once, and reveal it a page at a time.
+  // Continue reading names in the background. Pictures from each answered
+  // producer page can be shown without waiting for the rest of the catalog.
   const fetchNextListingPage = listing.fetchNextPage;
   useEffect(() => {
     if (
@@ -412,9 +411,10 @@ export function useMediaGallery(
     listing.data,
     fetchNextListingPage,
   ]);
-  // Offset pages are not a display order. Keep the last complete catalog while
-  // refreshing, then reconcile its revealed identities against the new order.
-  const listingWhole = !listing.hasNextPage || listing.error !== null;
+  // A partial scan may add pictures, but only a complete catalog may remove
+  // a known path or advance the fence that rejects late file replies.
+  const listingComplete = listing.data !== undefined && !listing.hasNextPage;
+  const listingScanning = listing.hasNextPage && listing.error === null;
   // Favorites first needs the Team's hearts under the library, read once.
   const favoriteSet = useQuery({
     queryKey: galleryKeys.favoritePaths(app),
@@ -443,21 +443,14 @@ export function useMediaGallery(
   const favoritePaths = favoriteSet.data ?? noFavorites;
   const catalog = useMemo(
     () =>
-      listingOptions.enabled && listing.data && listingWhole
+      listingOptions.enabled && listing.data
         ? arrangeEntries(
             orderLibraryEntries(listing.data.pages),
             { sort, show },
             favoritePaths,
           )
         : null,
-    [
-      listing.data,
-      listingOptions.enabled,
-      listingWhole,
-      sort,
-      show,
-      favoritePaths,
-    ],
+    [listing.data, listingOptions.enabled, sort, show, favoritePaths],
   );
   const revealKey = `${computerId ?? ""}|${sourceKey(source) ?? ""}|${sort}|${show}`;
   const [revealed, setRevealed] = useState<{
@@ -472,13 +465,35 @@ export function useMediaGallery(
     revision: 0,
   }));
   const previous = revealed.key === revealKey ? revealed : null;
-  const ordered = listingOptions.enabled
-    ? (catalog ?? previous?.catalog ?? emptyCatalog)
-    : emptyCatalog;
+  const previousCatalog = previous?.catalog ?? emptyCatalog;
+  const ordered = useMemo(() => {
+    if (!listingOptions.enabled) return emptyCatalog;
+    if (catalog === null) return previousCatalog;
+    if (listingComplete) return catalog;
+    const paths = new Set(catalog.map((entry) => entry.path));
+    if (previousCatalog.every((entry) => paths.has(entry.path))) return catalog;
+    const combined = arrangeEntries(
+      orderLibraryEntries([{ entries: previousCatalog }, { entries: catalog }]),
+      { sort, show },
+      favoritePaths,
+    );
+    return combined.length === previousCatalog.length &&
+      combined.every((entry, index) => entry === previousCatalog[index])
+      ? previousCatalog
+      : combined;
+  }, [
+    listingOptions.enabled,
+    catalog,
+    previousCatalog,
+    listingComplete,
+    sort,
+    show,
+    favoritePaths,
+  ]);
   const revision =
-    catalog === null
+    catalog === null || !listingComplete
       ? (previous?.revision ?? 0)
-      : (listing.data?.pages[0]?.revision ?? 0);
+      : (listing.data.pages[0]?.revision ?? 0);
   const catalogPaths = useMemo(
     () => new Set(ordered.map((entry) => entry.path)),
     [ordered],
@@ -605,7 +620,7 @@ export function useMediaGallery(
     failures: files.failures,
     failureCauses: files.failureCauses,
     error: listing.error,
-    loading: listing.isFetching || !listingWhole || files.loading,
+    loading: listing.isFetching || listingScanning || files.loading,
     hasNextPage: hasHidden,
     nextPageReady: hasHidden,
     refresh: () => {

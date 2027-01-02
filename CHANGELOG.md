@@ -1,5 +1,13 @@
 # @fungi.computer/prints
 
+## 0.36.20
+
+### Patch Changes
+
+- Changes since 0.36.19:
+
+  - fix(prints): bound read waits and reveal arriving gallery pages
+
 ## 0.36.19
 
 ### Patch Changes
