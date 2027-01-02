@@ -32,7 +32,7 @@ import {
 
 /** How long the draft must hold still before the host is asked for a price. */
 const QUOTE_DELAY_MS = 400;
-/** How long a send waits for its price before saying the host did not answer. */
+/** How long a price read, or a send waiting for it, gives the host to answer. */
 const QUOTE_DEADLINE_MS = 10_000;
 
 /**
@@ -143,10 +143,15 @@ function generationQuoteQuery(
   return queryOptions({
     queryKey: ["prints", "quote", session?.computerId ?? null, settled.key],
     enabled: session !== undefined && settled.settings !== null,
-    queryFn: () =>
-      session === undefined || settled.settings === null
-        ? null
-        : session.quote(settled.settings),
+    queryFn: () => {
+      const settings = settled.settings;
+      if (session === undefined || settings === null) return null;
+      return withReadDeadline(
+        "The price",
+        () => session.quote(settings),
+        QUOTE_DEADLINE_MS,
+      );
+    },
     staleTime: 60_000,
     retry: false,
   });
@@ -209,7 +214,7 @@ export function useGenerationQuote(
 ): GenerationQuote {
   const client = useQueryClient();
   const status = useGenerationQuoteStatus(session, settings);
-  // A price that never answers stays pending, so the failure shown is kept here.
+  // Keep the price failure a send has already shown while its query is pending.
   const [shownFailure, setShownFailure] = useState<string | null>(null);
   return {
     price:

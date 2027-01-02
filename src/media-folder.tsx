@@ -155,9 +155,11 @@ export function useMediaFolder(
       return failureMessage("Could not use this folder", cause);
     }
   };
-  const unavailable = query.isError || listing.isError;
-  const destination =
-    unavailable || !query.data?.configured ? null : query.data.path;
+  // A next-page failure belongs to the view, not the already answered folder.
+  const unavailable =
+    query.isError || (listing.isError && !listing.isFetchNextPageError);
+  const chosenPath = query.data?.configured ? query.data.path : null;
+  const destination = unavailable ? null : chosenPath;
   // New prints and uploads land in the folder being viewed, else at the root.
   const landingPath =
     destination === null
@@ -165,12 +167,14 @@ export function useMediaFolder(
       : view.kind === "folder"
         ? joinFolder(destination, view.folder)
         : destination;
+  // Reads retain cached pictures during failed validation and its Retry.
+  // The destination and landing path still gate new writes until it answers.
   const source: ListingSource | null =
-    destination === null
+    chosenPath === null
       ? null
       : view.kind === "folder"
-        ? { kind: "folder", path: landingPath ?? destination }
-        : { kind: view.kind, path: destination };
+        ? { kind: "folder", path: joinFolder(chosenPath, view.folder) }
+        : { kind: view.kind, path: chosenPath };
   return {
     view,
     views,

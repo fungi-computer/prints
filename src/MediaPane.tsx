@@ -1829,6 +1829,13 @@ export function MediaPane({
   }, [printNavigation.error]);
   // A failed read of the folder or of the open view says why, once, in the wall.
   const wallFailure = folder.failure ?? gallery.error;
+  const wallFailureMessage =
+    wallFailure === null
+      ? undefined
+      : folder.failure !== null || wallFailure instanceof ReadDeadlineError
+        ? readFailureMessage(wallFailure)
+        : failureCause(wallFailure);
+  const retryWall = folder.failure !== null ? folder.recheck : gallery.refresh;
   const navigationListed = gallery.entries.some(
     (entry) => entry.path === printNavigation.target?.path,
   );
@@ -2968,6 +2975,25 @@ export function MediaPane({
                     }}
                   />
                 ) : null}
+                {!computersUnknown &&
+                wallItems.length > 0 &&
+                wallFailure !== null ? (
+                  <div
+                    data-media-list-failure
+                    role="status"
+                    className="flex items-start gap-2 px-4 py-2 text-sm text-muted-foreground"
+                  >
+                    <span className="min-w-0 flex-1">{wallFailureMessage}</span>
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="ghost"
+                      onClick={retryWall}
+                    >
+                      Retry
+                    </Button>
+                  </div>
+                ) : null}
                 {computersUnknown ? (
                   <EmptyState
                     data-media-failure
@@ -3042,19 +3068,12 @@ export function MediaPane({
                         ? readFailureTitle(folder.failure)
                         : `Couldn't load ${library.title}`
                     }
-                    description={
-                      folder.failure !== null
-                        ? readFailureMessage(folder.failure)
-                        : failureCause(wallFailure)
-                    }
+                    description={wallFailureMessage}
                     actionList={[
                       {
                         label: "Try again",
                         icon: <RotateCw />,
-                        onSelect:
-                          folder.failure !== null
-                            ? folder.recheck
-                            : gallery.refresh,
+                        onSelect: retryWall,
                       },
                       ...(folder.failure !== null && folder.available
                         ? [
