@@ -167,10 +167,12 @@ Agents call Prints through Oyster's MCP endpoint, or at
 
 | Method                     | What it does                                                                                                                                                                              |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `listModels`               | Lists the image and video models, with their sizes, settings and how many references each takes.                                                                                          |
+| `listModels`               | Lists image, video and audio models, their settings and reference limits; speech models include preset voice ids and labels.                                                              |
 | `generateImage`            | Generates one image from a prompt and saves it to the gallery folder. Optional `characters` names saved characters to keep consistent.                                                    |
 | `generateVideo`            | Generates one video. While it works, the method returns `{kind: "pending", retryAfterMs}`; call again with the same inputs after that delay.                                              |
-| `listCharacters`           | Lists the saved characters: name, description and reference image paths. Use the names as `characters` or `@name`.                                                                        |
+| `listCharacters`           | Lists stable ids, names, descriptions, reference paths and saved voices. Use ids to edit or delete; names as `characters` or `@name`.                                                     |
+| `saveCharacter`            | Creates or edits a character by stable id, with a description, up to 8 reference paths and an optional preset voice from `listModels`.                                                    |
+| `deleteCharacter`          | Deletes a character by listed id, only when asked. Its pictures and earlier prints remain.                                                                                                |
 | `listStyles`               | Lists the saved and built-in styles: name and text. Use a name as `style`.                                                                                                                |
 | `listOutputs`              | Lists the prints this App made, newest first. `folder` and `recursive` list one folder or everything under it; each item has its model and a video's duration.                            |
 | `getOutput`                | Reads one print by file path, from any folder: its prompt, model, characters, style and the reference images it used.                                                                     |
@@ -185,6 +187,11 @@ Agents call Prints through Oyster's MCP endpoint, or at
 | `speakDialogue`            | Speaks up to 40 lines with each saved character's assigned voice.                                                                                                                         |
 | `combineAudio`             | Lays a speech or dialogue print under a generated MP4.                                                                                                                                    |
 | `deleteFiles`              | Deletes files from the library. This cannot be undone.                                                                                                                                    |
+
+To create with `saveCharacter`, omit `id` and provide `name`, `description` and
+`references`. To edit, pass the listed `id` and **only the requested fields**;
+omitted fields keep their current stored values, not an earlier reading. Use
+`description: ""`, `references: []` or `voice: null` to explicitly clear one.
 
 `generateImage` and `generateVideo` take an optional `folder`, relative to the
 library folder (`Characters/Mira`), and save there; it is created if missing.

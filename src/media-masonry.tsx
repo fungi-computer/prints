@@ -66,10 +66,10 @@ export type MediaMasonryItem = {
   error?: string;
   /** What the print was asked for, so a failed tile says which one it was. */
   prompt?: string | undefined;
+  /** Reloads a saved preview; a failed paid run is retried only in its card. */
   onRetry?: () => void;
+  /** Dismisses an unavailable saved file in its viewer, not a paid-run tile. */
   onDismiss?: () => void;
-  /** Present on a run Team credit refused: the tile's first key. */
-  onBilling?: (() => void) | undefined;
   /** Stops this run only, while its tile is still generating. */
   onStop?: () => void;
   /** Where the print came from: its model and a clip's seconds, or an upload. */
@@ -195,25 +195,16 @@ const TileBody = memo(function TileBody({
           <GenerationFrame
             status="failed"
             failure={
-              <div className="flex max-w-full flex-col items-center gap-xs">
-                {item.prompt ? (
-                  <p className="m-0 max-w-full truncate px-md text-xs text-(--stipe-fg-muted)">
-                    {item.prompt}
-                  </p>
-                ) : null}
-                <FailureLine
-                  density="tile"
-                  message={item.error}
-                  {...(item.onBilling && {
-                    action: {
-                      label: "Open Billing",
-                      onClick: item.onBilling,
-                    },
-                  })}
-                  onRetry={item.onRetry}
-                  onDismiss={item.onDismiss}
-                />
-              </div>
+              <FailureLine
+                density="tile"
+                message={item.error}
+                action={{
+                  label: "Open card",
+                  onClick: () => {
+                    item.onOpen(item.path);
+                  },
+                }}
+              />
             }
           />
         </div>

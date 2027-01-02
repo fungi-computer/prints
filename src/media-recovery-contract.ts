@@ -21,6 +21,8 @@ const typedSchema = Schema.Struct({
 const generationFailureSchema = Schema.Struct({
   reason: Schema.Literals([...appErrorCodes, "UNKNOWN"]),
   message: Schema.NonEmptyString.pipe(Schema.check(Schema.isMaxLength(512))),
+  /** Attested from a pre-dispatch Media credit refusal, never from billing settlement or a missing result. */
+  beforeProvider: Schema.optional(Schema.Literal(true)),
 });
 export type GenerationFailure = Schema.Schema.Type<
   typeof generationFailureSchema
@@ -34,7 +36,14 @@ export const pendingGenerationSchema = Schema.Struct({
   /** The style block whose text leads `input.settings.prompt`, by name. */
   style: Schema.optional(styleName),
   /** Saved characters whose text and references the input was composed with. */
-  characters: Schema.optional(Schema.Array(characterName)),
+  characters: Schema.optional(
+    Schema.Array(
+      Schema.declare(
+        (value): value is string => characterName.safeParse(value).success,
+        { expected: "a Prints character name" },
+      ),
+    ),
+  ),
   /** Set once the run failed, so the reason survives a reload; cleared by a retry. */
   failure: Schema.optional(generationFailureSchema),
   /** Set once the host took the request and works on it by itself. */

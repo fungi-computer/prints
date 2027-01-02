@@ -2,7 +2,7 @@ import type {
   CapabilityDirectory,
   MediaGenerationInput,
 } from "@fungi.computer/agar";
-import * as Schema from "effect/Schema";
+import * as z from "zod";
 import { voiceRefSchema } from "@fungi.computer/darkroom/browser";
 import { callMemberMethod, memberMethods } from "./member-methods.js";
 import { composePrompt } from "./prompt-styles.js";
@@ -24,47 +24,93 @@ const MAX_SUGGESTIONS = 8;
  * A name the prompt can mention as `@name`: letters, digits, `_` and `-`.
  * `image1`, `image2`, ... name attached references, so characters cannot.
  */
-export const characterName = Schema.String.pipe(
-  Schema.check(Schema.isMinLength(1)),
-  Schema.check(Schema.isMaxLength(CHARACTER_NAME_LIMIT)),
-  Schema.check(Schema.isPattern(/^[\p{L}\p{N}_-]+$/u)),
-  Schema.check(Schema.isPattern(/^(?!image\d+$)/iu)),
-);
-const characterDescription = Schema.String.pipe(
-  Schema.check(Schema.isMaxLength(CHARACTER_DESCRIPTION_LIMIT)),
-);
-const referencePath = Schema.NonEmptyString.pipe(
-  Schema.check(Schema.isMaxLength(4096)),
-);
-const characterReferences = Schema.Array(
-  Schema.Struct({ path: referencePath }),
-).pipe(Schema.check(Schema.isMaxLength(MAX_CHARACTER_REFERENCES)));
+export const characterName = z
+  .string()
+  .min(1)
+  .max(CHARACTER_NAME_LIMIT)
+  // Keep lexical validity here: the JSON Schema round-trip loses regex flags.
+  .refine(
+    (value) => /^(?![iI][mM][aA][gG][eE]\d+$)[\p{L}\p{N}_-]+$/u.test(value),
+    "Use letters, numbers, _ or -; image1, image2 and so on are reserved",
+  )
+  .describe(
+    "1–32 letters, numbers, _ or -; image1, image2 and so on are reserved",
+  );
+const characterDescription = z.string().max(CHARACTER_DESCRIPTION_LIMIT);
+const referencePath = z.string().min(1).max(4096);
+const characterReferences = z
+  .array(z.strictObject({ path: referencePath }))
+  .max(MAX_CHARACTER_REFERENCES);
 
-export const voiceReference = Schema.declare(
-  (value): value is string => voiceRefSchema.safeParse(value).success,
-  { expected: "a saved Team voice reference" },
-);
-export const characterVoiceSchema = Schema.Struct({
+// Cairn owns validity; expose the wire string, not its branded decoding transform.
+export const voiceReference = z
+  .string()
+  .refine((value) => voiceRefSchema.safeParse(value).success);
+export const characterVoiceSchema = z.strictObject({
   voice: voiceReference,
-  voiceLabel: Schema.NonEmptyString.pipe(Schema.check(Schema.isMaxLength(32))),
+  voiceLabel: z.string().min(1).max(32),
 });
 export const characterFields = {
-  id: Schema.Int,
+  id: z.number().int(),
   name: characterName,
   description: characterDescription,
   references: characterReferences,
 };
-/** A saved character has either no voice or one host-admitted voice and its label. */
-export const characterSchema = Schema.Union([
-  Schema.Struct(characterFields),
-  Schema.Struct({ ...characterFields, ...characterVoiceSchema.fields }),
+/** The page, store and Agent methods use this same character grammar. */
+export const characterSchema = z.union([
+  z.strictObject(characterFields),
+  z.strictObject({ ...characterFields, ...characterVoiceSchema.shape }),
 ]);
-export type PromptCharacter = Schema.Schema.Type<typeof characterSchema>;
-const promptCharactersSchema = Schema.Struct({
-  characters: Schema.Array(characterSchema).pipe(
-    Schema.check(Schema.isMaxLength(MAX_CHARACTERS)),
-  ),
+export type PromptCharacter = z.output<typeof characterSchema>;
+export const promptCharactersSchema = z.strictObject({
+  characters: z.array(characterSchema).max(MAX_CHARACTERS),
 });
+
+/**
+ * The answer `listCharacters` has given since before 2 January: no id, and
+ * voice with its label when one is assigned. Saved Workflow steps pin this
+ * method's shape, so it is kept exactly as it was; ids and the character
+ * grammar above travel in `listSavedCharacters`.
+ */
+export const keptPromptCharactersSchema = z.strictObject({
+  characters: z
+    .array(
+      z.strictObject({
+        name: z.string().min(1).max(CHARACTER_NAME_LIMIT),
+        description: z.string().max(CHARACTER_DESCRIPTION_LIMIT),
+        references: z
+          .array(
+            z.strictObject({
+              path: z.string().min(2).max(4096).regex(/^\/.*/),
+            }),
+          )
+          .max(MAX_CHARACTER_REFERENCES),
+        voice: z.string().min(1).max(64).optional(),
+        voiceLabel: z.string().min(1).max(32).optional(),
+      }),
+    )
+    .max(MAX_CHARACTERS),
+});
+
+/** The same characters without their ids, for the kept answer. */
+export function keptCharacters(
+  characters: readonly PromptCharacter[],
+): z.output<typeof keptPromptCharactersSchema>["characters"] {
+  return characters.map((character) => {
+    const kept: z.output<
+      typeof keptPromptCharactersSchema
+    >["characters"][number] = {
+      name: character.name,
+      description: character.description,
+      references: character.references,
+    };
+    if ("voice" in character) {
+      kept.voice = character.voice;
+      kept.voiceLabel = character.voiceLabel;
+    }
+    return kept;
+  });
+}
 
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const mention = /(?<![\p{L}\p{N}_@-])@([\p{L}\p{N}_-]+)/gu;
@@ -359,12 +405,8 @@ export function suggestCharacters(
   ].slice(0, MAX_SUGGESTIONS);
 }
 
-export const decodeCharacters = Schema.decodeUnknownSync(
-  promptCharactersSchema,
-  {
-    onExcessProperty: "error",
-  },
-);
+export const decodeCharacters = (value: unknown) =>
+  promptCharactersSchema.parse(value);
 
 export async function listCharacters(
   capabilities: CapabilityDirectory,

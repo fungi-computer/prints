@@ -3,13 +3,13 @@ import {
   describeAppError,
   type ErrorDescription,
 } from "@fungi.computer/agar/errors";
+import type { CreditRefusalDescription } from "@fungi.computer/agar/failure";
 import type { PendingGeneration } from "./media-recovery-contract.js";
 import type { GallerySlot } from "./gallery-slots.js";
 import type { useComputerUploads } from "./use-computer-uploads.js";
 import type { PrintsNotice } from "./prints-activity.js";
 import {
   modelFor,
-  storedFailureNeedsCredit,
   storedFailureRetryable,
   maybeUnsent,
   UNFINISHED_RUN,
@@ -32,6 +32,8 @@ export type NoticeState = {
   /** One entry per failed run, so a failure never hides another. */
   generationErrors: readonly {
     key: string;
+    requestId?: string;
+    credit?: CreditRefusalDescription;
     mediaKind: MediaModel["kind"] | null;
     message: string;
     retry?: () => void;
@@ -40,6 +42,10 @@ export type NoticeState = {
     /** What the failed print was asked for. */
     prompt?: string;
   }[];
+  /** Display-only projection of the stored failure and original settings. */
+  creditNotice: (
+    record: PendingGeneration,
+  ) => CreditRefusalDescription | undefined;
   recoveryError: string | null;
   pendingGenerations: readonly PendingGeneration[];
   activeGenerations: ReadonlySet<string>;
@@ -79,6 +85,7 @@ export function noticesFor({
   mediaSetupMissing,
   canWrite,
   generationErrors,
+  creditNotice,
   recoveryError,
   pendingGenerations,
   activeGenerations,
@@ -192,21 +199,33 @@ export function noticesFor({
   for (const generationError of generationErrors) {
     const kind = generationError.mediaKind ?? "media";
     const failure = `${kindNames[kind]} failed`;
+    const credit = generationError.credit;
     notices.push({
       key: generationError.key,
       group: "Images",
       tone: "error",
-      short: failure,
-      title: `${failure}: ${generationError.message}`,
-      detail: generationError.prompt,
+      short: credit?.title ?? failure,
+      title: credit?.title ?? `${failure}: ${generationError.message}`,
+      detail: credit
+        ? [credit.message, credit.payerMessage].filter(Boolean).join(" ")
+        : generationError.prompt,
       blocking: generationError.dismiss !== undefined,
       actions: [
-        // Adding credit and then retrying are two steps, so both are offered.
-        ...(generationError.billing
-          ? [{ label: "Open Billing", run: generationError.billing }]
+        ...(generationError.billing && (!credit || credit.action === "billing")
+          ? [
+              {
+                label: credit ? "Add credit" : "Open Billing",
+                run: generationError.billing,
+              },
+            ]
           : []),
         ...(generationError.retry
-          ? [{ label: "Retry", run: generationError.retry }]
+          ? [
+              {
+                label: credit ? "Try again" : "Retry",
+                run: generationError.retry,
+              },
+            ]
           : []),
         ...(generationError.dismiss
           ? [{ label: "Dismiss", run: generationError.dismiss }]
@@ -225,6 +244,9 @@ export function noticesFor({
   for (const record of pendingGenerations) {
     if (
       activeGenerations.has(record.reference.requestId) ||
+      generationErrors.some(
+        (failure) => failure.requestId === record.reference.requestId,
+      ) ||
       gallerySlots.some(
         (slot) =>
           slot.computerId === record.reference.computerId &&
@@ -232,6 +254,7 @@ export function noticesFor({
       )
     )
       continue;
+    const credit = creditNotice(record);
     const modelKind = modelFor(models, record.input.settings.model)?.kind;
     const kind = modelKind ?? "media";
     // A remembered command with no run behind it did not finish, so it is a
@@ -242,21 +265,32 @@ export function noticesFor({
       group: "Images",
       tone: "error",
       blocking: true,
-      short: failure,
-      title: `${failure}: ${record.failure?.message ?? (maybeUnsent(modelKind, record.started) ? UNSENT_RUN : UNFINISHED_RUN)}`,
-      detail:
-        record.reference.computerId !== computerId
+      short: credit?.title ?? failure,
+      title:
+        credit?.title ??
+        `${failure}: ${record.failure?.message ?? (maybeUnsent(modelKind, record.started) ? UNSENT_RUN : UNFINISHED_RUN)}`,
+      detail: credit
+        ? [
+            credit.message,
+            credit.payerMessage,
+            record.reference.computerId !== computerId
+              ? "Select the original Computer to try again."
+              : undefined,
+          ]
+            .filter(Boolean)
+            .join(" ")
+        : record.reference.computerId !== computerId
           ? `${record.typed.prompt} · select the original Computer to retry`
           : record.typed.prompt,
       actions: [
-        ...(record.failure && storedFailureNeedsCredit(record.failure)
-          ? [{ label: "Open Billing", run: openBilling }]
+        ...(credit?.action === "billing"
+          ? [{ label: "Add credit", run: openBilling }]
           : []),
         ...(record.reference.computerId === computerId &&
         (record.failure === undefined || storedFailureRetryable(record.failure))
           ? [
               {
-                label: "Retry",
+                label: credit ? "Try again" : "Retry",
                 run: () => {
                   resume(record);
                 },

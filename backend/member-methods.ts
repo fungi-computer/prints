@@ -48,6 +48,7 @@ import {
 } from "../src/tile-size.js";
 import {
   deleteCharacterInputSchema,
+  agentSaveCharacterInputSchema,
   saveCharacterInputSchema,
   keepCharacterVoiceInputSchema,
 } from "../src/prompt-character-mutations.js";
@@ -106,6 +107,116 @@ function decode<S extends Schema.Decoder<unknown>>(
       "Prints couldn't read that request. Check what you entered and try again.",
     );
   return decoded.value;
+}
+
+/** Character mutations share their canonical Zod grammar with the public methods. */
+function decodeCharacterInput<S extends z.ZodType>(
+  schema: S,
+  value: Wire,
+): z.output<S> {
+  const decoded = schema.safeParse(value);
+  if (!decoded.success)
+    throw new AppMethodRefusal(
+      "invalid",
+      "Prints couldn't read that request. Check what you entered and try again.",
+    );
+  return decoded.data;
+}
+
+/** Same mutation and refusals for the page and the public Agent method. */
+export function saveCharacterMetadata(
+  context: PrintsMethodContext,
+  input: Omit<
+    z.output<typeof agentSaveCharacterInputSchema>,
+    "voicePresetId"
+  > & { computerId: string },
+) {
+  return context.ctx.storage.transactionSync(() => {
+    const computerId = input.computerId;
+    const sql = context.ctx.storage.sql;
+    // Resolve omitted fields from the current row inside the same transaction.
+    const current =
+      input.id === undefined
+        ? undefined
+        : listPromptCharacters(sql).find(
+            (character) => character.id === input.id,
+          );
+    if (input.id !== undefined && current === undefined)
+      throw new AppMethodRefusal("not_found", "Character not found");
+    // Decoded JSON keeps omitted keys absent; select only persisted fields.
+    const { name, description, references, voice } = { ...current, ...input };
+    const character = saveCharacterInputSchema.parse({
+      computerId,
+      id: input.id,
+      name,
+      description,
+      references,
+      voice: voice ?? undefined,
+    });
+    const outcome = savePromptCharacter(sql, character, computerId);
+    if (outcome.kind === "name-taken")
+      throw new AppMethodRefusal(
+        "conflict",
+        "A character with this name already exists",
+      );
+    if (outcome.kind === "full")
+      throw new AppMethodRefusal(
+        "conflict",
+        "Delete a character before saving another",
+      );
+    if (outcome.kind === "not-found")
+      throw new AppMethodRefusal("not_found", "Character not found");
+    if (outcome.kind === "voice-not-found")
+      throw new AppMethodRefusal(
+        "invalid",
+        "Choose and keep a voice in this Prints installation before assigning it.",
+      );
+    return { characters: listPromptCharacters(sql) };
+  });
+}
+
+/** Deletion owns no files or prints: both callers remove only this saved character. */
+export function deleteCharacterMetadata(
+  context: PrintsMethodContext,
+  id: number,
+) {
+  return context.ctx.storage.transactionSync(() => {
+    const sql = context.ctx.storage.sql;
+    deletePromptCharacter(sql, id);
+    return { characters: listPromptCharacters(sql) };
+  });
+}
+
+/** Catalog selection uses the same admitted Media keep for both callers; no speech is generated. */
+export async function keepCharacterPresetVoice(
+  context: PrintsMethodContext,
+  presetId: string,
+) {
+  const result = await bindingCall(() =>
+    context.env.MEDIA["voices.keep"]({ presetId }),
+  );
+  const refused = methodRefusalSchema.safeParse(result);
+  if (refused.success)
+    throw new AppMethodRefusal(
+      ["not_granted", "revoked", "grantor_lost_authority"].includes(
+        refused.data.error,
+      )
+        ? "forbidden"
+        : "unavailable",
+      methodRefusalDetail(refused.data),
+    );
+  const kept = voiceKeepReplySchema.parse(result);
+  if (kept.kind === "refused") {
+    const codes = {
+      INVALID_ARGUMENT: "invalid",
+      VOICE_NOT_FOUND: "not_found",
+      VOICE_UNAVAILABLE: "unavailable",
+      HOST_FAILURE: "unavailable",
+    } as const;
+    throw new AppMethodRefusal(codes[kept.code], kept.message);
+  }
+  rememberPromptCharacterVoice(context.ctx.storage.sql, kept.value);
+  return { voice: kept.value.voiceRef, voiceLabel: kept.value.label };
 }
 
 /** The attested member and Computer; a named Computer must be that one. */
@@ -372,28 +483,14 @@ export const memberBackendMethods = {
     input: wire,
     output: reply,
     handler: (raw, context, caller) => {
-      const input = decode(saveCharacterInputSchema, raw);
+      const input = decodeCharacterInput(saveCharacterInputSchema, raw);
       const { computerId } = admitted(caller, input.computerId);
-      const sql = context.ctx.storage.sql;
-      const outcome = savePromptCharacter(sql, input, computerId);
-      if (outcome.kind === "name-taken")
-        throw new AppMethodRefusal(
-          "conflict",
-          "A character with this name already exists",
-        );
-      if (outcome.kind === "full")
-        throw new AppMethodRefusal(
-          "conflict",
-          "Delete a character before saving another",
-        );
-      if (outcome.kind === "not-found")
-        throw new AppMethodRefusal("not_found", "Character not found");
-      if (outcome.kind === "voice-not-found")
-        throw new AppMethodRefusal(
-          "invalid",
-          "Choose and keep a voice in this Prints installation before assigning it.",
-        );
-      return { characters: listPromptCharacters(sql) };
+      return saveCharacterMetadata(context, {
+        ...input,
+        computerId,
+        // The page submits its whole form; omitting its voice clears selection.
+        voice: input.voice ?? null,
+      });
     },
   }),
   [memberMethods.keepCharacterVoice]: defineAppMethod<
@@ -409,33 +506,9 @@ export const memberBackendMethods = {
     input: wire,
     output: reply,
     handler: async (raw, context, caller) => {
-      const input = decode(keepCharacterVoiceInputSchema, raw);
+      const input = decodeCharacterInput(keepCharacterVoiceInputSchema, raw);
       admitted(caller, input.computerId);
-      const result = await bindingCall(() =>
-        context.env.MEDIA["voices.keep"]({ presetId: input.presetId }),
-      );
-      const refused = methodRefusalSchema.safeParse(result);
-      if (refused.success)
-        throw new AppMethodRefusal(
-          ["not_granted", "revoked", "grantor_lost_authority"].includes(
-            refused.data.error,
-          )
-            ? "forbidden"
-            : "unavailable",
-          methodRefusalDetail(refused.data),
-        );
-      const kept = voiceKeepReplySchema.parse(result);
-      if (kept.kind === "refused") {
-        const codes = {
-          INVALID_ARGUMENT: "invalid",
-          VOICE_NOT_FOUND: "not_found",
-          VOICE_UNAVAILABLE: "unavailable",
-          HOST_FAILURE: "unavailable",
-        } as const;
-        throw new AppMethodRefusal(codes[kept.code], kept.message);
-      }
-      rememberPromptCharacterVoice(context.ctx.storage.sql, kept.value);
-      return { voice: kept.value.voiceRef, voiceLabel: kept.value.label };
+      return keepCharacterPresetVoice(context, input.presetId);
     },
   }),
   [memberMethods.deleteCharacter]: defineAppMethod<
@@ -449,11 +522,9 @@ export const memberBackendMethods = {
     input: wire,
     output: reply,
     handler: (raw, context, caller) => {
-      const input = decode(deleteCharacterInputSchema, raw);
+      const input = decodeCharacterInput(deleteCharacterInputSchema, raw);
       admitted(caller, input.computerId);
-      const sql = context.ctx.storage.sql;
-      deletePromptCharacter(sql, input.id);
-      return { characters: listPromptCharacters(sql) };
+      return deleteCharacterMetadata(context, input.id);
     },
   }),
   [memberMethods.readTileSize]: defineAppMethod<

@@ -166,8 +166,6 @@ import {
   type SizeChoice,
   sizeForModel,
   SIZE_PRESETS,
-  storedFailureNeedsCredit,
-  storedFailureRetryable,
   storedFailureTile,
   maybeUnsent,
   UNFINISHED_TILE,
@@ -1626,7 +1624,6 @@ export function MediaPane({
     canWrite,
     reserveSlot,
     failSlot,
-    clearSlotError,
     removeSlot,
     addComputerFile,
     retryFile,
@@ -2080,16 +2077,6 @@ export function MediaPane({
   const referenceLimit = selectedModel?.input.maxReferences ?? 0;
   // Keep gallery data stable while the composer changes. Actions still use
   // the current connection and operation callbacks when invoked.
-  const galleryActions = useRef({
-    addComputerFile,
-    retryPath: generation.retryPath,
-    uploads,
-  });
-  galleryActions.current = {
-    addComputerFile,
-    retryPath: generation.retryPath,
-    uploads,
-  };
   const selectedImageKey = navigationImage
     ? galleryImageKey(navigationImage)
     : null;
@@ -2248,11 +2235,17 @@ export function MediaPane({
   const openBilling = useCallback(() => {
     const current = connectionRef.current;
     if (!current) return;
-    void current.app.ui.openTeamBilling().catch((cause: unknown) => {
-      reportCatchFailure("open-team-billing", cause);
-      if (connectionRef.current === current)
-        generationRef.current.reportRecoveryError(cause);
-    });
+    void current.app.ui
+      .openTeamBilling()
+      .then(() => {
+        if (connectionRef.current === current)
+          generationRef.current.refreshCreditNotices();
+      })
+      .catch((cause: unknown) => {
+        reportCatchFailure("open-team-billing", cause);
+        if (connectionRef.current === current)
+          generationRef.current.reportRecoveryError(cause);
+      });
   }, []);
   // A remembered command with no run behind it did not finish. It stays on the
   // wall as a failed tile, across reloads, until it is retried or dismissed.
@@ -2274,7 +2267,7 @@ export function MediaPane({
           key: `${record.reference.computerId}:${record.input.destination.path}`,
           path: record.input.destination.path,
           width: 1024,
-          // A failed tile is at least 4:5, so its reason and buttons fit.
+          // A failed tile keeps its state and the key to its Activity card.
           height: 1280,
           url: "",
           pending: true,
@@ -2289,21 +2282,9 @@ export function MediaPane({
                 ? UNSENT_TILE
                 : UNFINISHED_TILE,
           prompt: record.typed.prompt,
-          onOpen: () => undefined,
-          onRetry:
-            record.failure === undefined ||
-            storedFailureRetryable(record.failure)
-              ? () => {
-                  generationRef.current.resume(record);
-                }
-              : undefined,
-          onDismiss: () => {
-            generationRef.current.discard(record);
+          onOpen: () => {
+            setNoticesOpen(true);
           },
-          onBilling:
-            record.failure && storedFailureNeedsCredit(record.failure)
-              ? openBilling
-              : undefined,
         })),
     [
       pendingGenerations,
@@ -2312,7 +2293,6 @@ export function MediaPane({
       gallerySlots,
       savedPaths,
       models,
-      openBilling,
     ],
   );
   const runAndListedItems = useMemo(
@@ -2357,51 +2337,15 @@ export function MediaPane({
                         slot.resumed,
                       )
                     : slot.pendingLabel,
-          onOpen: () => undefined,
+          onOpen: () => {
+            setNoticesOpen(true);
+          },
           onStop:
             error === undefined && slot.uploadId === undefined
               ? () => {
                   generationRef.current.stopPath(slot.path);
                 }
               : undefined,
-          onBilling:
-            error &&
-            generation.failures.some(
-              (failure) =>
-                failure.path === slot.path && failure.action === "billing",
-            )
-              ? openBilling
-              : undefined,
-          onRetry:
-            error && generation.canRetryPath(slot.path) && (canRead || upload)
-              ? () => {
-                  clearSlotError(slot.key);
-                  if (upload) {
-                    galleryActions.current.uploads.retry(upload.id);
-                    return;
-                  }
-                  if (
-                    !slot.uploadId &&
-                    galleryActions.current.retryPath(slot.path)
-                  ) {
-                    return;
-                  } else if (connectionRef.current) {
-                    void galleryActions.current.addComputerFile(
-                      slot.path,
-                      connectionRef.current,
-                      slot.computerId,
-                    );
-                  }
-                }
-              : undefined,
-          onDismiss: error
-            ? () => {
-                removeSlot(slot.key);
-                if (slot.uploadId)
-                  galleryActions.current.uploads.remove(slot.uploadId);
-                else generationRef.current.dismissPath(slot.path);
-              }
-            : undefined,
         };
       }),
     ],
@@ -2413,10 +2357,7 @@ export function MediaPane({
       previewLoading,
       listedItems,
       gallerySlots,
-      generation.failures,
-      openBilling,
       uploads.items,
-      canRead,
       models,
       progressNow,
     ],
@@ -2455,6 +2396,8 @@ export function MediaPane({
       : []),
     ...generation.failures.map((failure) => ({
       key: failure.key,
+      requestId: failure.requestId,
+      credit: failure.credit,
       mediaKind: failure.mediaKind,
       message: failure.message,
       billing: failure.action === "billing" ? openBilling : undefined,
@@ -2480,6 +2423,7 @@ export function MediaPane({
     mediaSetupMissing,
     canWrite,
     generationErrors,
+    creditNotice: generation.creditNotice,
     recoveryError,
     pendingGenerations: pendingGenerations.filter(
       (record) =>
@@ -2533,6 +2477,25 @@ export function MediaPane({
       detail: dismissed.error,
     });
   const visibleNotices = dismissed.visible(notices);
+  const creditNoticeIds = [
+    ...new Set([
+      ...generation.failures
+        .filter((failure) => failure.credit !== undefined)
+        .map((failure) => failure.requestId),
+      ...pendingGenerations
+        .filter(
+          (record) =>
+            !activeGenerations.has(record.reference.requestId) &&
+            generation.creditNotice(record) !== undefined,
+        )
+        .map((record) => record.reference.requestId),
+    ]),
+  ]
+    .sort()
+    .join("|");
+  useEffect(() => {
+    if (creditNoticeIds !== "") setNoticesOpen(true);
+  }, [creditNoticeIds]);
   const activity = {
     generating: activeGenerations.size,
     uploading: currentUploads.filter(

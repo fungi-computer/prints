@@ -1,3 +1,4 @@
+import { useCreditRefusalNotices } from "./generation-quote.js";
 import { generatedReferenceDefault } from "./print-output-details.js";
 import { AppError, mediaGeneration } from "@fungi.computer/agar";
 import { readFailureMessage, withStopDeadline } from "./read-deadline.js";
@@ -30,6 +31,7 @@ import {
   wallSizeFor,
   generationFailureOf,
   storedFailureRetryable,
+  storedFailureNeedsCredit,
   storedFailureTile,
   generationDestinationFor,
   generationInputFor,
@@ -134,6 +136,7 @@ type Replacement = Readonly<{ replacement: MediaGenerationReference }>;
 type RunFailure = Readonly<{
   requestId: string;
   path: string;
+  failure: GenerationFailure;
   mediaKind: Extract<GenerationState, { kind: "error" }>["mediaKind"];
   message: string;
   action: ErrorDescription["action"] | undefined;
@@ -158,7 +161,9 @@ const unheard: ReadonlySet<string> = new Set([
  * same request, which collects a late result and starts nothing new.
  */
 const mayStillArrive = (record: PendingGeneration) =>
-  record.started === true && unheard.has(record.failure?.reason ?? "");
+  record.failure?.beforeProvider !== true &&
+  record.started === true &&
+  unheard.has(record.failure?.reason ?? "");
 
 /** Query owns durable recovery pages and mutations; native attempts own cancellation. */
 export function useMediaGeneration({
@@ -244,6 +249,21 @@ export function useMediaGeneration({
   /** Runs the person stopped, so their abort records a Retry-able failure. */
   const stopping = useRef(new Map<string, Promise<boolean>>());
   const [failures, setFailures] = useState<readonly RunFailure[]>([]);
+  const creditRecords = [
+    ...new Map(
+      [
+        ...records,
+        ...failures.flatMap((failure) => {
+          const command = commands.current.get(failure.requestId);
+          return command === undefined
+            ? []
+            : [{ ...command, failure: failure.failure }];
+        }),
+      ].map((record) => [record.reference.requestId, record]),
+    ).values(),
+  ];
+  const creditNotices = useCreditRefusalNotices(app, session, creditRecords);
+
   const [admissionError, setAdmissionError] = useState<Extract<
     GenerationState,
     { kind: "error" }
@@ -514,6 +534,7 @@ export function useMediaGeneration({
       markFailure(run.recoveryKey, run.reference.requestId, failure);
       const described = describeGenerationError(cause, context);
       const runFailure: RunFailure = {
+        failure,
         requestId: run.reference.requestId,
         path: run.input.destination.path,
         mediaKind: model?.kind ?? null,
@@ -530,7 +551,7 @@ export function useMediaGeneration({
       // Say why once when the run fails; the tile and Activity keep the cause
       // available after the toast disappears. Out of credit needs no toast: the
       // tile and its Activity row already say it and open Billing.
-      if (described.action !== "billing")
+      if (!storedFailureNeedsCredit(failure) && described.action !== "billing")
         callbacks.current.notifyFailure(described.message);
       callbacks.current.failed(
         `${run.reference.computerId}:${run.input.destination.path}`,
@@ -1024,6 +1045,8 @@ export function useMediaGeneration({
     },
     activeGenerations,
     pendingGenerations: records,
+    creditNotice: creditNotices.describe,
+    refreshCreditNotices: creditNotices.refresh,
     recoveryError:
       recoveryError ??
       (pending.error ? describeAppError(pending.error).message : null),
@@ -1059,21 +1082,34 @@ export function useMediaGeneration({
         recoveryKey,
       });
     },
-    failures: failures.map((failure) => ({
-      ...failure,
-      key: `generation:${failure.requestId}`,
-      retry:
-        failure.retryable && commands.current.has(failure.requestId)
-          ? () => {
-              const command = commands.current.get(failure.requestId);
-              if (command && selected(command))
-                run({ ...command, pressedAt: Date.now() });
-            }
-          : undefined,
-      dismiss: () => {
-        dismissRun(failure.requestId);
-      },
-    })),
+    failures: failures.map((failure) => {
+      const record = creditRecords.find(
+        (record) => record.reference.requestId === failure.requestId,
+      );
+      const credit =
+        record === undefined ? undefined : creditNotices.describe(record);
+      return {
+        ...failure,
+        credit,
+        message:
+          credit === undefined
+            ? failure.message
+            : [credit.message, credit.payerMessage].filter(Boolean).join(" "),
+        action: credit === undefined ? failure.action : credit.action,
+        key: `generation:${failure.requestId}`,
+        retry:
+          failure.retryable && commands.current.has(failure.requestId)
+            ? () => {
+                const command = commands.current.get(failure.requestId);
+                if (command && selected(command))
+                  run({ ...command, pressedAt: Date.now() });
+              }
+            : undefined,
+        dismiss: () => {
+          dismissRun(failure.requestId);
+        },
+      };
+    }),
     /** Whether the failed run at `path` can be run again to any good. */
     canRetryPath: (path: string) =>
       failures.find((failure) => failure.path === path)?.retryable !== false,

@@ -1,6 +1,5 @@
 import { useEffect, useId, useState } from "react";
 import { Upload } from "lucide-react";
-import * as Schema from "effect/Schema";
 import { Button } from "@fungi.computer/caps/components/button";
 import { Checkbox } from "@fungi.computer/caps/components/checkbox";
 import { Input } from "@fungi.computer/caps/components/input";
@@ -36,7 +35,7 @@ export type EditingCharacter = CharacterVoiceChoice &
   }>;
 type Image = Readonly<{ path: string; url: string }>;
 
-const validName = Schema.is(characterName);
+const validName = (name: string) => characterName.safeParse(name).success;
 const fileName = (path: string) => path.split("/").at(-1) ?? path;
 
 function Thumbnails({

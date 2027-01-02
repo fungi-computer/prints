@@ -1,29 +1,48 @@
 import type { CapabilityDirectory } from "@fungi.computer/agar";
 import { callMemberMethod, memberMethods } from "./member-methods.js";
 import { decodeCharacters, characterVoiceSchema } from "./prompt-characters.js";
-import * as Schema from "effect/Schema";
+import * as z from "zod";
 import { characterFields, voiceReference } from "./prompt-characters.js";
-const computerId = Schema.NonEmptyString;
+const computerId = z.string().min(1);
 
 /** Keep a public catalog preset through the already admitted Team Media binding. */
-export const keepCharacterVoiceInputSchema = Schema.Struct({
+export const keepCharacterVoiceInputSchema = z.strictObject({
   computerId,
-  presetId: Schema.NonEmptyString.pipe(Schema.check(Schema.isMaxLength(64))),
+  presetId: z.string().min(1).max(64),
 });
 
 /** Characters belong to this Prints installation; a Computer id only admits the call. */
-export const saveCharacterInputSchema = Schema.Struct({
+export const saveCharacterInputSchema = z.strictObject({
   computerId,
   /** Omitted to create; present to rename or rewrite that character. */
-  id: Schema.optional(Schema.Int),
+  id: z.number().int().optional(),
   name: characterFields.name,
   description: characterFields.description,
   references: characterFields.references,
-  voice: Schema.optional(voiceReference),
+  voice: voiceReference.optional(),
 });
-export const deleteCharacterInputSchema = Schema.Struct({
+/** Create requires the page fields; editing by id sends only requested changes. */
+const agentCharacterFields = saveCharacterInputSchema
+  .omit({ computerId: true })
+  .extend({
+    voice: voiceReference.nullable().optional(),
+    voicePresetId: keepCharacterVoiceInputSchema.shape.presetId.optional(),
+  });
+export const agentSaveCharacterInputSchema = z
+  .union([
+    agentCharacterFields,
+    agentCharacterFields
+      .partial({ name: true, description: true, references: true })
+      .required({ id: true }),
+  ])
+  .refine(
+    (input) => input.voice === undefined || input.voicePresetId === undefined,
+    "Choose either a saved voice reference or a preset, not both",
+  );
+
+export const deleteCharacterInputSchema = z.strictObject({
   computerId,
-  id: Schema.Int,
+  id: z.number().int(),
 });
 
 export async function saveCharacter(
@@ -58,7 +77,7 @@ export async function keepCharacterVoice(
   computerId: string,
   presetId: string,
 ) {
-  return Schema.decodeUnknownSync(characterVoiceSchema)(
+  return characterVoiceSchema.parse(
     await callMemberMethod(
       capabilities,
       memberMethods.keepCharacterVoice,

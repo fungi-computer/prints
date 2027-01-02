@@ -1,4 +1,5 @@
 import type {
+  AppRoot,
   MediaGenerationInput,
   MediaGenerationSession,
 } from "@fungi.computer/agar";
@@ -6,11 +7,17 @@ import {
   keepPreviousData,
   queryOptions,
   useQuery,
+  useQueries,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useCreditNoticeFacts } from "@fungi.computer/agar/react";
+import type { PendingGeneration } from "./media-recovery-contract.js";
 import {
   generationInputFor,
+  creditNoticeFor,
+  modelFor,
+  storedFailureNeedsCredit,
   resolveReferenceRoles,
   validationMessage,
   type GenerationDraft,
@@ -112,6 +119,9 @@ type Settled = Readonly<{
   settings: MediaGenerationInput["settings"] | null;
 }>;
 
+/** Shared prefix for the existing quote cache and its display-only refresh. */
+const generationQuoteKey = () => ["prints", "quote"] as const;
+
 const quoteKeyOf = (settings: MediaGenerationInput["settings"] | null) =>
   settings === null ? null : JSON.stringify(settings);
 
@@ -141,7 +151,11 @@ function generationQuoteQuery(
   settled: Settled,
 ) {
   return queryOptions({
-    queryKey: ["prints", "quote", session?.computerId ?? null, settled.key],
+    queryKey: [
+      ...generationQuoteKey(),
+      session?.computerId ?? null,
+      settled.key,
+    ],
     enabled: session !== undefined && settled.settings !== null,
     queryFn: () => {
       const settings = settled.settings;
@@ -245,5 +259,63 @@ export function useGenerationQuote(
         throw cause;
       }
     },
+  };
+}
+
+/** Original failed settings share the existing quote cache, never the draft's changing quote. */
+export function useCreditRefusalNotices(
+  app: AppRoot | null,
+  session: MediaGenerationSession | undefined,
+  records: readonly Pick<
+    PendingGeneration,
+    "reference" | "input" | "failure"
+  >[],
+) {
+  const client = useQueryClient();
+  const creditRecords = records.filter(
+    (record) =>
+      record.failure !== undefined && storedFailureNeedsCredit(record.failure),
+  );
+  const { facts, refresh } = useCreditNoticeFacts(
+    app?.ui,
+    creditRecords.length > 0,
+  );
+  const selections = [
+    ...new Map(
+      creditRecords
+        .filter((record) => record.reference.computerId === session?.computerId)
+        .map((record) => [
+          quoteKeyOf(record.input.settings),
+          record.input.settings,
+        ]),
+    ).entries(),
+  ];
+  const quoted = useQueries({
+    queries: selections.map(([key, settings]) =>
+      generationQuoteQuery(session, { key, settings }),
+    ),
+  });
+  const prices = new Map(
+    selections.map(([key], at) => [key, quoted[at]?.data?.costMilliunits]),
+  );
+  const refreshNotices = useCallback(() => {
+    refresh();
+    void client.invalidateQueries({ queryKey: generationQuoteKey() });
+  }, [client, refresh]);
+  return {
+    describe: (
+      record: Pick<PendingGeneration, "reference" | "input" | "failure">,
+    ) =>
+      record.failure === undefined
+        ? undefined
+        : creditNoticeFor(
+            record.failure,
+            modelFor(session?.models ?? [], record.input.settings.model),
+            facts,
+            record.reference.computerId === session?.computerId
+              ? prices.get(quoteKeyOf(record.input.settings))
+              : undefined,
+          ),
+    refresh: refreshNotices,
   };
 }
