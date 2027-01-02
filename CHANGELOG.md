@@ -1,5 +1,15 @@
 # @fungi.computer/prints
 
+## 0.36.23
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/parakeet@0.39.15
+  - @fungi.computer/agar-browser@0.7.10
+  - @fungi.computer/computer-contract@0.9.4
+  - @fungi.computer/darkroom@0.17.23
+
 ## 0.36.22
 
 ### Patch Changes
