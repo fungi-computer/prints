@@ -128,8 +128,8 @@ importers:
         specifier: 0.28.10
         version: 0.28.10(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.8.0)(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/react@18.3.3)(@types/three@0.185.4)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(three@0.185.1)(undici@8.14.1)(ws@8.23.4)
       '@fungi.computer/oyster':
-        specifier: 0.113.0
-        version: 0.113.0(a9efacb656b8c7669b218c1088c4a410)
+        specifier: 0.113.1
+        version: 0.113.1(a9efacb656b8c7669b218c1088c4a410)
       '@fungi.computer/puffball':
         specifier: 0.31.1
         version: 0.31.1(supports-color@10.2.2)
@@ -1044,8 +1044,8 @@ packages:
       react: ^18.3.1 || ^19.2.0
       react-dom: ^18.3.1 || ^19.2.0
 
-  '@fungi.computer/oyster@0.113.0':
-    resolution: {integrity: sha512-AgX9LFI25BuU3UT/tXiTceMJwp7DGPLPgTbzU6lCeeEJCbbFz44eSr6Y5wZ6vgpvmNix5N9kq8ZQzkuVM1wCnw==}
+  '@fungi.computer/oyster@0.113.1':
+    resolution: {integrity: sha512-6zgwfPARzdTKy52KbZ/ldvdUupcHIsX9CerfjOs8keM6ve5eZqNkPzUwseUAnAe1Dqp2aYpzdtER7KZrTtALPg==}
     engines: {node: '>=24.2'}
     hasBin: true
     peerDependencies:
@@ -6710,7 +6710,7 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@fungi.computer/oyster@0.113.0(a9efacb656b8c7669b218c1088c4a410)':
+  '@fungi.computer/oyster@0.113.1(a9efacb656b8c7669b218c1088c4a410)':
     dependencies:
       '@cfworker/json-schema': 4.1.1
       '@fungi.computer/cordyceps': 0.6.12(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.8.0)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.12.4)(ws@8.23.4)
