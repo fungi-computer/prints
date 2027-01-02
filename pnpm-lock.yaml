@@ -125,11 +125,11 @@ importers:
         specifier: 0.12.0-fungi.3
         version: 0.12.0-fungi.3
       '@fungi.computer/nacre':
-        specifier: 0.28.10
-        version: 0.28.10(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.8.0)(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/react@18.3.3)(@types/three@0.185.4)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(three@0.185.1)(undici@8.14.1)(ws@8.23.4)
+        specifier: 0.28.11
+        version: 0.28.11(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.8.0)(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/react@18.3.3)(@types/three@0.185.4)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(three@0.185.1)(undici@8.14.1)(ws@8.23.4)
       '@fungi.computer/oyster':
-        specifier: 0.113.3
-        version: 0.113.3(41027109b66b9568e0389ce6de1f22a0)
+        specifier: 0.113.4
+        version: 0.113.4(41027109b66b9568e0389ce6de1f22a0)
       '@fungi.computer/puffball':
         specifier: 0.31.1
         version: 0.31.1(supports-color@10.2.2)
@@ -511,28 +511,28 @@ packages:
     resolution: {integrity: sha512-c6CpX5G1pvuOKTXiRFJ54Lzc8zQrZ3qUjp44QC5DJNt1OmA1vmfUxOMCcKdDqsvffVDG0/MHnY63J+Mn0nmdUg==}
     engines: {node: '>=20.19.0'}
 
-  '@csstools/css-calc@3.4.4':
-    resolution: {integrity: sha512-Jwo1Z8DUsZ8xVOLBdLMfhjJFvWD6pqaUTlBNQZ+qIB2i9g7yG8kd/UBJj2c9J9Twr+u87cjy9BjkmfvMbyOk3Q==}
+  '@csstools/css-calc@3.4.5':
+    resolution: {integrity: sha512-U8Af2nqjJpKXkDfywDa+VXz+0xB8PIoQRRnnF7rnpn6Vt4j0Vjl3CRhYMUPPtICLVx52NYetY8tB8WK36UXzjg==}
     engines: {node: '>=20.19.0'}
     peerDependencies:
-      '@csstools/css-parser-algorithms': ^4.0.3
+      '@csstools/css-parser-algorithms': ^4.0.4
       '@csstools/css-tokenizer': ^4.0.3
 
-  '@csstools/css-color-parser@4.2.8':
-    resolution: {integrity: sha512-JLsKBee9dmnA3L+H+vYK4lQ6n5CoY3yEnh33zdlMutRfrTxtqt+hFeoZ1maHRt5vLw67huDLpOkDb3rl9A51MQ==}
+  '@csstools/css-color-parser@4.2.9':
+    resolution: {integrity: sha512-sgwRdcJ4t6Yjzhv2AZXMztwN33Z5zd6u6+0UbsDkNMtidlxiSpvLegXbOXNogTi730IXgVdDjQ9YGfO9lLsOEw==}
     engines: {node: '>=20.19.0'}
     peerDependencies:
-      '@csstools/css-parser-algorithms': ^4.0.3
+      '@csstools/css-parser-algorithms': ^4.0.4
       '@csstools/css-tokenizer': ^4.0.3
 
-  '@csstools/css-parser-algorithms@4.0.3':
-    resolution: {integrity: sha512-EpCfUDaJtwohPHC7egoXxPGT/R1/WyyAhw87MKB/7BPPZvZU+IcEqo4er5FpLnby2Gvwt9Lpxy+WNEDyFjoXtA==}
+  '@csstools/css-parser-algorithms@4.0.4':
+    resolution: {integrity: sha512-H5s45NylqJue5aRodCu7zbN5EGsxEtETeqBqmf9t4NmqBqAMIsWUu00N0GIIzGdFfMDhTLRaWH9BftG42aZeDw==}
     engines: {node: '>=20.19.0'}
     peerDependencies:
       '@csstools/css-tokenizer': ^4.0.3
 
-  '@csstools/css-syntax-patches-for-csstree@1.1.17':
-    resolution: {integrity: sha512-IPx9W33+t0Yt5TVb+Y7oICrThOIry0TY6GuXfSHOatxA0uiHqbzi98Gai905lpBAX1m/LH7iI96e9jcI7Dkvxw==}
+  '@csstools/css-syntax-patches-for-csstree@1.1.18':
+    resolution: {integrity: sha512-4sfUzAp7av+McnJ5VVDWzw/z0p/x0TBGZYtAkvABy98SeHfw/8jxi9FR8YTpFwIenbqJTm2iCTIhBpat7nk9fQ==}
     peerDependencies:
       css-tree: ^3.2.1
     peerDependenciesMeta:
@@ -1017,8 +1017,8 @@ packages:
   '@fungi.computer/darkroom@0.17.23':
     resolution: {integrity: sha512-m9MeJLCYJRuCMX/4AqkaaEWbrxCdBmNETrv1K8DKfOLLYpVXysptUm9Y4vx+D6wKL3b78T7aHeuMmF8+DQ6ncQ==}
 
-  '@fungi.computer/ear-tag@0.3.6':
-    resolution: {integrity: sha512-qyqX3oNiPF8SCf3sm6ULJUxXKRz1G1C6VBvGdqXRQ313zh+X21wqmcgDiC0a77Ixp6xEWyCbq0WynGxWOXhG4w==}
+  '@fungi.computer/ear-tag@0.3.7':
+    resolution: {integrity: sha512-ZdB/npYC1W88pCQnT90VnAzkqh/4ogOBGiXaEOAqHHYnRL7RZs6lnre1Wucda0kVVtVOucv77+0QMtHRA4zcTQ==}
 
   '@fungi.computer/forage@0.10.13':
     resolution: {integrity: sha512-ZcauCcET0FBHKOUmf9xnd9Tlbw/QxZrmeCbw9peHLWygYZP3HD6ab53pc6fUyBYDo2SyfSA5Fn4dyVhYO+WiXQ==}
@@ -1038,14 +1038,14 @@ packages:
   '@fungi.computer/mycelium@0.6.57':
     resolution: {integrity: sha512-0I75tdIazSREzFEPt4PlP7/1A5hjQc4XQNwRLMQXjTjM3M59+JUiMBQ2j+umI7S2sffNWg/w3daxSsAet/0L6w==}
 
-  '@fungi.computer/nacre@0.28.10':
-    resolution: {integrity: sha512-/yfomu9CwQ1kkyLLYfzzKUrWtvcILQAwpUFNu3UCsWo54I9oySVNixrNX+QRHxE02oqzOhBN1Hj6ENf0YsH9bg==}
+  '@fungi.computer/nacre@0.28.11':
+    resolution: {integrity: sha512-+i77aLIPQidJwAx+AMfXfQ5AhfjCsKKbwnRnkyDuuYQpbCCwFwjkM2XZ7mnsmjlfBTekty81ar3V0zx5XLFx7A==}
     peerDependencies:
       react: ^18.3.1 || ^19.2.0
       react-dom: ^18.3.1 || ^19.2.0
 
-  '@fungi.computer/oyster@0.113.3':
-    resolution: {integrity: sha512-STx+tRcC+j1H+LDil49evgg4j7aT6YoTaDPtJ0ZZ0LDixxDA+z+eUOh7XR7+0M3VaiV26f6YXTYCQAetcG0HRQ==}
+  '@fungi.computer/oyster@0.113.4':
+    resolution: {integrity: sha512-NI1OFTtQFv1Y3PCHQO9xn4ara5YcrD1C2s0E/bIUkOrH4yNjo5WfRWnAFp/Xsnwi7wQBePCe5YiK35ACKjO/BQ==}
     engines: {node: '>=24.2'}
     hasBin: true
     peerDependencies:
@@ -1128,27 +1128,27 @@ packages:
       react:
         optional: true
 
-  '@fungi.computer/spore-native-darwin-arm64@0.38.20':
-    resolution: {integrity: sha512-8MyDKzHcztcaZZeqFV7yK2rqd8RzFbEfFmj2At1KA7uQYM79C1zvJ5t4HwzNVEJCaE8yG+wYecwk3h2sEvUoYg==}
+  '@fungi.computer/spore-native-darwin-arm64@0.38.21':
+    resolution: {integrity: sha512-z61svpMkeUSRABhZJoz1XlwFfFpIE4SNP4qtEalltkAK18xVbZ/FsvLEmys9JcrPJuNhhcfZmfScGTpO9q8Gyw==}
     cpu: [arm64]
     os: [darwin]
     hasBin: true
 
-  '@fungi.computer/spore-native-darwin-x64@0.38.20':
-    resolution: {integrity: sha512-jnoagg75ITgiG8qDbr+2bVPV1wExc1Y8Hs9FwkZKoTT/vz6DJC75XKJROGTc2SUscqUompGizvFoXcKh2w7b/w==}
+  '@fungi.computer/spore-native-darwin-x64@0.38.21':
+    resolution: {integrity: sha512-PnUJ5KVQ20gw045ddwIJ16xcF5Lkn6HO+GzsdjRbrskHVUPmWaQgPpuTyNT7gbYdqghqrwCJ8mlK+BusGKNP9w==}
     cpu: [x64]
     os: [darwin]
     hasBin: true
 
-  '@fungi.computer/spore-native-linux-arm64@0.38.20':
-    resolution: {integrity: sha512-yipV4gGkq8Oxsrhk1AHOIHbrcJYKihsnlA9ncbFZE/JcMmLrpqlnDKTM9Knu/txKAz6YrYkX6NgcZuNgY9wwxQ==}
+  '@fungi.computer/spore-native-linux-arm64@0.38.21':
+    resolution: {integrity: sha512-QeBfie44c0bPXPSx9sp4XlKQ+0o93tAQtE2Gz+5vZ0IWskI5ZVUFLGVDn0Qd7QMSi7I6Wnrr5M9PI87O8yLLIQ==}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
     hasBin: true
 
-  '@fungi.computer/spore-native-linux-x64@0.38.20':
-    resolution: {integrity: sha512-+2uwlksJIRau3VN1tAgKIhaYIwARnGbxECGJC/rJCuUEm2pNH2gNfOpOq/kR4OTqnimi0TNruuXOB01ibMVKnQ==}
+  '@fungi.computer/spore-native-linux-x64@0.38.21':
+    resolution: {integrity: sha512-O2wGIkcdLccgimKv4RKP0W6oTXEQp1L/2HCS57sXKp5IetDGBmB1kKncM+SqEU3tyAuIpZTtVNJoESxGBwiStg==}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
@@ -5488,9 +5488,9 @@ snapshots:
   '@asamuzakjp/css-color@5.1.11':
     dependencies:
       '@asamuzakjp/generational-cache': 1.0.1
-      '@csstools/css-calc': 3.4.4(@csstools/css-parser-algorithms@4.0.3(@csstools/css-tokenizer@4.0.3))(@csstools/css-tokenizer@4.0.3)
-      '@csstools/css-color-parser': 4.2.8(@csstools/css-parser-algorithms@4.0.3(@csstools/css-tokenizer@4.0.3))(@csstools/css-tokenizer@4.0.3)
-      '@csstools/css-parser-algorithms': 4.0.3(@csstools/css-tokenizer@4.0.3)
+      '@csstools/css-calc': 3.4.5(@csstools/css-parser-algorithms@4.0.4(@csstools/css-tokenizer@4.0.3))(@csstools/css-tokenizer@4.0.3)
+      '@csstools/css-color-parser': 4.2.9(@csstools/css-parser-algorithms@4.0.4(@csstools/css-tokenizer@4.0.3))(@csstools/css-tokenizer@4.0.3)
+      '@csstools/css-parser-algorithms': 4.0.4(@csstools/css-tokenizer@4.0.3)
       '@csstools/css-tokenizer': 4.0.3
 
   '@asamuzakjp/dom-selector@7.1.1':
@@ -5914,23 +5914,23 @@ snapshots:
 
   '@csstools/color-helpers@6.1.3': {}
 
-  '@csstools/css-calc@3.4.4(@csstools/css-parser-algorithms@4.0.3(@csstools/css-tokenizer@4.0.3))(@csstools/css-tokenizer@4.0.3)':
+  '@csstools/css-calc@3.4.5(@csstools/css-parser-algorithms@4.0.4(@csstools/css-tokenizer@4.0.3))(@csstools/css-tokenizer@4.0.3)':
     dependencies:
-      '@csstools/css-parser-algorithms': 4.0.3(@csstools/css-tokenizer@4.0.3)
+      '@csstools/css-parser-algorithms': 4.0.4(@csstools/css-tokenizer@4.0.3)
       '@csstools/css-tokenizer': 4.0.3
 
-  '@csstools/css-color-parser@4.2.8(@csstools/css-parser-algorithms@4.0.3(@csstools/css-tokenizer@4.0.3))(@csstools/css-tokenizer@4.0.3)':
+  '@csstools/css-color-parser@4.2.9(@csstools/css-parser-algorithms@4.0.4(@csstools/css-tokenizer@4.0.3))(@csstools/css-tokenizer@4.0.3)':
     dependencies:
       '@csstools/color-helpers': 6.1.3
-      '@csstools/css-calc': 3.4.4(@csstools/css-parser-algorithms@4.0.3(@csstools/css-tokenizer@4.0.3))(@csstools/css-tokenizer@4.0.3)
-      '@csstools/css-parser-algorithms': 4.0.3(@csstools/css-tokenizer@4.0.3)
+      '@csstools/css-calc': 3.4.5(@csstools/css-parser-algorithms@4.0.4(@csstools/css-tokenizer@4.0.3))(@csstools/css-tokenizer@4.0.3)
+      '@csstools/css-parser-algorithms': 4.0.4(@csstools/css-tokenizer@4.0.3)
       '@csstools/css-tokenizer': 4.0.3
 
-  '@csstools/css-parser-algorithms@4.0.3(@csstools/css-tokenizer@4.0.3)':
+  '@csstools/css-parser-algorithms@4.0.4(@csstools/css-tokenizer@4.0.3)':
     dependencies:
       '@csstools/css-tokenizer': 4.0.3
 
-  '@csstools/css-syntax-patches-for-csstree@1.1.17(css-tree@3.2.1)':
+  '@csstools/css-syntax-patches-for-csstree@1.1.18(css-tree@3.2.1)':
     optionalDependencies:
       css-tree: 3.2.1
 
@@ -6482,7 +6482,7 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@fungi.computer/ear-tag@0.3.6':
+  '@fungi.computer/ear-tag@0.3.7':
     dependencies:
       '@fungi.computer/cairn': 0.1.3
       zod: 4.4.3
@@ -6673,12 +6673,12 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@fungi.computer/nacre@0.28.10(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.8.0)(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/react@18.3.3)(@types/three@0.185.4)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(three@0.185.1)(undici@8.14.1)(ws@8.23.4)':
+  '@fungi.computer/nacre@0.28.11(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.8.0)(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/react@18.3.3)(@types/three@0.185.4)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(three@0.185.1)(undici@8.14.1)(ws@8.23.4)':
     dependencies:
       '@fungi.computer/agar': 0.69.2(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-query@5.102.8(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)
       '@fungi.computer/cairn': 0.1.3
       '@fungi.computer/caps': 0.31.0(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@types/react@18.3.3)(@types/three@0.185.4)(effect@4.0.2)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(three@0.185.1)
-      '@fungi.computer/ear-tag': 0.3.6
+      '@fungi.computer/ear-tag': 0.3.7
       '@fungi.computer/gills': 0.4.3
       '@fungi.computer/mule': 0.7.3(@smithy/signature-v4@5.8.0)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)(zod@4.4.3)
       '@fungi.computer/puffball': 0.31.1(supports-color@10.2.2)
@@ -6710,7 +6710,7 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@fungi.computer/oyster@0.113.3(41027109b66b9568e0389ce6de1f22a0)':
+  '@fungi.computer/oyster@0.113.4(41027109b66b9568e0389ce6de1f22a0)':
     dependencies:
       '@cfworker/json-schema': 4.1.1
       '@fungi.computer/cordyceps': 0.6.13(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.8.0)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@10.2.2)(undici@8.12.4)(ws@8.23.4)
@@ -6740,10 +6740,10 @@ snapshots:
       '@fungi.computer/capnweb': 0.12.0-fungi.3
       '@fungi.computer/mycelium': 0.6.57(@smithy/signature-v4@5.8.0)(@types/json-schema@7.0.15)(google-auth-library@10.9.1(supports-color@10.2.2))(supports-color@10.2.2)(undici@8.14.1)(ws@8.23.4)
       '@fungi.computer/puffball': 0.31.1(supports-color@10.2.2)
-      '@fungi.computer/spore-native-darwin-arm64': 0.38.20
-      '@fungi.computer/spore-native-darwin-x64': 0.38.20
-      '@fungi.computer/spore-native-linux-arm64': 0.38.20
-      '@fungi.computer/spore-native-linux-x64': 0.38.20
+      '@fungi.computer/spore-native-darwin-arm64': 0.38.21
+      '@fungi.computer/spore-native-darwin-x64': 0.38.21
+      '@fungi.computer/spore-native-linux-arm64': 0.38.21
+      '@fungi.computer/spore-native-linux-x64': 0.38.21
       '@modelcontextprotocol/client': 2.6.0
       '@modelcontextprotocol/server': 2.6.0
       '@octokit/webhooks-methods': 6.0.0
@@ -6928,16 +6928,16 @@ snapshots:
     optionalDependencies:
       react: 18.3.1
 
-  '@fungi.computer/spore-native-darwin-arm64@0.38.20':
+  '@fungi.computer/spore-native-darwin-arm64@0.38.21':
     optional: true
 
-  '@fungi.computer/spore-native-darwin-x64@0.38.20':
+  '@fungi.computer/spore-native-darwin-x64@0.38.21':
     optional: true
 
-  '@fungi.computer/spore-native-linux-arm64@0.38.20':
+  '@fungi.computer/spore-native-linux-arm64@0.38.21':
     optional: true
 
-  '@fungi.computer/spore-native-linux-x64@0.38.20':
+  '@fungi.computer/spore-native-linux-x64@0.38.21':
     optional: true
 
   '@fungi.computer/sprite-zdog@0.4.0(@types/three@0.185.4)(react@18.3.1)(three@0.185.1)':
@@ -9422,7 +9422,7 @@ snapshots:
       '@asamuzakjp/css-color': 5.1.11
       '@asamuzakjp/dom-selector': 7.1.1
       '@bramus/specificity': 2.4.7
-      '@csstools/css-syntax-patches-for-csstree': 1.1.17(css-tree@3.2.1)
+      '@csstools/css-syntax-patches-for-csstree': 1.1.18(css-tree@3.2.1)
       '@exodus/bytes': 1.16.0
       css-tree: 3.2.1
       data-urls: 7.0.0
